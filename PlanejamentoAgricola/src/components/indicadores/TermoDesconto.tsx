@@ -15,12 +15,13 @@ export function TermoDesconto({ multas, funcionarios, multaInicialId }: { multas
     setErro("");
     janela.document.title = "Autorização de desconto em folha";
     const estilo = janela.document.createElement("style");
-    estilo.textContent = "@page{size:A4;margin:22mm}body{font-family:Arial,sans-serif;font-size:12pt;line-height:1.65;color:#000}h2{text-align:center;font-size:14pt;margin:0 0 32px}p{margin:0 0 16px}.termo-local{text-align:center;margin-top:35px}.termo-assinatura{text-align:center;margin-top:65px;break-inside:avoid}";
+    estilo.textContent = "@page{size:A4;margin:22mm}body{font-family:Arial,sans-serif;font-size:12pt;line-height:1.65;color:#000}h2{text-align:center;font-size:14pt;margin:0 0 32px}.multas-termo-brand{display:flex;align-items:center;gap:12px;margin-bottom:16px;color:#0c2a4d}.multas-termo-brand img{width:96px;height:auto}.multas-termo-brand div{display:grid;gap:2px}.multas-termo-brand strong{font-size:12pt;letter-spacing:.08em}.multas-termo-brand span{font-size:8pt;letter-spacing:.08em}p{margin:0 0 16px}.termo-local{text-align:center;margin-top:35px}.termo-assinatura{text-align:center;margin-top:65px;break-inside:avoid}";
     janela.document.head.appendChild(estilo);
     janela.document.body.appendChild(preview.current.cloneNode(true));
     janela.focus(); janela.print();
   };
   return <section className="multas-termo-preview">
+    <div className="multas-termo-brand"><img src="/elejota-agro-logo.png" alt="Elejota Agro" /><div><strong>ELEJOTA AGRO</strong><span>GRUPO LUIZ JATOBÁ</span></div></div>
     <h2>Prévia do termo</h2>
     <p>Os dados não informados no cadastro ou no lançamento ficam em branco para preenchimento.</p>
     {erro && <p role="alert" className="multas-alerta">{erro}</p>}
