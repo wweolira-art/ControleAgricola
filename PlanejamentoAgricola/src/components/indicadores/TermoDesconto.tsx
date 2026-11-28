@@ -4,6 +4,22 @@ import type { FuncionarioMulta, Multa } from "../../api";
 const dataBR = (data: string | undefined) => data ? data.split("-").reverse().join("/") : "________________";
 const dinheiro = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+async function imagemComoDataUrl(url: string) {
+  try {
+    const resposta = await fetch(url);
+    if (!resposta.ok) return null;
+    const blob = await resposta.blob();
+    return await new Promise<string | null>((resolve) => {
+      const leitor = new FileReader();
+      leitor.onload = () => resolve(typeof leitor.result === "string" ? leitor.result : null);
+      leitor.onerror = () => resolve(null);
+      leitor.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
 export function TermoDesconto({ multas, funcionarios, multaInicialId }: { multas: Multa[]; funcionarios: FuncionarioMulta[]; multaInicialId?: number }) {
   const multa = multas.find(item => item.id === multaInicialId);
   const funcionario = multa?.matricula ? funcionarios.find(item => item.matricula === multa.matricula) : undefined;
@@ -27,6 +43,10 @@ export function TermoDesconto({ multas, funcionarios, multaInicialId }: { multas
     const copia = preview.current.cloneNode(true) as HTMLElement;
     janela.document.body.appendChild(copia);
     const logoImpresso = copia.querySelector("img");
+    if (logoImpresso) {
+      const logoDataUrl = await imagemComoDataUrl("/elejota-agro-logo.png");
+      if (logoDataUrl) logoImpresso.src = logoDataUrl;
+    }
     if (logoImpresso && !logoImpresso.complete) {
       await new Promise<void>((resolve) => {
         logoImpresso.addEventListener("load", () => resolve(), { once: true });
