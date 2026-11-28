@@ -15,6 +15,7 @@ export type IndicadoresReportId =
   | "lubrificacao"
   | "materiais"
   | "controle-ferramentas"
+  | "controle-multas"
   | "seguranca-trabalho";
 
 export type NativeEmbedTab = { id: string; label: string; native?: boolean };
@@ -51,6 +52,7 @@ export const INDICADORES_GROUPS: {
       { id: "lubrificacao", label: "Controle de lubrificação", native: true },
       { id: "materiais", label: "Gestão de materiais", native: true },
       { id: "controle-ferramentas", label: "Controle de Ferramentas", native: true },
+      { id: "controle-multas", label: "Controle de Multas", native: true },
     ],
   },
   {

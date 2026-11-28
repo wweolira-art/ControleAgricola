@@ -69,6 +69,21 @@ const send = async <T>(url: string, method: string, body?: unknown): Promise<T> 
   return res.json() as Promise<T>;
 };
 
+export type Multa = { id: number; data: string; hora: string; infracao: string; gravidade: string; pontos: number; valor: number; matricula: string; motorista: string; veiculo: string; vencimento: string; status: string; oracle_numero: string; status_financeiro?: string | null; data_pagamento_financeiro?: string | null };
+export type MultaOracle = { ID_DEBITO: string; COD_EQUIPAMENTO: number; DATA_LANCAMENTO: string | null; VENCIMENTO: string | null; VALOR: number | null; SITUACAO: string | null; PARCELA: number | null; COD_FORNECEDOR: number | null; OPCAO_PAGAMENTO: number | null; NUMERO_INTEGRACAO: number | null; DOCUMENTO: number | null };
+export type InfracaoMulta = { id: number; artigo: string; nome: string; valor: number; gravidade: string; pontos: number; suspende: string };
+export type FuncionarioMulta = { id: number; matricula: string; nome: string; cpf: string; empresa: string; cargo: string };
+export const multasApi = {
+  listar: () => get<Multa[]>("/api/indicadores/controle-multas"),
+  oracle: (equipamento: string) => get<MultaOracle[]>(`/api/indicadores/controle-multas/oracle?equipamento=${encodeURIComponent(equipamento)}`),
+  salvar: (multa: Omit<Multa, "id">, id?: number) => send<Multa>(`/api/indicadores/controle-multas${id ? `/${id}` : ""}`, id ? "PUT" : "POST", multa),
+  excluir: (id: number) => send<{ok: boolean}>(`/api/indicadores/controle-multas/${id}`, "DELETE"),
+  infracoes: () => get<InfracaoMulta[]>("/api/indicadores/controle-multas/infracoes"),
+  salvarInfracao: (item: Omit<InfracaoMulta, "id">, id?: number) => send<InfracaoMulta>(`/api/indicadores/controle-multas/infracoes${id ? `/${id}` : ""}`, id ? "PUT" : "POST", item),
+  funcionarios: () => get<FuncionarioMulta[]>("/api/indicadores/controle-multas/funcionarios"),
+  salvarFuncionario: (item: Omit<FuncionarioMulta, "id">, id?: number) => send<FuncionarioMulta>(`/api/indicadores/controle-multas/funcionarios${id ? `/${id}` : ""}`, id ? "PUT" : "POST", item),
+};
+
 export interface AuthUser {
   id: number;
   nome: string;

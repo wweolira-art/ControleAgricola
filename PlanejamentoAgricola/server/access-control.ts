@@ -131,6 +131,10 @@ function resolveEditPermission(req: Request): string | string[] | null | undefin
   if (path === "/api/resumo-transporte-cana/rateio-produtos") return gestaoColheitaResumoTransportePermissions();
   if (path.startsWith("/api/colheita/penetrometro")) return penetrometroEditPermissions();
   if (path.startsWith("/api/indicadores/controle-ferramentas")) return ferramentaEditPermissions();
+  if (path.startsWith("/api/indicadores/controle-multas")) {
+    const group = db.prepare("SELECT id FROM external_site_groups WHERE native_key = ? LIMIT 1").get("indicadores") as { id?: number } | undefined;
+    return group?.id == null ? "nativeTab:indicadores:controle-multas" : ["nativeTab:indicadores:controle-multas", siteGroupPermissionKey(group.id)];
+  }
   if (path === "/api/indicadores/analise-biometrica/ponto") return PERMISSION_BIOMETRIA_EDIT;
   if (path === "/api/colheita/motoristas-canavieiros/tabelas-ocultas") {
     const groups = db.prepare("SELECT id FROM external_site_groups WHERE native_key IN (?, ?)").all("gestao-colheita", "indicadores") as { id: number }[];

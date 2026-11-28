@@ -198,8 +198,6 @@ export function IndicadoresControleFerramentas() {
         <article className="tool-kpi"><span>Disponíveis</span><strong>{summary?.available ?? 0}</strong><small>prontas para uso</small></article>
         <article className="tool-kpi"><span>Em uso</span><strong>{(summary?.in_use ?? 0) + (summary?.borrowed ?? 0)}</strong><small>atribuídas à operação</small></article>
         <article className="tool-kpi tool-kpi--red"><span>Perdidas</span><strong>{summary?.lost ?? 0}</strong><small>tipo de baixa Perdida</small></article>
-        <article className="tool-kpi tool-kpi--orange"><span>Em manutenção</span><strong>{summary?.maintenance ?? 0}</strong><small>em reparo</small></article>
-        <article className="tool-kpi tool-kpi--yellow"><span>Caixas pendentes</span><strong>{latestMissing.length}</strong><small>com ferramenta faltante na última conferência</small></article>
       </div>
       <div className="tool-dashboard-grid">
         <section className="tool-panel"><h3>Ferramentas perdidas, em uso e disponíveis</h3><div className="tool-donut-layout"><div className="tool-donut" style={{background:totalSituacoes?`conic-gradient(${donutStops})`:"#dbe5f1"}}><div><strong>{totalSituacoes}</strong><small>Total</small></div></div><ul className="tool-legend">{statusData.map((item)=><li key={item.label}><i style={{background:item.color}}/><span>{item.label}</span><b>{item.value}</b><small>{totalSituacoes?((item.value/totalSituacoes)*100).toFixed(1):"0.0"}%</small></li>)}</ul></div></section>

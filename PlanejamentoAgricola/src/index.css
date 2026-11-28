@@ -17665,7 +17665,7 @@ html[data-theme="dark"] .gm-root .gm-metas-btn.active {
 .tool-message--error { border:1px solid #f0b9bd; color:#a4222c; background:#fff0f1; }
 .tool-message--ok { border:1px solid #b8e1c9; color:#176943; background:#edfaf2; }
 .tool-message--source { margin:10px 0; border:1px solid #f0d58a; color:#624b10; background:#fff9e8; font-size:13px; line-height:1.5; }
-.tool-kpi-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.tool-kpi-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; }
 .tool-kpi { min-height:110px; display:flex; flex-direction:column; justify-content:center; gap:5px; padding:16px 19px; border:1px solid #dbe6f4; border-left:4px solid #93a9c1; border-radius:12px; background:#fff; box-shadow:0 5px 15px #143b6810; }
 .tool-kpi span { color:#536984; font-size:13px; font-weight:700; }
 .tool-kpi strong { color:#172e4e; font-size:29px; line-height:1.05; }

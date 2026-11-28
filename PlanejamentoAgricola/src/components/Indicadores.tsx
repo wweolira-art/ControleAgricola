@@ -24,6 +24,7 @@ import { IndicadoresMateriais } from "./indicadores/IndicadoresMateriais";
 import { IndicadoresIrrigacao } from "./indicadores/IndicadoresIrrigacao";
 import { IndicadoresAnaliseBiometrica } from "./indicadores/IndicadoresAnaliseBiometrica";
 import { IndicadoresControleFerramentas } from "./indicadores/IndicadoresControleFerramentas";
+import { ControleMultas } from "./indicadores/ControleMultas";
 import { IndicadoresGestaoMateriais } from "./indicadores/IndicadoresGestaoMateriais";
 
 export type { IndicadoresReportId };
@@ -111,6 +112,7 @@ function reportBody(
   if (isNative && active === "compactacao-solo") return <IndicadoresCompactacaoSolo onOpenMap={canOpenFarmMap && onNavigate ? (filters) => onNavigate({ tabKey: "mapa-fazendas", section, subPath: ["compactacao-solo", filters.inicio, filters.fim, filters.fazenda || "todas"] }) : undefined} />;
   if (isNative && active === "materiais") return <IndicadoresMateriais />;
   if (isNative && active === "controle-ferramentas") return <IndicadoresControleFerramentas />;
+  if (isNative && active === "controle-multas") return <ControleMultas />;
   if (isNative && active === "manutencao") {
     return <IndicadoresManutencaoProgramada externalQuadroUrl={current?.externalUrl} />;
   }

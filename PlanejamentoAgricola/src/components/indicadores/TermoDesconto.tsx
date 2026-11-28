@@ -1,0 +1,44 @@
+import { useRef, useState } from "react";
+import type { FuncionarioMulta, Multa } from "../../api";
+
+const dataBR = (data: string | undefined) => data ? data.split("-").reverse().join("/") : "________________";
+const dinheiro = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+export function TermoDesconto({ multas, funcionarios, multaInicialId }: { multas: Multa[]; funcionarios: FuncionarioMulta[]; multaInicialId?: number }) {
+  const multa = multas.find(item => item.id === multaInicialId);
+  const funcionario = multa?.matricula ? funcionarios.find(item => item.matricula === multa.matricula) : undefined;
+  const [erro, setErro] = useState("");
+  const preview = useRef<HTMLDivElement>(null);
+  const imprimir = () => {
+    const janela = window.open("", "_blank");
+    if (!janela || !preview.current) { setErro("Permita a abertura de janelas para imprimir o termo."); return; }
+    setErro("");
+    janela.document.title = "Autorização de desconto em folha";
+    const estilo = janela.document.createElement("style");
+    estilo.textContent = "@page{size:A4;margin:22mm}body{font-family:Arial,sans-serif;font-size:12pt;line-height:1.65;color:#000}h2{text-align:center;font-size:14pt;margin:0 0 32px}p{margin:0 0 16px}.termo-local{text-align:center;margin-top:35px}.termo-assinatura{text-align:center;margin-top:65px;break-inside:avoid}";
+    janela.document.head.appendChild(estilo);
+    janela.document.body.appendChild(preview.current.cloneNode(true));
+    janela.focus(); janela.print();
+  };
+  return <section className="multas-termo-preview">
+    <h2>Prévia do termo</h2>
+    <p>Os dados não informados no cadastro ou no lançamento ficam em branco para preenchimento.</p>
+    {erro && <p role="alert" className="multas-alerta">{erro}</p>}
+    <button type="button" className="btn primary" onClick={imprimir}>Imprimir / salvar em PDF</button>
+    <div ref={preview} className="multas-termo-documento">
+      <h2>AUTORIZAÇÃO DE DESCONTO EM FOLHA DE PAGAMENTO</h2>
+      <p>Eu, {multa?.motorista || "________________"}, portador(a) do CPF nº {funcionario?.cpf || "________________"}, matrícula {multa?.matricula || "________________"}, funcionário(a) da empresa {funcionario?.empresa || "________________"}, no cargo de {funcionario?.cargo || "________________"}, autorizo o desconto em folha de pagamento referente à multa de trânsito abaixo:</p>
+      <p>Número da multa: ________________</p>
+      <p>Infração: {multa?.infracao || "________________"}</p>
+      <p>Data da infração: {dataBR(multa?.data)}</p>
+      <p>Equipamento: {multa?.veiculo || "________________"}</p>
+      <p>Placa do veículo: ________________</p>
+      <p>Valor da multa: {multa ? dinheiro(multa.valor) : "________________"}</p>
+      <p>Quantidade de parcelas: ________________</p>
+      <p>Valor de cada parcela: ________________</p>
+      <p>Declaro estar ciente da infração e do respectivo desconto.</p>
+      <p className="termo-local">________________, ____ / ____ / ________</p>
+      <p className="termo-assinatura">________________________________________<br />Assinatura do(a) funcionário(a)</p>
+    </div>
+  </section>;
+}

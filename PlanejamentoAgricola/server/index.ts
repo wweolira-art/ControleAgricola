@@ -96,6 +96,7 @@ import { registerAccessControl, scopedCostCenterIds } from "./access-control.js"
 import { registerAnaliseSoloRoutes } from "./analise-solo.js";
 import { registerAutorgasRoutes } from "./autorgas.js";
 import { registerAutomotivoFerramentasRoutes } from "./automotivo-ferramentas.js";
+import { registerMultasRoutes } from "./multas.js";
 import {
   createExternalSiteGroup,
   createExternalSiteItem,
@@ -1177,6 +1178,7 @@ app.patch("/api/external-sites/native-tabs", (req, res) => {
 registerColheitaRoutes(app);
 registerIndicadoresRoutes(app);
 registerAutomotivoFerramentasRoutes(app);
+registerMultasRoutes(app);
 registerCustoRoutes(app);
 registerRecursosHumanosRoutes(app);
 
