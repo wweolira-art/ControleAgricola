@@ -407,10 +407,12 @@ export async function gerarConsumoOleoHidraulico(filtros: {
 
   // Uma única leitura de produção atende ao período, meses e três safras.
   // Evita executar o relatório completo de desempenho para cada janela.
-  const [hist, tonsDiarias] = await Promise.all([
+  const [historicoOleo, tonsDiarias, historicoColhedora] = await Promise.all([
     loadHistorico(spanIni, spanFim),
     gerarToneladasColhedorasDiaria(spanIni, spanFim),
+    loadHistoricoTipoColhedora(spanIni, spanFim),
   ]);
+  const hist = historicoOleo.filter((row) => isColhedoraNoDia(historicoColhedora, row.codEquipamento, row.dia));
 
   const tonsPorDia = new Map<string, number>();
   for (const row of tonsDiarias) tonsPorDia.set(row.data, row.toneladas);
