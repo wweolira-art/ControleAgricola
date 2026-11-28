@@ -1,6 +1,6 @@
 export const META_OLEO_HIDRAULICO_LT_TON = 0.013;
-/** Único material desta tela — OLEO W100 HIDRAULICO. */
-export const COD_MATERIAL_OLEO_HIDRAULICO = 2394;
+/** Materiais somados no consumo de óleo hidráulico. */
+export const COD_MATERIAIS_OLEO_HIDRAULICO = [2394, 16647] as const;
 
 export type ConsumoOleoMotivo = {
   codigo: string;

@@ -2372,41 +2372,6 @@ export interface GestaoManutencaoData {
   };
 }
 
-export type MonitoramentoOsStatus = "DENTRO DO PRAZO" | "EM ATRASO" | "INFORMAR PREVISÃO";
-
-export interface MonitoramentoOsData {
-  atualizadoEm: string;
-  filtros: {
-    box: number | null;
-    codTipoEquipamento: number | null;
-    codEquipamento: number | null;
-    boxes: number[];
-    tipos: { codTipoEquipamento: number; label: string }[];
-    equipamentos: { codEquipamento: number; label: string; codTipoEquipamento: number | null }[];
-  };
-  kpis: { emAtraso: number; semPrevisao: number; totalAberta: number };
-  status: Array<{ status: MonitoramentoOsStatus; qtd: number; percentual: number }>;
-  prazoMedioPorBox: Array<{ box: number | null; label: string; prazoHoras: number }>;
-  totalPorBox: Array<{ box: number | null; label: string; qtd: number }>;
-  semPrevisaoPorBox: Array<{ box: number | null; label: string; qtd: number }>;
-  itens: Array<{
-    ano: number;
-    os: number;
-    codEquipamento: number | null;
-    tipoEquipamento: string;
-    box: number | null;
-    dataAbertura: string | null;
-    horaAbertura: string | null;
-    dataPrevisao: string | null;
-    horaPrevisao: string | null;
-    status: MonitoramentoOsStatus;
-    prazoHoras: number;
-    causa?: string | null;
-    sistema?: string | null;
-    responsavelTecnico?: string | null;
-  }>;
-}
-
 export interface IndicadoresCombustivelLinha {
   origem: string;
   dataAbastecimento: string | null;
@@ -3941,18 +3906,6 @@ export const api = {
     get<GestaoManutencaoOsDetalhe>(
       `/api/indicadores/gestao-manutencao/os?ano=${encodeURIComponent(String(anoOs))}&numero=${encodeURIComponent(String(numeroOs))}`,
     ),
-  indicadoresMonitoramentoOs: (params?: {
-    box?: number | null;
-    codTipoEquipamento?: number | null;
-    codEquipamento?: number | null;
-  }) => {
-    const q = new URLSearchParams();
-    if (params?.box != null) q.set("box", String(params.box));
-    if (params?.codTipoEquipamento != null) q.set("codTipoEquipamento", String(params.codTipoEquipamento));
-    if (params?.codEquipamento != null) q.set("codEquipamento", String(params.codEquipamento));
-    const suffix = q.toString() ? `?${q}` : "";
-    return get<MonitoramentoOsData>(`/api/indicadores/gestao-manutencao/monitoramento-os${suffix}`);
-  },
   indicadoresGestaoManutencaoConfig: () =>
     get<{
       metaMttrHoras: number;

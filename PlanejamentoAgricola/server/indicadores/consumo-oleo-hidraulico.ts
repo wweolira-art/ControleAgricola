@@ -3,7 +3,7 @@ import { listarEntradaCanaMaquinaList } from "../colheita/entrada-cana-maquina-l
 import { normalizePeriodoColheita } from "../colheita/periodo-colheita.js";
 import { oracleNumber, oracleText, withOracle } from "../oracle.js";
 import {
-  COD_MATERIAL_OLEO_HIDRAULICO,
+  COD_MATERIAIS_OLEO_HIDRAULICO,
   META_OLEO_HIDRAULICO_LT_TON,
   oleoLtTon,
   type ConsumoOleoEquipamento,
@@ -228,10 +228,10 @@ async function loadHistorico(dataInicio: string, dataFim: string): Promise<HistR
             FETCH FIRST 1 ROW ONLY
          ) causa ON 1 = 1
         WHERE h.dt_lubrificacao IS NOT NULL
-          AND h.cod_material = :codMaterial
+          AND h.cod_material IN (:codMaterialPrincipal, :codMaterialAdicional)
           AND TRUNC(h.dt_lubrificacao) BETWEEN TO_DATE(:dataInicio, 'YYYY-MM-DD') AND TO_DATE(:dataFim, 'YYYY-MM-DD')
         ORDER BY h.cod_equipamento, h.dt_lubrificacao`,
-      { dataInicio, dataFim, codMaterial: COD_MATERIAL_OLEO_HIDRAULICO },
+      { dataInicio, dataFim, codMaterialPrincipal: COD_MATERIAIS_OLEO_HIDRAULICO[0], codMaterialAdicional: COD_MATERIAIS_OLEO_HIDRAULICO[1] },
     );
 
     const out: HistRow[] = [];

@@ -62,7 +62,7 @@ import { gerarIndicadoresLubrificacao, salvarProgramacoesLubrificacao } from "./
 import { atualizarPontoAnaliseBiometrica, excluirPontoAnaliseBiometrica, gerarAnaliseBiometrica } from "./indicadores/analise-biometrica.js";
 import { gerarAnaliseGeralFazendas } from "./indicadores/analise-geral-fazendas.js";
 import { resolverPeriodosAnaliseGeral } from "../src/lib/analiseGeralPeriodos.js";
-import { gerarGestaoManutencao, gerarGestaoManutencaoFiltros, gerarMonitoramentoOs, loadOsFalhaDetalhe, readGestaoManutencaoConfig, saveGestaoManutencaoConfig } from "./indicadores/gestao-manutencao.js";
+import { gerarGestaoManutencao, gerarGestaoManutencaoFiltros, loadOsFalhaDetalhe, readGestaoManutencaoConfig, saveGestaoManutencaoConfig } from "./indicadores/gestao-manutencao.js";
 
 const TRACKING_MODES = new Set(["padrao", "dias", "componentes", "plano_horas"]);
 
@@ -968,25 +968,6 @@ export function registerIndicadoresRoutes(app: Express) {
         queryStr(req, "numero") ?? queryStr(req, "numeroOs") ?? queryStr(req, "os"),
       );
       res.json(await loadOsFalhaDetalhe(anoOs, numeroOs));
-    } catch (e) {
-      sendError(res, e);
-    }
-  });
-
-  app.get("/api/indicadores/gestao-manutencao/monitoramento-os", async (req, res) => {
-    try {
-      const rawBox = queryStr(req, "box");
-      const rawEquip = queryStr(req, "codEquipamento") || queryStr(req, "equipamento");
-      const rawTipo = queryStr(req, "codTipoEquipamento") || queryStr(req, "codTipo");
-      res.json(
-        await gerarMonitoramentoOs({
-          box: rawBox != null && Number.isFinite(Number(rawBox)) ? Number(rawBox) : null,
-          codTipoEquipamento:
-            rawTipo != null && rawTipo !== "" && Number.isFinite(Number(rawTipo)) ? Number(rawTipo) : null,
-          codEquipamento:
-            rawEquip != null && rawEquip !== "" && Number.isFinite(Number(rawEquip)) ? Number(rawEquip) : null,
-        }),
-      );
     } catch (e) {
       sendError(res, e);
     }

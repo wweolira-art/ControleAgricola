@@ -42,7 +42,7 @@ import {
   type HorasOperacaoPartes,
 } from "../../src/lib/horas-operacao.js";
 import { addIsoDays, calcularCapacidadeColhedoras, decomporNaoAtingimentoMeta } from "../../src/lib/capacidade-colhedoras.js";
-import { COD_MATERIAL_OLEO_HIDRAULICO } from "../../src/lib/consumo-oleo-hidraulico.js";
+import { COD_MATERIAIS_OLEO_HIDRAULICO } from "../../src/lib/consumo-oleo-hidraulico.js";
 
 const TIPO_COLHEDORA = 81;
 const TIPOS_TRANSBORDO = new Set([90, 93]);
@@ -834,10 +834,10 @@ async function loadLitrosOleoHidraulico(dataInicio: string, dataFim: string) {
               SUM(NVL(h.qtde_lubrificante, 0)) AS litros
          FROM automotivo.histlubrificacao h
         WHERE h.dt_lubrificacao IS NOT NULL
-          AND h.cod_material = :codMaterial
+          AND h.cod_material IN (:codMaterialPrincipal, :codMaterialAdicional)
           AND TRUNC(h.dt_lubrificacao) BETWEEN TO_DATE(:dataInicio, 'YYYY-MM-DD') AND TO_DATE(:dataFim, 'YYYY-MM-DD')
         GROUP BY h.cod_equipamento`,
-      { dataInicio, dataFim, codMaterial: COD_MATERIAL_OLEO_HIDRAULICO },
+      { dataInicio, dataFim, codMaterialPrincipal: COD_MATERIAIS_OLEO_HIDRAULICO[0], codMaterialAdicional: COD_MATERIAIS_OLEO_HIDRAULICO[1] },
     );
     const map = new Map<number, number>();
     for (const row of (result.rows ?? []) as Record<string, unknown>[]) {

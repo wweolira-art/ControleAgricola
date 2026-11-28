@@ -30,7 +30,6 @@ import {
 import { pctConfiabilidade } from "../../lib/confiabilidade-equipamento";
 import { ConsultaProgressBar } from "../ConsultaProgressBar";
 import { CopyGroupBar, CopyGroupCheckbox, CopyVisualButton } from "../CopyVisualButton";
-import { MonitoramentoOsSection } from "./MonitoramentoOsSection";
 
 ChartJS.register(
   CategoryScale,
@@ -396,9 +395,8 @@ export function IndicadoresGestaoManutencao() {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [showMetas, setShowMetas] = useState(false);
-  const [subAba, setSubAba] = useState<"indicadores" | "custo" | "monitoramento">("indicadores");
+  const [subAba, setSubAba] = useState<"indicadores" | "custo">("indicadores");
   const [loadedTabs, setLoadedTabs] = useState<Set<"indicadores" | "custo">>(new Set());
-  const [osConsultToken, setOsConsultToken] = useState(0);
   const [savingMetas, setSavingMetas] = useState(false);
   const [metaMttr, setMetaMttr] = useState(() => readMetaMttr(null, 15));
   const [metaMtbf, setMetaMtbf] = useState(() => readMetaMtbf(null, 15));
@@ -1349,10 +1347,6 @@ export function IndicadoresGestaoManutencao() {
               className="btn primary"
               disabled={loading}
               onClick={() => {
-                if (subAba === "monitoramento") {
-                  setOsConsultToken((n) => n + 1);
-                  return;
-                }
                 void load({
                   dataInicio: dataInicio || undefined,
                   dataFim: dataFim || undefined,
@@ -1492,16 +1486,9 @@ export function IndicadoresGestaoManutencao() {
             >
               Relatório de Custo
             </button>
-            <button
-              type="button"
-              className={`btn ${subAba === "monitoramento" ? "primary" : ""}`}
-              onClick={() => setSubAba("monitoramento")}
-            >
-              Monitoramento de OS
-            </button>
           </nav>
 
-          {subAba !== "monitoramento" ? <CopyGroupBar scopeRef={copyScopeRef} /> : null}
+          <CopyGroupBar scopeRef={copyScopeRef} />
 
           {subAba === "indicadores" && !loadedTabs.has("indicadores") && !loading ? (
             <p className="lead">Defina os filtros e clique em Consultar para exibir os indicadores.</p>
@@ -2001,13 +1988,6 @@ export function IndicadoresGestaoManutencao() {
           </section>
           ) : null}
 
-          {subAba === "monitoramento" ? (
-            <MonitoramentoOsSection
-              consultarToken={osConsultToken}
-              initialTipo={codTipoEquipamento}
-              initialEquip={codEquipamento}
-            />
-          ) : null}
         </div>
       </div>
 
