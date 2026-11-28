@@ -56,12 +56,12 @@ export function TermoDesconto({ multas, funcionarios, multaInicialId }: { multas
     janela.focus(); janela.print();
   };
   return <section className="multas-termo-preview">
-    <div className="multas-termo-brand"><img src="/elejota-agro-logo.png" alt="Elejota Agro" /><div><strong>ELEJOTA AGRO</strong><span>GRUPO LUIZ JATOBÁ</span></div></div>
     <h2>Prévia do termo</h2>
     <p>Os dados não informados no cadastro ou no lançamento ficam em branco para preenchimento.</p>
     {erro && <p role="alert" className="multas-alerta">{erro}</p>}
     <button type="button" className="btn primary" onClick={imprimir}>Imprimir / salvar em PDF</button>
     <div ref={preview} className="multas-termo-documento">
+      <div className="multas-termo-brand"><img src="/elejota-agro-logo.png" alt="Elejota Agro" /><div><strong>ELEJOTA AGRO</strong><span>GRUPO LUIZ JATOBÁ</span></div></div>
       <h2>AUTORIZAÇÃO DE DESCONTO EM FOLHA DE PAGAMENTO</h2>
       <p>Eu, {multa?.motorista || "________________"}, portador(a) do CPF nº {funcionario?.cpf || "________________"}, matrícula {multa?.matricula || "________________"}, funcionário(a) da empresa {funcionario?.empresa || "________________"}, no cargo de {funcionario?.cargo || "________________"}, autorizo o desconto em folha de pagamento referente à multa de trânsito abaixo:</p>
       <p>Número da multa: ________________</p>
