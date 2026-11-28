@@ -9,15 +9,30 @@ export function TermoDesconto({ multas, funcionarios, multaInicialId }: { multas
   const funcionario = multa?.matricula ? funcionarios.find(item => item.matricula === multa.matricula) : undefined;
   const [erro, setErro] = useState("");
   const preview = useRef<HTMLDivElement>(null);
-  const imprimir = () => {
+  const imprimir = async () => {
     const janela = window.open("", "_blank");
     if (!janela || !preview.current) { setErro("Permita a abertura de janelas para imprimir o termo."); return; }
     setErro("");
+    const logo = preview.current.querySelector("img");
+    if (logo && !logo.complete) {
+      await new Promise<void>((resolve) => {
+        logo.addEventListener("load", () => resolve(), { once: true });
+        logo.addEventListener("error", () => resolve(), { once: true });
+      });
+    }
     janela.document.title = "Autorização de desconto em folha";
     const estilo = janela.document.createElement("style");
     estilo.textContent = "@page{size:A4;margin:22mm}body{font-family:Arial,sans-serif;font-size:12pt;line-height:1.65;color:#000}h2{text-align:center;font-size:14pt;margin:0 0 32px}.multas-termo-brand{display:flex;align-items:center;gap:12px;margin-bottom:16px;color:#0c2a4d}.multas-termo-brand img{width:96px;height:auto}.multas-termo-brand div{display:grid;gap:2px}.multas-termo-brand strong{font-size:12pt;letter-spacing:.08em}.multas-termo-brand span{font-size:8pt;letter-spacing:.08em}p{margin:0 0 16px}.termo-local{text-align:center;margin-top:35px}.termo-assinatura{text-align:center;margin-top:65px;break-inside:avoid}";
     janela.document.head.appendChild(estilo);
-    janela.document.body.appendChild(preview.current.cloneNode(true));
+    const copia = preview.current.cloneNode(true) as HTMLElement;
+    janela.document.body.appendChild(copia);
+    const logoImpresso = copia.querySelector("img");
+    if (logoImpresso && !logoImpresso.complete) {
+      await new Promise<void>((resolve) => {
+        logoImpresso.addEventListener("load", () => resolve(), { once: true });
+        logoImpresso.addEventListener("error", () => resolve(), { once: true });
+      });
+    }
     janela.focus(); janela.print();
   };
   return <section className="multas-termo-preview">
