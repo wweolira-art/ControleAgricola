@@ -12,7 +12,7 @@ export function DiagnosticoTch({talhoes,referencia}:{talhoes:DiagnosticoTalhao[]
   return <div className="agf-diagnostico">
     <p><strong>{referencia==null?'Sem meta definida: não é possível classificar como abaixo do esperado.':abaixo.length?`${abaixo.length} talhão(ões) abaixo da referência informada.`:'Nenhum talhão avaliado abaixo da referência informada.'}</strong></p>
     <p>Talhão {prioritarios[0].talhao}: {decisaoTalhao(prioritarios[0]).resumo}</p>
-    <details><summary>Ver evidências e próximos passos · {talhoes.length} talhão(ões)</summary>
+    <details><summary>Talhão {talhoes[0].talhao} · Ver evidências e próximos passos</summary>
       <p>Última biometria válida por talhão na safra. Meta informada pelo usuário, sem ajuste automático por idade ou variedade. Déficit estimado não é perda realizada. Talhões sem área não têm impacto calculado.</p>
       {[...prioritarios,...talhoes.filter(t=>!prioritarios.includes(t))].map(t=>{
         const d=decisaoTalhao(t);

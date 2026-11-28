@@ -59,11 +59,15 @@ export function IndicadoresAnaliseGeralFazendas() {
         <th scope="col" title="Total de tocos danificados dividido pelo total de tocos analisados, multiplicado por 100.">Tocos %<small>{periodoLabel(data.periodos?.tocos)}</small></th>
         <th scope="col" title="Último TCH válido de cada talhão na safra até a data de referência, ponderado pela área disponível.">TCH análise biométrica (t/ha)<small>{periodoLabel(data.periodos?.tch)}</small></th>
         <th scope="col">Resumo dos possíveis motivos</th>
-      </tr></thead><tbody>{rows.length ? rows.map((row) => <tr key={row.id}>
-        <th scope="row" title={row.codigo ? `Código ${row.codigo}` : ""}>{row.fazenda}</th>
-        <td>{fmt(row.compactacaoTotal, 1)}</td><td>{fmt(row.tocosPercentual, 3)}{row.tocosPercentual != null ? "%" : ""}</td><td>{fmt(row.tch)}</td>
-        <td><DiagnosticoTch talhoes={data.diagnostico?.talhoes.filter(t=>row.codigo!=null && t.fazenda===Number(row.codigo))??[]} referencia={Number.isFinite(Number(referencia))&&Number(referencia)>0?Number(referencia):null}/></td>
-      </tr>) : <tr><td colSpan={5}>Nenhuma fazenda encontrada para os filtros selecionados.</td></tr>}</tbody></table></div>
+      </tr></thead><tbody>{rows.length ? rows.flatMap((row) => {
+        const talhoes = data.diagnostico?.talhoes.filter(t => row.codigo != null && t.fazenda === Number(row.codigo)) ?? [];
+        const itens = talhoes.length ? talhoes : [null];
+        return itens.map((talhao, index) => <tr key={`${row.id}-${talhao?.talhao ?? "sem-talhao"}`}>
+          {index === 0 && <><th scope="row" rowSpan={itens.length} title={row.codigo ? `Código ${row.codigo}` : ""}>{row.fazenda}</th>
+          <td rowSpan={itens.length}>{fmt(row.compactacaoTotal, 1)}</td><td rowSpan={itens.length}>{fmt(row.tocosPercentual, 3)}{row.tocosPercentual != null ? "%" : ""}</td><td rowSpan={itens.length}>{fmt(row.tch)}</td></>}
+          <td>{talhao ? <DiagnosticoTch talhoes={[talhao]} referencia={Number.isFinite(Number(referencia)) && Number(referencia) > 0 ? Number(referencia) : null} /> : "Sem diagnóstico biométrico disponível."}</td>
+        </tr>);
+      }) : <tr><td colSpan={5}>Nenhuma fazenda encontrada para os filtros selecionados.</td></tr>}</tbody></table></div>
       <p className="agf-nota">“—” indica ausência de dados, não ausência de problema. Compactação e tocos são contexto agregado da safra até a data de referência, não causas atribuídas aos talhões. TCH: última avaliação válida por talhão, ponderada apenas pelas áreas disponíveis; sem áreas, média simples. Consulte as datas no detalhe.</p>
     </> : !loading && !error ? <p>Defina a data de referência e clique em Consultar.</p> : null}
   </section>;
