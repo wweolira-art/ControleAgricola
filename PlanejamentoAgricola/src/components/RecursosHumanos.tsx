@@ -24,8 +24,7 @@ export function RecursosHumanos() {
     </nav>
     {aba === "indicadores" ? <RecursosHumanosIndicadores /> : <section className="panel rh-platform-access">
       <h2>Plataforma de RH</h2>
-      <p>Abra a plataforma no dispositivo conectado à rede autorizada. Este acesso usa diretamente o endereço interno da plataforma.</p>
-      <a className="btn primary" href="https://192.168.1.194/#page=login" target="_blank" rel="noopener noreferrer">Abrir plataforma de RH</a>
+      <p>O acesso pela rede do servidor ainda não está configurado. A plataforma ficará disponível nesta aba após a configuração e a validação do encaminhamento.</p>
     </section>}
   </div>;
 }
