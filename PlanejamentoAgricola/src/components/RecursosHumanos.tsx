@@ -16,6 +16,21 @@ function pct(realizado: number, orcado: number) {
 }
 
 export function RecursosHumanos() {
+  const [aba, setAba] = useState<"indicadores" | "plataforma">("indicadores");
+  return <div className="rh-access-page">
+    <nav className="rh-access-tabs" aria-label="Recursos Humanos">
+      <button type="button" className={`btn ${aba === "indicadores" ? "primary" : ""}`} onClick={() => setAba("indicadores")}>Indicadores</button>
+      <button type="button" className={`btn ${aba === "plataforma" ? "primary" : ""}`} onClick={() => setAba("plataforma")}>Plataforma de RH</button>
+    </nav>
+    {aba === "indicadores" ? <RecursosHumanosIndicadores /> : <section className="panel rh-platform-access">
+      <h2>Plataforma de RH</h2>
+      <p>Abra a plataforma no dispositivo conectado à rede autorizada. Este acesso usa diretamente o endereço interno da plataforma.</p>
+      <a className="btn primary" href="https://192.168.1.194/#page=login" target="_blank" rel="noopener noreferrer">Abrir plataforma de RH</a>
+    </section>}
+  </div>;
+}
+
+function RecursosHumanosIndicadores() {
   const { safra } = useApp();
   const [data, setData] = useState<RecursosHumanosData | null>(null);
   const defaultInicio = data?.anomesInicio ?? "";
