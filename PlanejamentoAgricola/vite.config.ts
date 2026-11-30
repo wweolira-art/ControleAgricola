@@ -20,10 +20,6 @@ export default defineConfig(({ mode }) => {
       // Permite acesso via ngrok / túnel público (Vite 6+ bloqueia hosts desconhecidos por padrão)
       allowedHosts: true,
       proxy: {
-        "/plataforma-rh": {
-          target: `http://127.0.0.1:${apiPort}`,
-          changeOrigin: false,
-        },
         "/api": {
           target: `http://127.0.0.1:${apiPort}`,
           // A API precisa receber o host local real. Preservar localhost:5173

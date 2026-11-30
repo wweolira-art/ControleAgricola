@@ -96,7 +96,6 @@ import { registerAccessControl, scopedCostCenterIds } from "./access-control.js"
 import { registerAnaliseSoloRoutes } from "./analise-solo.js";
 import { registerAutorgasRoutes } from "./autorgas.js";
 import { registerAutomotivoFerramentasRoutes } from "./automotivo-ferramentas.js";
-import { registerRhPonte } from "./rh-ponte.js";
 import { registerMultasRoutes } from "./multas.js";
 import {
   createExternalSiteGroup,
@@ -927,7 +926,6 @@ app.use((_req, res, next) => {
   if (_req.method === "OPTIONS") return res.sendStatus(204);
   next();
 });
-registerRhPonte(app);
 app.use(express.json({ limit: "32mb" }));
 
 // Integração protegida por chave própria, antes da autenticação interativa.
