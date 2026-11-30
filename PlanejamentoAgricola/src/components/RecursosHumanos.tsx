@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { api, type RecursosHumanosData } from "../api";
+import { api, authStorage, type RecursosHumanosData } from "../api";
 import { useApp } from "../store";
 
 function brl(value: number | null | undefined) {
@@ -17,6 +17,20 @@ function pct(realizado: number, orcado: number) {
 
 export function RecursosHumanos() {
   const [aba, setAba] = useState<"indicadores" | "plataforma">("indicadores");
+  const [plataformaUrl, setPlataformaUrl] = useState("");
+  const [plataformaErro, setPlataformaErro] = useState("");
+  const [abrindo, setAbrindo] = useState(false);
+  const abrirPlataforma = async () => {
+    setAbrindo(true); setPlataformaErro(""); setPlataformaUrl("");
+    try {
+      const token = authStorage.getToken();
+      const response = await fetch("/api/rh-ponte/sessao", {method:"POST", headers: token ? {Authorization:`Bearer ${token}`} : {}, credentials:"same-origin", cache:"no-store"});
+      const result = await response.json() as {url?:string; error?:string};
+      if (!response.ok || !result.url) throw new Error(result.error || "Não foi possível iniciar o acesso à plataforma.");
+      setPlataformaUrl(result.url);
+    } catch (e) { setPlataformaErro(e instanceof Error ? e.message : "Não foi possível iniciar o acesso à plataforma."); }
+    finally { setAbrindo(false); }
+  };
   return <div className="rh-access-page">
     <nav className="rh-access-tabs" aria-label="Recursos Humanos">
       <button type="button" className={`btn ${aba === "indicadores" ? "primary" : ""}`} onClick={() => setAba("indicadores")}>Indicadores</button>
@@ -24,7 +38,10 @@ export function RecursosHumanos() {
     </nav>
     {aba === "indicadores" ? <RecursosHumanosIndicadores /> : <section className="panel rh-platform-access">
       <h2>Plataforma de RH</h2>
-      <p>O acesso pela rede do servidor ainda não está configurado. A plataforma ficará disponível nesta aba após a configuração e a validação do encaminhamento.</p>
+      <p>O acesso utiliza a conexão de rede do servidor do site agrícola.</p>
+      <button type="button" className="btn primary" disabled={abrindo} onClick={() => void abrirPlataforma()}>{abrindo ? "Abrindo…" : "Abrir plataforma de RH"}</button>
+      {plataformaErro && <p role="alert">{plataformaErro}</p>}
+      {plataformaUrl && <iframe className="rh-platform-frame" title="Plataforma de Recursos Humanos" src={plataformaUrl} />}
     </section>}
   </div>;
 }

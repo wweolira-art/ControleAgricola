@@ -11671,6 +11671,7 @@ html[data-theme="dark"] .consumo-analitico table.data tfoot :is(th, td) { backgr
 .rh-platform-access { padding: 20px; }
 .rh-platform-access h2 { margin-top: 0; }
 .rh-platform-access .btn { display: inline-flex; align-items: center; text-decoration: none; }
+.rh-platform-frame { display:block; width:100%; min-height:75vh; margin-top:16px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; }
 .rh-page {
   display: grid;
   gap: 14px;
