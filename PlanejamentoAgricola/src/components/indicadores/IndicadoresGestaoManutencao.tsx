@@ -1495,7 +1495,7 @@ export function IndicadoresGestaoManutencao() {
           ) : null}
 
           {subAba === "indicadores" && (loadedTabs.has("indicadores") || loading) ? (
-            <>
+            <div className="gm-indicadores-visuais">
               <div className="gm-kpis">
                 <GmKpiCard className="gm-kpi" title="MTTR" value={fmtHoras(data?.kpis.mttrHoras)} />
                 <GmKpiCard className="gm-kpi" title="MTBF" value={fmtHoras(data?.kpis.mtbfHoras)} />
@@ -1694,7 +1694,7 @@ export function IndicadoresGestaoManutencao() {
                 metasPorTipo={data?.meta.metasPorTipo ?? {}}
                 onDiasEstimados={setDiasEstimados}
               />
-            </>
+            </div>
           ) : null}
 
           {subAba === "custo" && !loadedTabs.has("custo") && !loading ? (

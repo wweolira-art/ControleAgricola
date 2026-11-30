@@ -14650,6 +14650,23 @@ html[data-theme="dark"] .gm-root .gm-kpi strong {
   color: #e2e8f0;
 }
 
+/* Os visuais de indicadores mantêm fundo claro também no tema escuro. */
+.gm-root .gm-indicadores-visuais { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+html[data-theme="dark"] .gm-root .gm-indicadores-visuais .gm-kpi,
+html[data-theme="dark"] .gm-root .gm-indicadores-visuais .gm-chart-card {
+  background: #fff;
+  color: #0f172a;
+}
+html[data-theme="dark"] .gm-root .gm-indicadores-visuais .gm-chart-card header,
+html[data-theme="dark"] .gm-root .gm-indicadores-visuais .gm-kpi strong {
+  color: #1e3a5f;
+}
+html[data-theme="dark"] .gm-root .gm-indicadores-visuais .gm-kpi > span,
+html[data-theme="dark"] .gm-root .gm-indicadores-visuais .copy-group-pick,
+html[data-theme="dark"] .gm-root .gm-indicadores-visuais .gm-falhas-mttr-hint {
+  color: #334155;
+}
+
 html[data-theme="dark"] .gm-root .gm-filter-field select,
 html[data-theme="dark"] .gm-root .gm-filter-field input[type="date"] {
   background: #1e293b;
