@@ -515,6 +515,13 @@
   text-transform: none;
 }
 
+.irrig-rank {
+  display: inline-block;
+  min-width: 2.1em;
+  color: #1e4e79;
+  font-weight: 800;
+}
+
 .irrig-bar-row > div {
   display: grid;
   grid-template-columns: 1fr auto;

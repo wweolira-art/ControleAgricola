@@ -91,23 +91,25 @@ function HorizBars({
   valueKey,
   labelKey,
   className,
+  mostrarRanking = false,
 }: {
   items: Array<Record<string, string | number>>;
   valueKey: string;
   labelKey: string;
   className?: string;
+  mostrarRanking?: boolean;
 }) {
   if (!items.length) return <p className="irrig-empty">Sem dados.</p>;
   const max = Math.max(...items.map((i) => Number(i[valueKey]) || 0), 1);
   return (
     <div className={`irrig-bars${className ? ` ${className}` : ""}`}>
-      {items.map((item) => (
+      {items.map((item, index) => (
         <div
           key={String(item[labelKey])}
           className="irrig-bar-row"
           title={`${item[labelKey]}: ${fmtHoras(Number(item[valueKey]))}`}
         >
-          <span>{item[labelKey]}</span>
+          <span>{mostrarRanking && <strong className="irrig-rank">{index + 1}º</strong>}{item[labelKey]}</span>
           <div>
             <i style={{ width: `${(Number(item[valueKey]) / max) * 100}%` }} />
             <b>{fmtHoras(Number(item[valueKey]))}</b>
@@ -623,6 +625,7 @@ export function IndicadoresIrrigacao({
                 <div className="irrig-panel-body">
                   <HorizBars
                     className="irrig-bars-motivo"
+                    mostrarRanking
                     items={data.paradasPorMotivo.map((p) => ({ motivo: p.motivo, horas: p.horas }))}
                     labelKey="motivo"
                     valueKey="horas"
