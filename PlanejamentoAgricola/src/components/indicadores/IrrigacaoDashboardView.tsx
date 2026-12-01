@@ -190,16 +190,15 @@ export function IrrigacaoDashboardView({ data }: { data: IrrigacaoDashboardData 
       <section className="irrig-dash-visual">
         {legend}
         <Bloco bloco={data.geral} showGauge />
-        {data.campos.map((campo) => (
-          <section key={campo.id} className="irrig-dash-campo">
-            <h4>{campo.titulo}</h4>
-            <div className="irrig-dash-systems">
-              {campo.sistemas.map((bloco) => (
-                <Bloco key={bloco.id} bloco={bloco} systemLayout />
-              ))}
-            </div>
-          </section>
-        ))}
+        <section className="irrig-dash-section">
+          <h4>Indicadores por sistema</h4>
+          <div className="irrig-dash-systems">
+            {data.sistemasBlocos.map((bloco) => (
+              <Bloco key={bloco.id} bloco={bloco} systemLayout />
+            ))}
+          </div>
+          {!data.sistemasBlocos.length ? <p className="irrig-empty">Sem dados por sistema no período.</p> : null}
+        </section>
       </section>
     </div>
   );
