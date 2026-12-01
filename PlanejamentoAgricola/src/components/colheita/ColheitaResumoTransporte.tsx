@@ -332,71 +332,42 @@ export function ColheitaResumoTransporte() {
       sheet.addRow([]);
     }
 
-    const colunasResumo = 4;
-    const resumoTitulos = adicionarLinha(["Produto", "Prod. ton.", "Preço unit.", "Valor total"]);
+    const ultimaColunaResumo = colKeys.length + 4;
+    const resumoTitulos = adicionarLinha(["Produto", ...colunas.map((coluna) => coluna.label), "Prod. ton.", "Preço unit.", "Valor total"]);
     aplicarLinha(resumoTitulos, {
       fill: { type: "pattern", pattern: "solid", fgColor: { argb: azulEscuro } },
       font: { name: "Arial", size: 10, bold: true, color: { argb: branco } },
-      alignment: { horizontal: "center", vertical: "middle" },
-    }, 1, colunasResumo);
+      alignment: { horizontal: "center", vertical: "middle", wrapText: true },
+    }, 1, ultimaColunaResumo);
+    resumoTitulos.height = 25;
+
+    const semEquipamentos = () => colKeys.map(() => null);
     const resumoLinhas = [
-      ["CANA DE AÇÚCAR", data.resumo.totalGeral.colhido, data.resumo.precoMedioTon, data.resumo.totalGeral.valorTotal],
-      ["VALOR TOTAL", null, null, data.resumo.totalGeral.valorTotal],
-      [`DESCONTO DE COMBUSTÍVEL (${fmt2(percentualDescontoCombustivel)}%)`, null, null, data.resumo.combustivelTotal],
-      ["TOTAL LÍQUIDO", null, null, data.resumo.totalLiquido],
+      ["CANA DE AÇÚCAR", ...semEquipamentos(), data.resumo.totalGeral.colhido, data.resumo.precoMedioTon, data.resumo.totalGeral.valorTotal],
+      ["VALOR TOTAL", ...semEquipamentos(), null, null, data.resumo.totalGeral.valorTotal],
+      [`DESCONTO DE COMBUSTÍVEL (${fmt2(percentualDescontoCombustivel)}%)`, ...semEquipamentos(), null, null, data.resumo.combustivelTotal],
+      ["TOTAL LÍQUIDO", ...semEquipamentos(), null, null, data.resumo.totalLiquido],
+      ...rateioExibido.map((produto) => [
+        `${produto.nome} (${fmt2(produto.percentual)}%)`,
+        ...colKeys.map((equipamento) => produto.equipamentos[equipamento] ?? 0),
+        null, null, produto.total,
+      ]),
+      ["Total", ...colKeys.map((equipamento) => valorPorEquip[equipamento] ?? 0), null, null,
+        Object.values(valorPorEquip).reduce((total, valor) => total + valor, 0)],
     ];
     for (const valores of resumoLinhas) {
       const row = adicionarLinha(valores);
-      const destaque = valores[0] === "TOTAL LÍQUIDO";
+      const destaque = valores[0] === "TOTAL LÍQUIDO" || valores[0] === "Total";
       aplicarLinha(row, {
         fill: { type: "pattern", pattern: "solid", fgColor: { argb: destaque ? azulClaro : branco } },
         font: { name: "Arial", size: 10, bold: destaque || valores[0] === "VALOR TOTAL", color: { argb: azulEscuro } },
         alignment: { vertical: "middle" },
-      }, 1, colunasResumo);
-      aplicarBordas(row, 1, colunasResumo);
-      row.getCell(2).numFmt = numero;
-      row.getCell(3).numFmt = moeda;
-      row.getCell(4).numFmt = moeda;
-      for (let coluna = 2; coluna <= colunasResumo; coluna += 1) row.getCell(coluna).alignment = { horizontal: "right", vertical: "middle" };
-    }
-    sheet.addRow([]);
-
-    const cabecalhoRateio = ["Produto", "Percentual", ...colunas.map((coluna) => coluna.label), "Total"];
-    const rateioTitulos = adicionarLinha(cabecalhoRateio);
-    aplicarLinha(rateioTitulos, {
-      fill: { type: "pattern", pattern: "solid", fgColor: { argb: azulEscuro } },
-      font: { name: "Arial", size: 10, bold: true, color: { argb: branco } },
-      alignment: { horizontal: "center", vertical: "middle", wrapText: true },
-    });
-    rateioTitulos.height = 25;
-    for (const produto of rateioExibido) {
-      const row = adicionarLinha([
-        produto.nome,
-        produto.percentual / 100,
-        ...colKeys.map((equipamento) => produto.equipamentos[equipamento] ?? 0),
-        produto.total,
-      ]);
-      aplicarLinha(row, { font: { name: "Arial", size: 10, color: { argb: texto } }, alignment: { vertical: "middle" } });
-      aplicarBordas(row);
-      row.getCell(1).alignment = { horizontal: "left", vertical: "middle" };
-      row.getCell(2).numFmt = "0.00%";
-      for (let coluna = 2; coluna <= ultimaColuna; coluna += 1) row.getCell(coluna).alignment = { horizontal: "right", vertical: "middle" };
-      for (let coluna = 3; coluna <= ultimaColuna; coluna += 1) row.getCell(coluna).numFmt = moeda;
-    }
-    const totalRateio = adicionarLinha([
-      "Total",
-      null,
-      ...colKeys.map((equipamento) => valorPorEquip[equipamento] ?? 0),
-      Object.values(valorPorEquip).reduce((total, valor) => total + valor, 0),
-    ]);
-    aplicarLinha(totalRateio, {
-      fill: { type: "pattern", pattern: "solid", fgColor: { argb: azulClaro } },
-      font: { name: "Arial", size: 10, bold: true, color: { argb: azulEscuro } },
-      alignment: { vertical: "middle" },
-    });
-    for (let coluna = 2; coluna <= ultimaColuna; coluna += 1) {
-      totalRateio.getCell(coluna).alignment = { horizontal: "right", vertical: "middle" };
-      totalRateio.getCell(coluna).numFmt = moeda;
+      }, 1, ultimaColunaResumo);
+      aplicarBordas(row, 1, ultimaColunaResumo);
+      for (let coluna = 2; coluna <= ultimaColunaResumo; coluna += 1) {
+        row.getCell(coluna).alignment = { horizontal: "right", vertical: "middle" };
+        row.getCell(coluna).numFmt = coluna === ultimaColunaResumo - 2 ? numero : moeda;
+      }
     }
 
     const arquivo = await workbook.xlsx.writeBuffer();
@@ -614,6 +585,7 @@ export function ColheitaResumoTransporte() {
                     </span>
                     <small className={`resumo-transporte-rateio-total no-print${Math.abs(totalPercentualRateio - 100) <= 0.01 ? " is-valid" : ""}`}>Rateio: {fmt2(totalPercentualRateio)}%</small>
                   </th>
+                  {colunas.map((col) => <th key={col.key} className="num">{col.label}</th>)}
                   <th className="num">Prod. ton.</th>
                   <th className="num">Preço unit.</th>
                   <th className="num">Valor total</th>
@@ -622,12 +594,14 @@ export function ColheitaResumoTransporte() {
               <tbody>
                 <tr>
                   <td>CANA DE AÇÚCAR</td>
+                  {colKeys.map((eq) => <td key={eq} className="num" />)}
                   <td className="num">{fmt2(data.resumo.totalGeral.colhido)}</td>
                   <td className="num">{fmtMoney(data.resumo.precoMedioTon)}</td>
                   <td className="num">{fmtMoney(data.resumo.totalGeral.valorTotal)}</td>
                 </tr>
                 <tr>
                   <td>VALOR TOTAL</td>
+                  {colKeys.map((eq) => <td key={eq} className="num" />)}
                   <td className="num" />
                   <td className="num" />
                   <td className="num">{fmtMoney(data.resumo.totalGeral.valorTotal)}</td>
@@ -636,6 +610,7 @@ export function ColheitaResumoTransporte() {
                   <td>
                     DESCONTO DE COMBUSTÍVEL{percentualDescontoCombustivel != null ? ` (${Math.round(percentualDescontoCombustivel)}%)` : ""}
                   </td>
+                  {colKeys.map((eq) => <td key={eq} className="num" />)}
                   <td className="num" />
                   <td className="num" />
                   <td className="num">{fmtMoney(data.resumo.combustivelTotal)}</td>
@@ -644,29 +619,13 @@ export function ColheitaResumoTransporte() {
                   <td>
                     <strong>TOTAL LÍQUIDO</strong>
                   </td>
+                  {colKeys.map((eq) => <td key={eq} className="num" />)}
                   <td className="num" />
                   <td className="num" />
                   <td className="num">
                     <strong>{fmtMoney(data.resumo.totalLiquido)}</strong>
                   </td>
                 </tr>
-              </tbody>
-            </table>
-          </div>
-          <div className="table-wrap">
-            <table className="data resumo-transporte-table resumo-transporte-parceiros">
-              <thead>
-                <tr>
-                  <th>Produto</th>
-                  {colunas.map((col) => (
-                    <th key={col.key} className="num">
-                      {col.label}
-                    </th>
-                  ))}
-                  <th className="num">Total</th>
-                </tr>
-              </thead>
-              <tbody>
                 {rateioExibido.map((row, index) => (
                   <tr key={row.id || `novo-${index}`}>
                     <td>
@@ -682,6 +641,8 @@ export function ColheitaResumoTransporte() {
                         {fmtMoney(row.equipamentos[eq])}
                       </td>
                     ))}
+                    <td className="num" />
+                    <td className="num" />
                     <td className="num">{fmtMoney(row.total)}</td>
                   </tr>
                 ))}
@@ -694,6 +655,8 @@ export function ColheitaResumoTransporte() {
                       <strong>{fmtMoney(valorPorEquip[eq])}</strong>
                     </td>
                   ))}
+                  <td className="num" />
+                  <td className="num" />
                   <td className="num">
                     <strong>{fmtMoney(Object.values(valorPorEquip).reduce((acc, v) => acc + v, 0))}</strong>
                   </td>
