@@ -546,7 +546,7 @@ export async function gerarResumoTransporteCana(filtros: {
   const frentistaId = filtros.frentistaId ? Number(filtros.frentistaId) : null;
   const cadastroFrentistas = criarCadastroFrentistas(db);
   if (frentistaId != null && (!Number.isSafeInteger(frentistaId) || frentistaId <= 0 || !(cadastroFrentistas.listar() as { id: number }[]).some((item) => item.id === frentistaId))) {
-    const err = new Error("Frentista não encontrado.") as Error & { status: number }; err.status = 400; throw err;
+    const err = new Error("Fornecedor não encontrado.") as Error & { status: number }; err.status = 400; throw err;
   }
   const caminhoesFrentista = new Set((cadastroFrentistas.vinculos() as { caminhao: string; frentistaId: number }[]).filter((item) => item.frentistaId === frentistaId).map((item) => item.caminhao));
   const refDate = filtros.refDate?.trim()

@@ -25,28 +25,28 @@ export function criarCadastroFrentistas(db: Database.Database) {
   const caminhoes = () => (db.prepare("SELECT DISTINCT caminhao FROM entrada_cana_caminhao_local WHERE caminhao IS NOT NULL AND TRIM(caminhao) <> '' ORDER BY caminhao").all() as { caminhao: string }[]).map((row) => row.caminhao);
   const salvar = (nomeValor: unknown, idValor?: unknown) => {
     const nome = String(nomeValor ?? "").trim();
-    if (!nome) invalido("Informe o nome do frentista.");
+    if (!nome) invalido("Informe o nome do fornecedor.");
     const duplicado = db.prepare("SELECT id FROM transporte_frentistas WHERE nome = ? COLLATE NOCASE AND id <> ?").get(nome, Number(idValor) || 0);
-    if (duplicado) invalido("Já existe um frentista com esse nome.");
+    if (duplicado) invalido("Já existe um fornecedor com esse nome.");
     if (idValor != null) {
       const id = Number(idValor);
-      if (!Number.isSafeInteger(id) || id <= 0 || !db.prepare("UPDATE transporte_frentistas SET nome = ? WHERE id = ?").run(nome, id).changes) invalido("Frentista não encontrado.");
+      if (!Number.isSafeInteger(id) || id <= 0 || !db.prepare("UPDATE transporte_frentistas SET nome = ? WHERE id = ?").run(nome, id).changes) invalido("Fornecedor não encontrado.");
     } else db.prepare("INSERT INTO transporte_frentistas (nome) VALUES (?)").run(nome);
     return listar();
   };
   const excluir = (idValor: unknown) => {
     const id = Number(idValor);
-    if (!Number.isSafeInteger(id) || id <= 0) invalido("Frentista inválido.");
-    if (db.prepare("SELECT 1 FROM transporte_caminhao_frentista WHERE frentista_id = ? LIMIT 1").get(id)) invalido("Remova os vínculos dos caminhões antes de excluir o frentista.");
-    if (db.prepare("SELECT 1 FROM transporte_frentista_combustivel WHERE frentista_id = ? LIMIT 1").get(id)) invalido("Este frentista possui valores de combustível registrados e não pode ser excluído.");
-    if (!db.prepare("DELETE FROM transporte_frentistas WHERE id = ?").run(id).changes) invalido("Frentista não encontrado.");
+    if (!Number.isSafeInteger(id) || id <= 0) invalido("Fornecedor inválido.");
+    if (db.prepare("SELECT 1 FROM transporte_caminhao_frentista WHERE frentista_id = ? LIMIT 1").get(id)) invalido("Remova os vínculos dos caminhões antes de excluir o fornecedor.");
+    if (db.prepare("SELECT 1 FROM transporte_frentista_combustivel WHERE frentista_id = ? LIMIT 1").get(id)) invalido("Este fornecedor possui valores de combustível registrados e não pode ser excluído.");
+    if (!db.prepare("DELETE FROM transporte_frentistas WHERE id = ?").run(id).changes) invalido("Fornecedor não encontrado.");
     return listar();
   };
   const vincular = (caminhaoValor: unknown, idValor: unknown) => {
     const caminhao = String(caminhaoValor ?? "").trim();
     const id = Number(idValor);
     if (!caminhao) invalido("Informe o caminhão.");
-    if (!Number.isSafeInteger(id) || id <= 0 || !db.prepare("SELECT 1 FROM transporte_frentistas WHERE id = ?").get(id)) invalido("Selecione um frentista cadastrado.");
+    if (!Number.isSafeInteger(id) || id <= 0 || !db.prepare("SELECT 1 FROM transporte_frentistas WHERE id = ?").get(id)) invalido("Selecione um fornecedor cadastrado.");
     db.prepare(`INSERT INTO transporte_caminhao_frentista (caminhao, frentista_id) VALUES (?, ?)
       ON CONFLICT(caminhao) DO UPDATE SET frentista_id = excluded.frentista_id`).run(caminhao, id);
     return vinculos();
@@ -61,7 +61,7 @@ export function criarCadastroFrentistas(db: Database.Database) {
   };
   const salvarCombustivel = (idValor: unknown, inicioValor: unknown, fimValor: unknown, valorEntrada: unknown) => {
     const id = Number(idValor), inicio = String(inicioValor ?? ""), fim = String(fimValor ?? ""), valor = Number(valorEntrada);
-    if (!Number.isSafeInteger(id) || id <= 0 || !db.prepare("SELECT 1 FROM transporte_frentistas WHERE id = ?").get(id)) invalido("Selecione um frentista cadastrado.");
+    if (!Number.isSafeInteger(id) || id <= 0 || !db.prepare("SELECT 1 FROM transporte_frentistas WHERE id = ?").get(id)) invalido("Selecione um fornecedor cadastrado.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(inicio) || !/^\d{4}-\d{2}-\d{2}$/.test(fim) || inicio > fim) invalido("Informe um período válido para o combustível.");
     if (!Number.isFinite(valor) || valor < 0) invalido("Informe um valor de combustível válido.");
     const centavos = Math.round(valor * 100) / 100;

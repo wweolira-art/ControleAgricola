@@ -41,8 +41,8 @@ export function ColheitaResumoTransporte() {
   return <>
     <nav className="kind-toggle no-print" aria-label="Resumo transporte de cana" style={{ marginBottom: 12 }}>
       <button type="button" className={`btn ${aba === "resumo" ? "primary" : ""}`} onClick={() => setAba("resumo")}>Resumo</button>
-      <button type="button" className={`btn ${aba === "frentistas" ? "primary" : ""}`} onClick={() => setAba("frentistas")}>Frentistas</button>
-      <button type="button" className={`btn ${aba === "vinculos" ? "primary" : ""}`} onClick={() => setAba("vinculos")}>Caminhão x frentista</button>
+      <button type="button" className={`btn ${aba === "frentistas" ? "primary" : ""}`} onClick={() => setAba("frentistas")}>Fornecedores</button>
+      <button type="button" className={`btn ${aba === "vinculos" ? "primary" : ""}`} onClick={() => setAba("vinculos")}>Caminhão x fornecedor</button>
     </nav>
     <div hidden={aba !== "resumo"}><ResumoTransporteRelatorio ativo={aba === "resumo"} /></div>
     {aba !== "resumo" ? <TransporteFrentistas aba={aba} /> : null}
@@ -433,7 +433,7 @@ function ResumoTransporteRelatorio({ ativo }: { ativo: boolean }) {
             </select>
           </label>
           <label>
-            Frentista
+            Fornecedor
             <select value={frentistaId} onChange={(e) => {
               setFrentistaId(e.target.value); setData(null); setSelectedCaminhoes([]); setSelectedTerceiros([]);
               if (e.target.value) setModo("ambos");
@@ -465,7 +465,7 @@ function ResumoTransporteRelatorio({ ativo }: { ativo: boolean }) {
           >
             Terceiros + Próprios
           </button>
-        </div> : <p className="lead">O resumo exibirá todos os caminhões vinculados ao frentista.</p>}
+        </div> : <p className="lead">O resumo exibirá todos os caminhões vinculados ao fornecedor.</p>}
         {!frentistaId && modo !== "terceiros" ? (
           <SearchableReportFilter
             caption="Equipamento próprio associado"
@@ -509,7 +509,7 @@ function ResumoTransporteRelatorio({ ativo }: { ativo: boolean }) {
             ) : null}
             {frentistaId || modo !== "proprios" ? (
             <label>
-              {frentistaId ? "Desconto de combustível do frentista no período" : "Combustível manual dos terceiros"}
+              {frentistaId ? "Desconto de combustível do fornecedor no período" : "Combustível manual dos terceiros"}
               <input
                 type="text"
                 inputMode="decimal"
@@ -539,7 +539,7 @@ function ResumoTransporteRelatorio({ ativo }: { ativo: boolean }) {
             <h2 className="liberacao-colheita-title">RESUMO TRANSPORTE DE CANA SAFRA {reportSafraLabel}</h2>
             <div className="liberacao-colheita-brand-right">GRUPO LUIZ JATOBÁ</div>
           </header>
-          {frentistaId ? <p>Frentista: <strong>{frentistas.find((item) => item.id === Number(frentistaId))?.nome ?? "—"}</strong></p> : null}
+          {frentistaId ? <p>Fornecedor: <strong>{frentistas.find((item) => item.id === Number(frentistaId))?.nome ?? "—"}</strong></p> : null}
           {data.blocos.map((bloco) => {
             const toneladasComRaio = bloco.linhas.reduce((total, linha) => total + (linha.raio == null ? 0 : linha.colhido), 0);
             const raioMedioCalculado = toneladasComRaio > 0
