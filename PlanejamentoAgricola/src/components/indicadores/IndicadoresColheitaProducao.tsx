@@ -51,7 +51,6 @@ const DESEMPENHO_VIEW_PATHS: Record<DesempenhoView, string> = {
   disponibilidade: "disponibilidade-mes-safra",
 };
 
-const QUALIDADE_TIPO_EQUIPAMENTO_LABEL = "COLHEDORA DE CANA";
 
 function normalizedPathKey(text: string) {
   return String(text || "")
@@ -119,8 +118,7 @@ export function IndicadoresColheitaProducao({
   const [loadingDesempenho, setLoadingDesempenho] = useState(false);
   const [errFrota, setErrFrota] = useState<string | null>(null);
   const [errPeriod, setErrPeriod] = useState<string | null>(null);
-  const [qualTipo, setQualTipo] = useState(81);
-  const [qualTiposOpcoes, setQualTiposOpcoes] = useState<{ codTipoEquipamento: number; label: string }[]>([]);
+  const qualTipo = 81;
   const [qualEquipOpcoes, setQualEquipOpcoes] = useState<QualidadeEquipamentoOpcao[]>([]);
   const [qualEquipSelected, setQualEquipSelected] = useState<Set<number>>(() => new Set());
   const [qualidadeView, setQualidadeView] = useState<QualidadeView>("dashboard");
@@ -202,7 +200,6 @@ export function IndicadoresColheitaProducao({
         });
         if (reqId !== qualidadeReqRef.current) return;
         setQualEquipOpcoes(qualidade.equipamentosOpcoes ?? []);
-        setQualTiposOpcoes(qualidade.tiposOpcoes ?? []);
         setPeriodData((prev) => (prev ? { ...prev, qualidade } : prev));
       } catch (e) {
         if (reqId !== qualidadeReqRef.current) return;
@@ -246,7 +243,6 @@ export function IndicadoresColheitaProducao({
         }),
       ]);
       qualidadeSemFiltroRef.current = result.qualidade ?? null;
-      setQualTiposOpcoes(result.qualidade?.tiposOpcoes ?? []);
       setPeriodData(result);
       setRelatorioDiarioData(relatorioDiario);
       setQualidadeConsultada(Boolean(result.qualidade));
@@ -547,15 +543,6 @@ export function IndicadoresColheitaProducao({
           ) : periodData?.qualidade ? (
             <QualidadeColheitaSection
               data={periodData.qualidade}
-              dataInicio={dataInicio}
-              dataFim={dataFim}
-              equipamentoLabel={qualTiposOpcoes.find((tipo) => tipo.codTipoEquipamento === qualTipo)?.label ?? QUALIDADE_TIPO_EQUIPAMENTO_LABEL}
-              tiposEquipamento={qualTiposOpcoes}
-              codTipoEquipamento={qualTipo}
-              onTipoEquipamentoChange={(cod) => {
-                setQualTipo(cod);
-                setQualEquipSelected(new Set());
-              }}
               filtroDisabled={loadingPeriod || loadingQualidade}
             />
           ) : (

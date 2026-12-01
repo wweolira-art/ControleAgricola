@@ -65,10 +65,6 @@ function fmtNum4(n: number | null | undefined) {
   return new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(n);
 }
 
-function fmtDateInput(iso: string) {
-  return iso || "";
-}
-
 function agruparOperadoresPorEquipamento(rows: IndicadoresColheitaQualidadeOperadorLinha[]) {
   const grupos = new Map<string, { nome: string; pct: number }[]>();
   for (const row of rows) {
@@ -372,21 +368,9 @@ function FazendaPerdaVisual({
 
 export function QualidadeColheitaSection({
   data,
-  dataInicio,
-  dataFim,
-  equipamentoLabel = "COLHEDORA DE CANA",
-  tiposEquipamento = [],
-  codTipoEquipamento = 81,
-  onTipoEquipamentoChange,
   filtroDisabled = false,
 }: {
   data: IndicadoresColheitaQualidadeData;
-  dataInicio?: string;
-  dataFim?: string;
-  equipamentoLabel?: string;
-  tiposEquipamento?: { codTipoEquipamento: number; label: string }[];
-  codTipoEquipamento?: number;
-  onTipoEquipamentoChange?: (cod: number) => void;
   filtroDisabled?: boolean;
 }) {
   const dashboardRef = useRef<HTMLElement>(null);
@@ -440,32 +424,6 @@ export function QualidadeColheitaSection({
       </div>
       <header className="qualidade-dashboard-header">
         <img src="/elejota-agro-logo.png" alt="Elejota Agro" className="qualidade-dashboard-logo" />
-        <div className="qualidade-dashboard-filters">
-          <label>
-            <strong>TIPO EQUIPAMENTO:</strong>
-            {onTipoEquipamentoChange ? (
-              <select
-                aria-label="Tipo de equipamento"
-                className="qualidade-tipo-select"
-                value={codTipoEquipamento}
-                onChange={(event) => onTipoEquipamentoChange(Number(event.target.value))}
-                disabled={filtroDisabled}
-              >
-                {!tiposEquipamento.some((tipo) => tipo.codTipoEquipamento === codTipoEquipamento) && (
-                  <option value={codTipoEquipamento}>{equipamentoLabel}</option>
-                )}
-                {tiposEquipamento.map((tipo) => (
-                  <option key={tipo.codTipoEquipamento} value={tipo.codTipoEquipamento}>{tipo.label}</option>
-                ))}
-              </select>
-            ) : <span className="qualidade-fake-select">{equipamentoLabel}</span>}
-          </label>
-          <label>
-            <strong>DATA:</strong>
-            <input type="date" value={fmtDateInput(dataInicio ?? "")} readOnly />
-          </label>
-          <input type="date" value={fmtDateInput(dataFim ?? "")} readOnly />
-        </div>
       </header>
 
       <div className="qualidade-dashboard-grid">
