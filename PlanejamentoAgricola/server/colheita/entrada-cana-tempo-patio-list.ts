@@ -68,3 +68,16 @@ export async function listarTempoPatio(filtros: { dataInicio?: string | null; da
     dados: collected.dados as unknown as TempoPatioRow[],
   };
 }
+
+/** Consulta os campos importados sem expor links ou metadados internos da ORDS. */
+export async function listarTempoPatioDetalhado(filtros: { dataInicio: string; dataFim: string }) {
+  const { dataInicio, dataFim } = parsePeriodoOpcional(filtros);
+  if (!dataInicio || !dataFim) throw Object.assign(new Error("Informe as datas inicial e final."), {status:400});
+  const campos = ["pesagem", "fazenda", "talhao", "data_movimento", "hora_chegada", "hora_saida", "hora_saida_campo", "tempo_percurso", "tempo_patio", "tempo_descarga", "tempo_total", "peso_ton"];
+  const collected = await scanOrdsCollection(baseUrl(), {
+    match: item => { const dia = diaUtcFromIso(item.data_movimento ?? item.data ?? item.dataMovimento); return Boolean(dia && matchPeriodoDia(dia, dataInicio, dataFim)); },
+    map: item => Object.fromEntries(campos.map(campo => [campo, item[campo] ?? null])),
+    pageConcurrency: 3,
+  });
+  return {dados: collected.dados, resumo: {totalLinhas: collected.dados.length, truncado: collected.hasMore}};
+}

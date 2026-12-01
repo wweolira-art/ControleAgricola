@@ -9,6 +9,7 @@ import {
   type EntradaCanaTipoColheitaMode,
 } from "../api";
 import { useApp } from "../store";
+import { ConsultaImportacoes } from "./colheita/ConsultaImportacoes";
 
 function downloadJsonl(filename: string, lines: string[]) {
   const blob = new Blob([lines.join("\n") + (lines.length ? "\n" : "")], { type: "application/json" });
@@ -314,6 +315,8 @@ export function EntradaCanaImport() {
           </div>
         ) : null}
       </section>
+
+      <ConsultaImportacoes key={importType} tipo={importType} />
 
       <section className="panel">
         <h3>Log de execução</h3>

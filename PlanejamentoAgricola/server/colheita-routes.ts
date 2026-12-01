@@ -59,6 +59,9 @@ import {
   salvarFaixaPrecoProducao,
 } from "./colheita/fechamento-producao.js";
 import { readBearerToken, verifySessionToken } from "./auth.js";
+import { listarTempoPatioDetalhado } from "./colheita/entrada-cana-tempo-patio-list.js";
+import { db } from "./db.js";
+import { canAccessPermission, canEditPermission, siteGroupPermissionKey } from "./permissions.js";
 
 function queryStr(req: Request, key: string) {
   const v = req.query[key];
@@ -93,6 +96,20 @@ function sendError(res: Response, err: unknown) {
 }
 
 export function registerColheitaRoutes(app: Express) {
+  app.get("/api/entrada-cana-tempo-patio", async (req, res) => {
+    const user = verifySessionToken(readBearerToken(req.headers.authorization));
+    if (!user) return res.status(401).json({error:"Sessão expirada ou inválida."});
+    const grupo = db.prepare("SELECT id FROM external_site_groups WHERE native_key='gestao-colheita' LIMIT 1").get() as {id:number} | undefined;
+    const permissoes = user.permissions ?? [];
+    if (permissoes.length && !permissoes.includes("admin")) {
+      const chaveGrupo = grupo ? siteGroupPermissionKey(grupo.id) : "";
+      const internas = permissoes.filter(p => p.startsWith("nativeTab:gestao-colheita:") && !p.endsWith(":edit"));
+      const acesso = chaveGrupo && canAccessPermission(permissoes, chaveGrupo) && (canEditPermission(permissoes, chaveGrupo) || !internas.length || internas.includes("nativeTab:gestao-colheita:import"));
+      if (!acesso) return res.status(403).json({error:"Sem acesso à consulta de importações."});
+    }
+    try { return res.json(await listarTempoPatioDetalhado({dataInicio:queryStr(req,"dataInicio") ?? "",dataFim:queryStr(req,"dataFim") ?? ""})); }
+    catch (e) { return sendError(res,e); }
+  });
   app.get("/api/entrada-cana-caminhao/caminhoes", async (req, res) => {
     try {
       res.json(
