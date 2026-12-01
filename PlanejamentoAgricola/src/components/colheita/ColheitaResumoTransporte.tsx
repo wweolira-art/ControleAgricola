@@ -369,7 +369,6 @@ function ResumoTransporteRelatorio({ ativo }: { ativo: boolean }) {
 
     const semEquipamentos = () => colKeys.map(() => null);
     const resumoLinhas = [
-      ["CANA DE AÇÚCAR", ...semEquipamentos(), data.resumo.totalGeral.colhido, data.resumo.precoMedioTon, data.resumo.totalGeral.valorTotal],
       ["VALOR TOTAL", ...semEquipamentos(), null, null, data.resumo.totalGeral.valorTotal],
       [`DESCONTO DE COMBUSTÍVEL (${fmt2(percentualDescontoCombustivel)}%)`, ...semEquipamentos(), null, null, data.resumo.combustivelTotal],
       ...rateioExibido.map((produto) => [
@@ -629,13 +628,6 @@ function ResumoTransporteRelatorio({ ativo }: { ativo: boolean }) {
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td>CANA DE AÇÚCAR</td>
-                  {colKeys.map((eq) => <td key={eq} className="num" />)}
-                  <td className="num">{fmt2(data.resumo.totalGeral.colhido)}</td>
-                  <td className="num">{fmtMoney(data.resumo.precoMedioTon)}</td>
-                  <td className="num">{fmtMoney(data.resumo.totalGeral.valorTotal)}</td>
-                </tr>
                 <tr>
                   <td>VALOR TOTAL</td>
                   {colKeys.map((eq) => <td key={eq} className="num" />)}
