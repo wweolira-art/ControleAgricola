@@ -372,7 +372,6 @@ function ResumoTransporteRelatorio({ ativo }: { ativo: boolean }) {
       ["CANA DE AÇÚCAR", ...semEquipamentos(), data.resumo.totalGeral.colhido, data.resumo.precoMedioTon, data.resumo.totalGeral.valorTotal],
       ["VALOR TOTAL", ...semEquipamentos(), null, null, data.resumo.totalGeral.valorTotal],
       [`DESCONTO DE COMBUSTÍVEL (${fmt2(percentualDescontoCombustivel)}%)`, ...semEquipamentos(), null, null, data.resumo.combustivelTotal],
-      ["TOTAL LÍQUIDO", ...semEquipamentos(), null, null, data.resumo.totalLiquido],
       ...rateioExibido.map((produto) => [
         `${produto.nome} (${fmt2(produto.percentual)}%)`,
         ...colKeys.map((equipamento) => produto.equipamentos[equipamento] ?? 0),
@@ -380,6 +379,7 @@ function ResumoTransporteRelatorio({ ativo }: { ativo: boolean }) {
       ]),
       ["Total", ...colKeys.map((equipamento) => valorPorEquip[equipamento] ?? 0), null, null,
         Object.values(valorPorEquip).reduce((total, valor) => total + valor, 0)],
+      ["TOTAL LÍQUIDO", ...semEquipamentos(), null, null, data.resumo.totalLiquido],
     ];
     for (const valores of resumoLinhas) {
       const row = adicionarLinha(valores);
@@ -652,17 +652,6 @@ function ResumoTransporteRelatorio({ ativo }: { ativo: boolean }) {
                   <td className="num" />
                   <td className="num">{fmtMoney(data.resumo.combustivelTotal)}</td>
                 </tr>
-                <tr className="resumo-transporte-total-geral">
-                  <td>
-                    <strong>TOTAL LÍQUIDO</strong>
-                  </td>
-                  {colKeys.map((eq) => <td key={eq} className="num" />)}
-                  <td className="num" />
-                  <td className="num" />
-                  <td className="num">
-                    <strong>{fmtMoney(data.resumo.totalLiquido)}</strong>
-                  </td>
-                </tr>
                 {rateioExibido.map((row, index) => (
                   <tr key={row.id || `novo-${index}`}>
                     <td>
@@ -696,6 +685,17 @@ function ResumoTransporteRelatorio({ ativo }: { ativo: boolean }) {
                   <td className="num" />
                   <td className="num">
                     <strong>{fmtMoney(Object.values(valorPorEquip).reduce((acc, v) => acc + v, 0))}</strong>
+                  </td>
+                </tr>
+                <tr className="resumo-transporte-total-geral">
+                  <td>
+                    <strong>TOTAL LÍQUIDO</strong>
+                  </td>
+                  {colKeys.map((eq) => <td key={eq} className="num" />)}
+                  <td className="num" />
+                  <td className="num" />
+                  <td className="num">
+                    <strong>{fmtMoney(data.resumo.totalLiquido)}</strong>
                   </td>
                 </tr>
               </tbody>
