@@ -1,10 +1,9 @@
-import { ORDS_MAX_UPDATES,
+import { 
   acumularVinculoEquipPeriodo,
   diaUtcFromIso,
   listarVinculosEquipPeriodo,
   parsePeriodoObrigatorio,
   parsePeriodoOpcional,
-  putOrdsItem,
   scanOrdsCollection,
   selfHrefFromItem,
   toNumber,
@@ -15,6 +14,7 @@ import { db } from "../db.js";
 import { withOracle } from "../oracle.js";
 import { normalizarTagEquipamento, vinculosOraclePorTag } from "./equipamento-tag-oracle.js";
 import { entradaCanaDateQuery } from "./entrada-cana-source.js";
+import { associarEquipamentoLocal } from "./associar-equipamento-local.js";
 
 const DEFAULT_ORDS_URL =
   "https://g58645a2c384a96-bd1.adb.sa-saopaulo-1.oraclecloudapps.com/ords/admin/entradacanacaminhao/";
@@ -109,27 +109,6 @@ function mapItem(item: Record<string, unknown>, includeHref = false): EntradaCan
   };
   if (includeHref) row.selfHref = selfHrefFromItem(item as { links?: { rel?: string; href?: string }[] });
   return row;
-}
-
-function toOrdsPutBody(row: EntradaCanaCaminhaoRow, codEquipamento: number | null) {
-  return {
-    pesagem: row.pesagem,
-    guia: row.guia,
-    caminhao: row.caminhao,
-    talhao: row.talhao,
-    etapa: row.etapa,
-    data: row.data,
-    intqueima: row.intQueima,
-    pesobruto: row.pesoBruto,
-    pesotara: row.pesoTara,
-    pesoliquido: row.pesoLiquido,
-    fazenda: row.fazenda,
-    tipocolheita: row.tipoColheita,
-    safra: row.safra,
-    atr: row.atr,
-    empresa: row.empresa,
-    cod_equipamento: codEquipamento,
-  };
 }
 
 function matchBusca(row: EntradaCanaCaminhaoRow, busca: string | null) {
@@ -426,7 +405,8 @@ export async function listarEntradaCanaCaminhao(filtros: Parameters<typeof colet
 }
 
 export async function listarCaminhoesDistinct(filtros: Parameters<typeof coletarLinhasOrds>[0] = {}) {
-  const payload = await listarEntradaCanaCaminhao({ ...filtros, busca: null, caminhao: null });
+  const local = coletarLinhasLocais({ ...filtros, busca: null, caminhao: null });
+  const payload = { dados: local.dados, filtros: local.filtros, resumo: { totalLinhas: local.dados.length, truncado: local.hasMore } };
   const mapa = new Map<
     string,
     {
@@ -501,39 +481,11 @@ export async function atualizarCodEquipamentoCaminhao(params: {
     }
   }
 
-  const collected = await coletarLinhasOrds({ caminhao, dataInicio, dataFim, limit: ORDS_MAX_UPDATES }, true);
-  const rows = collected.dados as unknown as EntradaCanaCaminhaoRow[];
-  if (!rows.length) {
-    return {
-      filtros: { caminhao, dataInicio, dataFim, codEquipamento, limpar },
-      resumo: { encontrados: 0, atualizados: 0, falhas: 0, truncado: collected.hasMore },
-      erros: [] as { caminhao?: number | null; pesagem?: number | null; erro: string }[],
-      dados: [],
-    };
-  }
-
-  let atualizados = 0;
-  const erros: { caminhao?: number | null; pesagem?: number | null; erro: string }[] = [];
-  const atualizadosRows: Record<string, unknown>[] = [];
-
-  for (const row of rows) {
-    if (!row.selfHref) {
-      erros.push({ caminhao: row.caminhao, pesagem: row.pesagem, erro: "Registro sem link self na ORDS" });
-      continue;
-    }
-    try {
-      await putOrdsItem(row.selfHref, toOrdsPutBody(row, codEquipamento));
-      atualizados += 1;
-      atualizadosRows.push({ pesagem: row.pesagem, guia: row.guia, caminhao: row.caminhao, data: row.data, codEquipamento });
-    } catch (err) {
-      erros.push({ caminhao: row.caminhao, pesagem: row.pesagem, erro: err instanceof Error ? err.message : String(err) });
-    }
-  }
-
+  const dados = associarEquipamentoLocal(db, "caminhao", caminhao, dataInicio, dataFim, codEquipamento);
   return {
     filtros: { caminhao, dataInicio, dataFim, codEquipamento, limpar },
-    resumo: { encontrados: rows.length, atualizados, falhas: erros.length, truncado: collected.hasMore },
-    erros,
-    dados: atualizadosRows,
+    resumo: { encontrados: dados.length, atualizados: dados.length, falhas: 0, truncado: false },
+    erros: [],
+    dados,
   };
 }

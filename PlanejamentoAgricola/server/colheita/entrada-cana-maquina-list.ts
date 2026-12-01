@@ -1,11 +1,9 @@
-import { ORDS_MAX_ROWS, ORDS_MAX_UPDATES,
+import { 
   acumularVinculoEquipPeriodo,
   diaUtcFromIso,
-  invalidateOrdsPageCache,
   listarVinculosEquipPeriodo,
   parsePeriodoObrigatorio,
   parsePeriodoOpcional,
-  putOrdsItem,
   scanOrdsCollection,
   selfHrefFromItem,
   toNumber,
@@ -16,6 +14,7 @@ import { oracleNumber, withOracle } from "../oracle.js";
 import { vinculosOraclePorTag } from "./equipamento-tag-oracle.js";
 import { db } from "../db.js";
 import { entradaCanaDateQuery } from "./entrada-cana-source.js";
+import { associarEquipamentoLocal } from "./associar-equipamento-local.js";
 import { chaveEntradaMaquina, substituirEntradasMaquina } from "./entrada-cana-maquina-import-store.js";
 
 const DEFAULT_ORDS_URL =
@@ -69,21 +68,6 @@ function mapItem(item: Record<string, unknown>, includeHref = false): EntradaCan
   };
   if (includeHref) row.selfHref = selfHrefFromItem(item as { links?: { rel?: string; href?: string }[] });
   return row;
-}
-
-function toOrdsPutBody(row: EntradaCanaMaquinaRow, codEquipamento: number | null) {
-  return {
-    maquina: row.maquina,
-    fazenda: row.fazenda,
-    talhao: row.talhao,
-    datacolheita: row.dataColheita,
-    tipocolheita: row.tipoColheita,
-    tipocana: row.tipoCana,
-    peso: row.peso,
-    impmineral: row.impMineral,
-    safra: row.safra,
-    cod_equipamento: codEquipamento,
-  };
 }
 
 function matchBusca(row: EntradaCanaMaquinaRow, busca: string | null) {
@@ -361,47 +345,11 @@ export async function atualizarCodEquipamentoMaquina(params: {
     }
   }
 
-  const collected = await coletarLinhas({ maquina, dataInicio, dataFim, limit: ORDS_MAX_UPDATES }, true);
-  const rows = collected.dados as unknown as EntradaCanaMaquinaRow[];
-  if (!rows.length) {
-    return {
-      filtros: { maquina, dataInicio, dataFim, codEquipamento, limpar },
-      resumo: { encontrados: 0, atualizados: 0, falhas: 0, truncado: collected.hasMore },
-      erros: [] as { maquina?: number | null; dataColheita?: string | null; erro: string }[],
-      dados: [],
-    };
-  }
-
-  let atualizados = 0;
-  const erros: { maquina?: number | null; dataColheita?: string | null; erro: string }[] = [];
-  const atualizadosRows: Record<string, unknown>[] = [];
-
-  for (const row of rows) {
-    if (!row.selfHref) {
-      erros.push({ maquina: row.maquina, dataColheita: row.dataColheita, erro: "Registro sem link self na ORDS" });
-      continue;
-    }
-    try {
-      await putOrdsItem(row.selfHref, toOrdsPutBody(row, codEquipamento));
-      atualizados += 1;
-      atualizadosRows.push({
-        maquina: row.maquina,
-        fazenda: row.fazenda,
-        talhao: row.talhao,
-        dataColheita: row.dataColheita,
-        codEquipamento,
-      });
-    } catch (err) {
-      erros.push({ maquina: row.maquina, dataColheita: row.dataColheita, erro: err instanceof Error ? err.message : String(err) });
-    }
-  }
-
-  if (atualizados > 0) invalidateOrdsPageCache(baseUrl());
-
+  const dados = associarEquipamentoLocal(db, "maquina", maquina, dataInicio, dataFim, codEquipamento);
   return {
     filtros: { maquina, dataInicio, dataFim, codEquipamento, limpar },
-    resumo: { encontrados: rows.length, atualizados, falhas: erros.length, truncado: collected.hasMore },
-    erros,
-    dados: atualizadosRows,
+    resumo: { encontrados: dados.length, atualizados: dados.length, falhas: 0, truncado: false },
+    erros: [],
+    dados,
   };
 }
