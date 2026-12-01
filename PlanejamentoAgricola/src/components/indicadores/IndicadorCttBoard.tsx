@@ -13,6 +13,7 @@ import {
 } from "../../lib/indicador-ctt";
 import { readMetaCtt, writeMetaCtt, type CttQuadro } from "../../lib/metas-locais";
 import { CopyVisualButton } from "../CopyVisualButton";
+import { baixarImagemIndicadorCtt } from "../../lib/indicador-ctt-imagem";
 
 function fmtNum(n: number | null | undefined, unidade: "num" | "pct" = "num", casas?: number) {
   if (n == null || !Number.isFinite(n)) return "—";
@@ -112,6 +113,17 @@ function montarCaminhao(row: IndicadoresProducaoLinha): CttMaquina {
 export function IndicadorCttBoard({ data }: { data: IndicadoresColheitaProducaoData }) {
   const dias = Math.max(1, data.filtros.dias || 1);
   const [metasVersao, setMetasVersao] = useState(0);
+  const [gerandoImagem, setGerandoImagem] = useState(false);
+  const [erroImagem, setErroImagem] = useState("");
+  const quadrosRef = useRef<HTMLDivElement>(null);
+
+  const gerarImagem = async () => {
+    if (!quadrosRef.current || gerandoImagem) return;
+    setGerandoImagem(true); setErroImagem("");
+    try { await baixarImagemIndicadorCtt(quadrosRef.current, data.filtros.dataInicio, data.filtros.dataFim); }
+    catch (error) { setErroImagem(error instanceof Error ? error.message : "Não foi possível gerar a imagem."); }
+    finally { setGerandoImagem(false); }
+  };
 
   const frentes = useMemo(() => {
     const perdasPct = new Map<number, number>();
@@ -163,7 +175,8 @@ export function IndicadorCttBoard({ data }: { data: IndicadoresColheitaProducaoD
   }
 
   return (
-    <div className="indicador-ctt-stack">
+    <div className="indicador-ctt-stack" ref={quadrosRef}>
+      <div className="indicador-ctt-export no-print"><button type="button" className="btn primary" onClick={() => void gerarImagem()} disabled={gerandoImagem}>{gerandoImagem ? "Gerando imagem…" : "Gerar imagem com logotipo"}</button>{erroImagem && <span role="alert">{erroImagem}</span>}</div>
       {frentes.map((frente) => (
         <QuadroCtt
           key={frente.key}

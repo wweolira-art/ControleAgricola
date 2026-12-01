@@ -316,8 +316,6 @@ export function EntradaCanaImport() {
         ) : null}
       </section>
 
-      <ConsultaImportacoes key={importType} tipo={importType} />
-
       <section className="panel">
         <h3>Log de execução</h3>
         <textarea
@@ -343,6 +341,7 @@ export function EntradaCanaImport() {
           }}
         />
       </section>
+      <ConsultaImportacoes key={importType} tipo={importType} />
     </>
   );
 }

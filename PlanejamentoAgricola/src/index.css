@@ -7535,6 +7535,7 @@ html[data-theme="dark"] .indicadores-disp-equip-table tr.disp-eq-highlight .disp
   display: grid;
   gap: 16px;
 }
+.indicador-ctt-export { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:10px; }
 
 .indicador-ctt-board {
   position: relative;
