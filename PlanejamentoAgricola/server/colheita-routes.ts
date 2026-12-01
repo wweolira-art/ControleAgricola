@@ -61,6 +61,7 @@ import {
 import { readBearerToken, verifySessionToken } from "./auth.js";
 import { listarTempoPatioDetalhado } from "./colheita/entrada-cana-tempo-patio-list.js";
 import { db } from "./db.js";
+import { criarCadastroFrentistas } from "./colheita/frentistas-transporte.js";
 import { canAccessPermission, canEditPermission, siteGroupPermissionKey } from "./permissions.js";
 
 function queryStr(req: Request, key: string) {
@@ -96,6 +97,31 @@ function sendError(res: Response, err: unknown) {
 }
 
 export function registerColheitaRoutes(app: Express) {
+  const frentistasTransporte = criarCadastroFrentistas(db);
+  app.get("/api/resumo-transporte-cana/frentistas", (_req, res) => {
+    try { res.json(frentistasTransporte.listar()); } catch (e) { sendError(res, e); }
+  });
+  app.put("/api/resumo-transporte-cana/frentistas/:id/combustivel", (req, res) => {
+    try { res.json(frentistasTransporte.salvarCombustivel(req.params.id, req.body?.dataInicio, req.body?.dataFim, req.body?.valor)); } catch (e) { sendError(res, e); }
+  });
+  app.post("/api/resumo-transporte-cana/frentistas", (req, res) => {
+    try { res.json(frentistasTransporte.salvar(req.body?.nome)); } catch (e) { sendError(res, e); }
+  });
+  app.put("/api/resumo-transporte-cana/frentistas/:id", (req, res) => {
+    try { res.json(frentistasTransporte.salvar(req.body?.nome, req.params.id)); } catch (e) { sendError(res, e); }
+  });
+  app.delete("/api/resumo-transporte-cana/frentistas/:id", (req, res) => {
+    try { res.json(frentistasTransporte.excluir(req.params.id)); } catch (e) { sendError(res, e); }
+  });
+  app.get("/api/resumo-transporte-cana/caminhoes-frentistas", (_req, res) => {
+    try { res.json({ vinculos: frentistasTransporte.vinculos(), caminhoes: frentistasTransporte.caminhoes() }); } catch (e) { sendError(res, e); }
+  });
+  app.put("/api/resumo-transporte-cana/caminhoes-frentistas", (req, res) => {
+    try { res.json(frentistasTransporte.vincular(req.body?.caminhao, req.body?.frentistaId)); } catch (e) { sendError(res, e); }
+  });
+  app.delete("/api/resumo-transporte-cana/caminhoes-frentistas/:caminhao", (req, res) => {
+    try { res.json(frentistasTransporte.desvincular(req.params.caminhao)); } catch (e) { sendError(res, e); }
+  });
   app.get("/api/entrada-cana-tempo-patio", async (req, res) => {
     const user = verifySessionToken(readBearerToken(req.headers.authorization));
     if (!user) return res.status(401).json({error:"Sessão expirada ou inválida."});
@@ -435,6 +461,7 @@ export function registerColheitaRoutes(app: Express) {
           refDate: queryStr(req, "refDate"),
           caminhoes: queryList(req, "caminhao", "caminhoes"),
           terceiros: queryList(req, "terceiro", "terceiros"),
+          frentistaId: queryStr(req, "frentistaId"),
           modo: queryStr(req, "modo"),
         }),
       );

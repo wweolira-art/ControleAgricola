@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import ExcelJS from "exceljs";
-import { api, type PremiseOption, type ResumoTransporteCanaData, type ResumoTransporteModo, type ResumoTransporteRateioProduto } from "../../api";
+import { api, type PremiseOption, type ResumoTransporteCanaData, type ResumoTransporteModo, type ResumoTransporteRateioProduto, type TransporteFrentista } from "../../api";
 import { useApp } from "../../store";
 import { SearchableReportFilter } from "../SearchableReportFilter";
 import { ConsultaProgressBar } from "../ConsultaProgressBar";
 import { PrintButton } from "../PrintButton";
 import { safraDefaultRange } from "./colheita-utils";
+import { TransporteFrentistas } from "./TransporteFrentistas";
 
 function fmt2(n: number | null | undefined) {
   if (n == null || !Number.isFinite(n)) return "—";
@@ -36,6 +37,19 @@ async function carregarLogoExcel() {
 }
 
 export function ColheitaResumoTransporte() {
+  const [aba, setAba] = useState<"resumo" | "frentistas" | "vinculos">("resumo");
+  return <>
+    <nav className="kind-toggle no-print" aria-label="Resumo transporte de cana" style={{ marginBottom: 12 }}>
+      <button type="button" className={`btn ${aba === "resumo" ? "primary" : ""}`} onClick={() => setAba("resumo")}>Resumo</button>
+      <button type="button" className={`btn ${aba === "frentistas" ? "primary" : ""}`} onClick={() => setAba("frentistas")}>Frentistas</button>
+      <button type="button" className={`btn ${aba === "vinculos" ? "primary" : ""}`} onClick={() => setAba("vinculos")}>Caminhão x frentista</button>
+    </nav>
+    <div hidden={aba !== "resumo"}><ResumoTransporteRelatorio ativo={aba === "resumo"} /></div>
+    {aba !== "resumo" ? <TransporteFrentistas aba={aba} /> : null}
+  </>;
+}
+
+function ResumoTransporteRelatorio({ ativo }: { ativo: boolean }) {
   const { safra, safras, safraId } = useApp();
   const defaults = useMemo(() => safraDefaultRange(safra?.code), [safra?.code]);
   const [dataInicio, setDataInicio] = useState(defaults.from);
@@ -43,6 +57,8 @@ export function ColheitaResumoTransporte() {
   const [reportSafraId, setReportSafraId] = useState(safraId);
   const [selectedCaminhoes, setSelectedCaminhoes] = useState<string[]>([]);
   const [selectedTerceiros, setSelectedTerceiros] = useState<string[]>([]);
+  const [frentistas, setFrentistas] = useState<TransporteFrentista[]>([]);
+  const [frentistaId, setFrentistaId] = useState("");
   const [modo, setModo] = useState<ResumoTransporteModo>("proprios");
   const [caminhaoOptions, setCaminhaoOptions] = useState<PremiseOption[]>([]);
   const [terceiroOptions, setTerceiroOptions] = useState<PremiseOption[]>([]);
@@ -92,6 +108,10 @@ export function ColheitaResumoTransporte() {
       .catch((e) => setErr(e instanceof Error ? e.message : String(e)));
   }, []);
 
+  useEffect(() => {
+    if (ativo) void api.transporteFrentistas().then(setFrentistas).catch((e) => setErr(e instanceof Error ? e.message : String(e)));
+  }, [ativo]);
+
   const loadOptions = useCallback(async () => {
     try {
       const opts = await api.colheitaResumoTransporteOpcoes({
@@ -117,6 +137,7 @@ export function ColheitaResumoTransporte() {
         dataFim,
         refDate: dataFim,
         modo,
+        frentistaId: frentistaId ? Number(frentistaId) : undefined,
         caminhoes: modo !== "terceiros" && selectedCaminhoes.length ? selectedCaminhoes : undefined,
         terceiros: modo !== "proprios" && selectedTerceiros.length ? selectedTerceiros : undefined,
       });
@@ -128,7 +149,7 @@ export function ColheitaResumoTransporte() {
     } finally {
       setLoading(false);
     }
-  }, [reportSafraLabel, dataInicio, dataFim, modo, selectedCaminhoes, selectedTerceiros]);
+  }, [reportSafraLabel, dataInicio, dataFim, modo, selectedCaminhoes, selectedTerceiros, frentistaId]);
 
   const consultar = useCallback(async () => {
     await Promise.all([loadOptions(), load()]);
@@ -138,7 +159,9 @@ export function ColheitaResumoTransporte() {
     try {
       setSavingCombustivel(true);
       setErr(null);
-      await api.colheitaResumoTransporteCombustivelSave({
+      if (frentistaId) {
+        await api.salvarCombustivelFrentista(Number(frentistaId), dataInicio, dataFim, parseMoneyInput(combustivelManual));
+      } else await api.colheitaResumoTransporteCombustivelSave({
         dataInicio,
         dataFim,
         modo,
@@ -150,7 +173,7 @@ export function ColheitaResumoTransporte() {
     } finally {
       setSavingCombustivel(false);
     }
-  }, [combustivelManual, dataInicio, dataFim, modo, load]);
+  }, [combustivelManual, dataInicio, dataFim, modo, load, frentistaId]);
 
   const salvarRateio = useCallback(async () => {
     try {
@@ -169,12 +192,14 @@ export function ColheitaResumoTransporte() {
   }, [data, load, rateioProdutos]);
 
   const alterarPeriodoInicio = (value: string) => {
+    setData(null);
     setDataInicio(value);
     setSelectedCaminhoes([]);
     setSelectedTerceiros([]);
   };
 
   const alterarPeriodoFim = (value: string) => {
+    setData(null);
     setDataFim(value);
     setSelectedCaminhoes([]);
     setSelectedTerceiros([]);
@@ -242,7 +267,8 @@ export function ColheitaResumoTransporte() {
 
     sheet.mergeCells(1, 2, 1, ultimaColuna);
     const titulo = sheet.getCell(1, 2);
-    titulo.value = `RESUMO TRANSPORTE DE CANA SAFRA ${reportSafraLabel}`;
+    const nomeFrentista = frentistas.find((item) => item.id === Number(frentistaId))?.nome;
+    titulo.value = `RESUMO TRANSPORTE DE CANA SAFRA ${reportSafraLabel}${nomeFrentista ? ` — ${nomeFrentista}` : ""}`;
     titulo.font = { name: "Arial", size: 15, bold: true, color: { argb: branco } };
     titulo.fill = { type: "pattern", pattern: "solid", fgColor: { argb: azulEscuro } };
     titulo.alignment = { horizontal: "center", vertical: "middle" };
@@ -378,7 +404,7 @@ export function ColheitaResumoTransporte() {
     link.download = `resumo-transporte-cana-${dataInicio || "inicio"}-${dataFim || "fim"}.xlsx`;
     link.click();
     URL.revokeObjectURL(url);
-  }, [colKeys, colunas, data, dataFim, dataInicio, percentualDescontoCombustivel, rateioExibido, reportSafraLabel, valorPorEquip]);
+  }, [colKeys, colunas, data, dataFim, dataInicio, percentualDescontoCombustivel, rateioExibido, reportSafraLabel, valorPorEquip, frentistas, frentistaId]);
 
   return (
     <>
@@ -406,8 +432,18 @@ export function ColheitaResumoTransporte() {
               ))}
             </select>
           </label>
+          <label>
+            Frentista
+            <select value={frentistaId} onChange={(e) => {
+              setFrentistaId(e.target.value); setData(null); setSelectedCaminhoes([]); setSelectedTerceiros([]);
+              if (e.target.value) setModo("ambos");
+            }}>
+              <option value="">Todos</option>
+              {frentistas.map((item) => <option key={item.id} value={item.id}>{item.nome}</option>)}
+            </select>
+          </label>
         </div>
-        <div className="kind-toggle" style={{ padding: "0 16px 12px" }}>
+        {!frentistaId ? <div className="kind-toggle" style={{ padding: "0 16px 12px" }}>
           <button
             type="button"
             className={`btn ${modo === "proprios" ? "primary" : ""}`}
@@ -429,8 +465,8 @@ export function ColheitaResumoTransporte() {
           >
             Terceiros + Próprios
           </button>
-        </div>
-        {modo !== "terceiros" ? (
+        </div> : <p className="lead">O resumo exibirá todos os caminhões vinculados ao frentista.</p>}
+        {!frentistaId && modo !== "terceiros" ? (
           <SearchableReportFilter
             caption="Equipamento próprio associado"
             options={caminhaoOptions}
@@ -440,7 +476,7 @@ export function ColheitaResumoTransporte() {
             emptyLabel="Todos"
           />
         ) : null}
-        {modo !== "proprios" ? (
+        {!frentistaId && modo !== "proprios" ? (
           <SearchableReportFilter
             caption="Equipamento/caminhão terceiro"
             options={terceiroOptions}
@@ -465,15 +501,15 @@ export function ColheitaResumoTransporte() {
         <section className="panel no-print">
           <h3>Combustível</h3>
           <div className="form-grid">
-            {modo !== "terceiros" ? (
+            {!frentistaId && modo !== "terceiros" ? (
               <label>
                 Combustível dos próprios (Oracle)
                 <input type="text" value={fmtMoney(data.resumo.combustivelOracle)} readOnly />
               </label>
             ) : null}
-            {modo !== "proprios" ? (
+            {frentistaId || modo !== "proprios" ? (
             <label>
-              Combustível manual dos terceiros
+              {frentistaId ? "Desconto de combustível do frentista no período" : "Combustível manual dos terceiros"}
               <input
                 type="text"
                 inputMode="decimal"
@@ -484,7 +520,7 @@ export function ColheitaResumoTransporte() {
             </label>
             ) : null}
           </div>
-          {modo !== "proprios" ? <div className="modal-actions" style={{ padding: "0 16px 16px" }}>
+          {frentistaId || modo !== "proprios" ? <div className="modal-actions" style={{ padding: "0 16px 16px" }}>
             <button className="btn primary" disabled={savingCombustivel || loading} onClick={() => void salvarCombustivel()}>
               {savingCombustivel ? "Salvando…" : "Salvar combustível"}
             </button>
@@ -503,6 +539,7 @@ export function ColheitaResumoTransporte() {
             <h2 className="liberacao-colheita-title">RESUMO TRANSPORTE DE CANA SAFRA {reportSafraLabel}</h2>
             <div className="liberacao-colheita-brand-right">GRUPO LUIZ JATOBÁ</div>
           </header>
+          {frentistaId ? <p>Frentista: <strong>{frentistas.find((item) => item.id === Number(frentistaId))?.nome ?? "—"}</strong></p> : null}
           {data.blocos.map((bloco) => {
             const toneladasComRaio = bloco.linhas.reduce((total, linha) => total + (linha.raio == null ? 0 : linha.colhido), 0);
             const raioMedioCalculado = toneladasComRaio > 0

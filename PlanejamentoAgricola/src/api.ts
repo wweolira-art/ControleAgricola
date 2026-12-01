@@ -1741,6 +1741,8 @@ export interface EquipamentoTerceiro {
 }
 
 export type ResumoTransporteModo = "proprios" | "terceiros" | "ambos";
+export type TransporteFrentista = { id: number; nome: string };
+export type TransporteCaminhaoFrentista = { caminhao: string; frentistaId: number; frentista: string };
 
 export interface ResumoTransporteRateioProduto {
   id: number;
@@ -3696,6 +3698,7 @@ export const api = {
     refDate?: string;
     caminhoes?: string[];
     terceiros?: string[];
+    frentistaId?: number;
     modo?: ResumoTransporteModo;
   }) => {
     const q = new URLSearchParams();
@@ -3705,6 +3708,7 @@ export const api = {
     if (params.dataFim) q.set("dataFim", params.dataFim);
     if (params.refDate) q.set("refDate", params.refDate);
     if (params.modo) q.set("modo", params.modo);
+    if (params.frentistaId) q.set("frentistaId", String(params.frentistaId));
     for (const cam of params.caminhoes ?? []) q.append("caminhao", cam);
     for (const ter of params.terceiros ?? []) q.append("terceiro", ter);
     return get<ResumoTransporteCanaData>(`/api/resumo-transporte-cana?${q}`);
@@ -3722,6 +3726,13 @@ export const api = {
   colheitaResumoTransporteRateioProdutos: () => get<ResumoTransporteRateioProduto[]>("/api/resumo-transporte-cana/rateio-produtos"),
   colheitaResumoTransporteRateioProdutosSave: (produtos: Array<Pick<ResumoTransporteRateioProduto, "nome" | "percentual">>) =>
     send<ResumoTransporteRateioProduto[]>("/api/resumo-transporte-cana/rateio-produtos", "PUT", { produtos }),
+  transporteFrentistas: () => get<TransporteFrentista[]>("/api/resumo-transporte-cana/frentistas"),
+  salvarTransporteFrentista: (nome: string, id?: number) => send<TransporteFrentista[]>(`/api/resumo-transporte-cana/frentistas${id ? `/${id}` : ""}`, id ? "PUT" : "POST", { nome }),
+  excluirTransporteFrentista: (id: number) => send<TransporteFrentista[]>(`/api/resumo-transporte-cana/frentistas/${id}`, "DELETE"),
+  transporteCaminhoesFrentistas: () => get<{ vinculos: TransporteCaminhaoFrentista[]; caminhoes: string[] }>("/api/resumo-transporte-cana/caminhoes-frentistas"),
+  salvarTransporteCaminhaoFrentista: (caminhao: string, frentistaId: number) => send<TransporteCaminhaoFrentista[]>("/api/resumo-transporte-cana/caminhoes-frentistas", "PUT", { caminhao, frentistaId }),
+  salvarCombustivelFrentista: (id: number, dataInicio: string, dataFim: string, valor: number) => send<{ valor: number }>(`/api/resumo-transporte-cana/frentistas/${id}/combustivel`, "PUT", { dataInicio, dataFim, valor }),
+  excluirTransporteCaminhaoFrentista: (caminhao: string) => send<TransporteCaminhaoFrentista[]>(`/api/resumo-transporte-cana/caminhoes-frentistas/${encodeURIComponent(caminhao)}`, "DELETE"),
   indicadoresColheitaProducaoFrota: (params?: { refDate?: string }) => {
     const q = new URLSearchParams();
     if (params?.refDate) q.set("refDate", params.refDate);

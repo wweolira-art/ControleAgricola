@@ -10,6 +10,7 @@ import {
   terceiroColumnKey,
 } from "./caminhao-terceiro.js";
 import { listarEntradaCanaCaminhao, type EntradaCanaCaminhaoRow } from "./entrada-cana-caminhao-list.js";
+import { criarCadastroFrentistas } from "./frentistas-transporte.js";
 import { listarFazendaUsina } from "./fazenda-usina.js";
 import { diaUtcFromIso } from "./ords-common.js";
 import { resolveOracleCodSafra } from "./oracle-safra.js";
@@ -530,6 +531,7 @@ export async function gerarResumoTransporteCana(filtros: {
   dataFim?: string | null;
   caminhoes?: string[] | null;
   terceiros?: string[] | null;
+  frentistaId?: string | null;
   modo?: string | null;
   refDate?: string | null;
 } = {}) {
@@ -541,6 +543,12 @@ export async function gerarResumoTransporteCana(filtros: {
   const filtrarSafra = Boolean(safraCode) && !dataInicio && !dataFim;
   const caminhaoFilter = new Set((filtros.caminhoes ?? []).map((v) => String(v).trim()).filter(Boolean));
   const terceiroFilter = new Set((filtros.terceiros ?? []).map((v) => String(v).trim()).filter(Boolean));
+  const frentistaId = filtros.frentistaId ? Number(filtros.frentistaId) : null;
+  const cadastroFrentistas = criarCadastroFrentistas(db);
+  if (frentistaId != null && (!Number.isSafeInteger(frentistaId) || frentistaId <= 0 || !(cadastroFrentistas.listar() as { id: number }[]).some((item) => item.id === frentistaId))) {
+    const err = new Error("Frentista não encontrado.") as Error & { status: number }; err.status = 400; throw err;
+  }
+  const caminhoesFrentista = new Set((cadastroFrentistas.vinculos() as { caminhao: string; frentistaId: number }[]).filter((item) => item.frentistaId === frentistaId).map((item) => item.caminhao));
   const refDate = filtros.refDate?.trim()
     ? new Date(`${filtros.refDate}T12:00:00`)
     : dataFim
@@ -572,13 +580,16 @@ export async function gerarResumoTransporteCana(filtros: {
   const equipamentosProprios = new Set<number>();
 
   for (const row of entrada.dados) {
+    if (frentistaId != null && (row.caminhao == null || !caminhoesFrentista.has(String(row.caminhao)))) continue;
     if (filtrarSafra && !matchSafra(row.safra, safraCode)) continue;
     if (!matchPeriodo(row, dataInicio, dataFim)) continue;
     // Não descarte a pesagem quando ela estiver identificada somente pelo
     // código do equipamento (caso comum na integração da entrada de cana).
     if (row.caminhao == null && row.codEquipamento == null) continue;
 
-    const colKey = columnKeyForRow(row, modo, mapaTerceiros, equipamentosTerceiro);
+    const colKey = frentistaId != null && row.caminhao != null
+      ? `${CAM_COL_PREFIX}${row.caminhao}`
+      : columnKeyForRow(row, modo, mapaTerceiros, equipamentosTerceiro);
     if (!colKey) continue;
 
     if (!matchesRowFilter(row, colKey, modo, caminhaoFilter, terceiroFilter)) continue;
@@ -692,10 +703,12 @@ export async function gerarResumoTransporteCana(filtros: {
   }
   totalGeral.colhido = money(totalGeral.colhido);
   totalGeral.valorTotal = money(totalGeral.valorTotal);
-  const combustivelManual = modo === "proprios"
+  const combustivelManual = frentistaId != null
+    ? cadastroFrentistas.combustivel(frentistaId, dataInicio ?? "", dataFim ?? "")
+    : modo === "proprios"
     ? 0
     : obterCombustivelManualResumoTransporte({ dataInicio, dataFim, modo });
-  const combustivelOraclePorEquip = modo === "terceiros"
+  const combustivelOraclePorEquip = modo === "terceiros" || frentistaId != null
     ? new Map<number, number>()
     : await combustivelOraclePorEquipamento([...equipamentosProprios], dataInicio, dataFim);
   const combustivelOracle = money([...combustivelOraclePorEquip.values()].reduce((total, valor) => total + valor, 0));
