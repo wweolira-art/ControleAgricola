@@ -26,17 +26,20 @@ function montarQuadro(tabela: HTMLTableElement, ctx: CanvasRenderingContext2D): 
   return {linhas, larguras};
 }
 
-async function carregarLogo() {
-  const logo = new Image();
-  logo.src = `${import.meta.env.BASE_URL}elejota-agro-logo.png`;
-  try { await logo.decode(); } catch { throw new Error("Não foi possível carregar o logotipo para gerar a imagem."); }
-  return logo;
+async function carregarImagem(caminho: string, descricao: string) {
+  const imagem = new Image();
+  imagem.src = `${import.meta.env.BASE_URL}${caminho}`;
+  try { await imagem.decode(); } catch { throw new Error(`Não foi possível carregar ${descricao} para gerar a imagem.`); }
+  return imagem;
 }
 
 export async function baixarImagemIndicadorCtt(root: HTMLElement, inicio: string | null, fim: string | null) {
   const tabelas = Array.from(root.querySelectorAll<HTMLTableElement>(".indicador-ctt-table"));
   if (!tabelas.length) throw new Error("Não há quadros para gerar a imagem.");
-  const logo = await carregarLogo();
+  const [logo, colheita] = await Promise.all([
+    carregarImagem("elejota-agro-logo.png", "o logotipo"),
+    carregarImagem("indicadores/ctt-colheita-cabecalho.png", "a imagem de colheita"),
+  ]);
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Não foi possível preparar a imagem.");
@@ -49,6 +52,14 @@ export async function baixarImagemIndicadorCtt(root: HTMLElement, inicio: string
   canvas.width = Math.ceil(largura * escala); canvas.height = Math.ceil(altura * escala);
   ctx.scale(escala,escala); ctx.fillStyle = "#ffffff"; ctx.fillRect(0,0,largura,altura);
   ctx.fillStyle = "#0c2a4d"; ctx.fillRect(0,0,largura,cabecalho);
+  const larguraFoto = Math.min(290, largura * 0.4);
+  const origemAltura = Math.min(colheita.naturalHeight, colheita.naturalWidth * cabecalho / larguraFoto);
+  const origemY = Math.max(0, Math.min(colheita.naturalHeight - origemAltura, colheita.naturalHeight * 0.53 - origemAltura / 2));
+  const fotoX = largura - larguraFoto;
+  ctx.drawImage(colheita, 0, origemY, colheita.naturalWidth, origemAltura, fotoX, 0, larguraFoto, cabecalho);
+  const degradê = ctx.createLinearGradient(fotoX, 0, fotoX + larguraFoto * 0.4, 0);
+  degradê.addColorStop(0, "#0c2a4d"); degradê.addColorStop(1, "rgba(12,42,77,0)");
+  ctx.fillStyle = degradê; ctx.fillRect(fotoX, 0, larguraFoto * 0.4, cabecalho);
   const larguraLogo = 150, alturaLogo = 60;
   ctx.fillStyle = "#ffffff"; ctx.fillRect(padding,18,larguraLogo,alturaLogo);
   const proporcao = Math.min((larguraLogo-12)/logo.naturalWidth,(alturaLogo-12)/logo.naturalHeight);

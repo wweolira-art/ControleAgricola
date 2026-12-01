@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import type { IndicadoresColheitaProducaoData, IndicadoresProducaoLinha } from "../../api";
 import {
   INDICADORES_CTT,
@@ -176,8 +176,7 @@ export function IndicadorCttBoard({ data }: { data: IndicadoresColheitaProducaoD
 
   return (
     <div className="indicador-ctt-stack" ref={quadrosRef}>
-      <div className="indicador-ctt-export no-print"><button type="button" className="btn primary" onClick={() => void gerarImagem()} disabled={gerandoImagem}>{gerandoImagem ? "Gerando imagem…" : "Gerar imagem com logotipo"}</button>{erroImagem && <span role="alert">{erroImagem}</span>}</div>
-      {frentes.map((frente) => (
+      {frentes.map((frente, index) => (
         <QuadroCtt
           key={frente.key}
           rotulo="Indicadores – Colhedora"
@@ -188,6 +187,7 @@ export function IndicadorCttBoard({ data }: { data: IndicadoresColheitaProducaoD
           totalPerdasPct={data.qualidade?.resumo.pctPerda ?? null}
           metasVersao={metasVersao}
           onMetaSalva={() => setMetasVersao((n) => n + 1)}
+          exportarImagem={index === 0 ? <BotaoImagemCtt onClick={gerarImagem} gerando={gerandoImagem} erro={erroImagem} /> : undefined}
         />
       ))}
       {tratores.length ? (
@@ -199,6 +199,7 @@ export function IndicadorCttBoard({ data }: { data: IndicadoresColheitaProducaoD
           dias={dias}
           metasVersao={metasVersao}
           onMetaSalva={() => setMetasVersao((n) => n + 1)}
+          exportarImagem={!frentes.length ? <BotaoImagemCtt onClick={gerarImagem} gerando={gerandoImagem} erro={erroImagem} /> : undefined}
         />
       ) : null}
       {caminhoes.length ? (
@@ -210,10 +211,16 @@ export function IndicadorCttBoard({ data }: { data: IndicadoresColheitaProducaoD
           dias={dias}
           metasVersao={metasVersao}
           onMetaSalva={() => setMetasVersao((n) => n + 1)}
+          exportarImagem={!frentes.length && !tratores.length ? <BotaoImagemCtt onClick={gerarImagem} gerando={gerandoImagem} erro={erroImagem} /> : undefined}
         />
       ) : null}
     </div>
   );
+}
+
+function BotaoImagemCtt({onClick,gerando,erro}: {onClick: () => Promise<void>; gerando: boolean; erro: string}) {
+  const descricao = gerando ? "Gerando imagem…" : "Baixar imagem completa com logotipo";
+  return <>{erro && <span role="alert">{erro}</span>}<button type="button" className="btn copy-visual-btn" onClick={() => void onClick()} disabled={gerando} title={descricao} aria-label={descricao}><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.4" fill="none" stroke="currentColor" strokeWidth="1.6"/><path d="M11 5V3.4A1.4 1.4 0 0 0 9.6 2H3.4A1.4 1.4 0 0 0 2 3.4v6.2A1.4 1.4 0 0 0 3.4 11H5" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg></button></>;
 }
 
 function defComMetaLocal(quadro: CttQuadro, def: CttIndicadorDef): CttIndicadorDef {
@@ -234,6 +241,7 @@ function QuadroCtt({
   totalPerdasPct,
   metasVersao,
   onMetaSalva,
+  exportarImagem,
 }: {
   rotulo: string;
   quadro: CttQuadro;
@@ -243,13 +251,14 @@ function QuadroCtt({
   totalPerdasPct?: number | null;
   metasVersao: number;
   onMetaSalva: () => void;
+  exportarImagem?: ReactNode;
 }) {
   const ref = useRef<HTMLElement>(null);
   void metasVersao;
   return (
     <section className="indicador-ctt-board">
       <div className="indicador-ctt-toolbar no-print">
-        <CopyVisualButton targetRef={ref} />
+        {exportarImagem ?? <CopyVisualButton targetRef={ref} />}
       </div>
       <article ref={ref}>
         <div className="table-wrap indicador-ctt-wrap">
