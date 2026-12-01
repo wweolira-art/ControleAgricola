@@ -22,11 +22,16 @@ test("fallback ignora TCH invalido e devolve null sem bases positivas", () => {
   assert.equal(resolverTchAmostra({ rendimentoagricola: 0, tchBiometrico: 0, tchPlanejado: 0 }), null);
 });
 
-test("prioridade e realizado, planejado, biometria e historico", () => {
-  assert.equal(resolverTchAmostra({ rendimentoagricola: 90, tchPlanejado: 85, tchBiometrico: 80, tchHistorico: 75 }), 90);
-  assert.equal(resolverTchAmostra({ rendimentoagricola: 0, tchPlanejado: 85, tchBiometrico: 80, tchHistorico: 75 }), 85);
+test("prioridade e biometria, realizado, planejado e historico", () => {
+  assert.equal(resolverTchAmostra({ rendimentoagricola: 90, tchPlanejado: 85, tchBiometrico: 80, tchHistorico: 75 }), 80);
+  assert.equal(resolverTchAmostra({ rendimentoagricola: 90, tchPlanejado: 85, tchBiometrico: 0, tchHistorico: 75 }), 90);
+  assert.equal(resolverTchAmostra({ rendimentoagricola: 0, tchPlanejado: 85, tchBiometrico: 0, tchHistorico: 75 }), 85);
   assert.equal(resolverTchAmostra({ rendimentoagricola: 0, tchPlanejado: 0, tchBiometrico: 80, tchHistorico: 75 }), 80);
   assert.equal(resolverTchAmostra({ rendimentoagricola: 0, tchPlanejado: 0, tchBiometrico: 0, tchHistorico: 75 }), 75);
+});
+
+test("biometria fora do limite plausível utiliza rendimento válido", () => {
+  assert.equal(resolverTchAmostra({ rendimentoagricola: 90, tchPlanejado: 85, tchBiometrico: 300 }), 90);
 });
 
 test("TCH acima do limite plausivel usa o historico do mesmo talhao", () => {

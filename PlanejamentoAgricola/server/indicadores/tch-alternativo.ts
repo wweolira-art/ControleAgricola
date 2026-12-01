@@ -6,7 +6,7 @@ export function resolverTchAmostra(sample: {
   tchPlanejado: number | null;
   tchHistorico?: number | null;
 }) {
-  return [sample.rendimentoagricola, sample.tchPlanejado, sample.tchBiometrico, sample.tchHistorico]
+  return [sample.tchBiometrico, sample.rendimentoagricola, sample.tchPlanejado, sample.tchHistorico]
     .find(value => value != null && Number.isFinite(value) && value > 0 && value <= TCH_MAXIMO_PLAUSIVEL) ?? null;
 }
 

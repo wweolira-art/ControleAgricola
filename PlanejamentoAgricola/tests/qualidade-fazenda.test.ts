@@ -60,24 +60,24 @@ test("perda por fazenda sem TCH realizado nem estimado fica sem percentual", () 
   );
 });
 
-test("fazenda usa planejamento antes da biometria quando o realizado esta zerado", () => {
+test("fazenda usa biometria primeiro e planejamento quando não há biometria", () => {
   const qualidade = montarQualidadeColheita([
     row({ chaveAmostra: "bom-1", codFazenda: 42100, fazendaDesc: "BOM SUCESSO", quantidade: 4.081, tchBiometrico: 79.7482, tchPlanejado: 80 }),
     row({ chaveAmostra: "bom-2", codFazenda: 42100, fazendaDesc: "BOM SUCESSO", quantidade: 3.599, tchPlanejado: 85 }),
     row({ chaveAmostra: "cax-1", codFazenda: 72000, fazendaDesc: "CAXACUMBA III", quantidade: 2.58, tchBiometrico: 80, tchPlanejado: 0 }),
   ]);
   assert.equal(qualidade.porFazenda.find(row => row.label === "BOM SUCESSO")?.pctPerda, 4.5);
-  assert.equal(qualidade.porFazenda.find(row => row.label === "BOM SUCESSO")?.tchUsado, (80 + 85) / 2);
+  assert.equal(qualidade.porFazenda.find(row => row.label === "BOM SUCESSO")?.tchUsado, (79.7482 + 85) / 2);
   assert.equal(qualidade.porFazenda.find(row => row.label === "CAXACUMBA III")?.pctPerda, 3.1);
   assert.equal(qualidade.porFazenda.find(row => row.label === "CAXACUMBA III")?.tchUsado, 80);
 });
 
-test("TCH realizado tem prioridade sobre os dois valores estimados", () => {
+test("TCH biométrico tem prioridade sobre realizado e planejamento", () => {
   const qualidade = montarQualidadeColheita([
     row({ chaveAmostra: "real", quantidade: 2, rendimentoagricola: 98, tchBiometrico: 80, tchPlanejado: 60 }),
   ]);
-  assert.equal(qualidade.porFazenda[0].pctPerda, 2);
-  assert.equal(qualidade.porFazenda[0].tchUsado, 98);
+  assert.equal(qualidade.porFazenda[0].pctPerda, 2.4);
+  assert.equal(qualidade.porFazenda[0].tchUsado, 80);
 });
 
 test("perdas por operador usa TCH valido e ponderado pela area dos talhoes", () => {
