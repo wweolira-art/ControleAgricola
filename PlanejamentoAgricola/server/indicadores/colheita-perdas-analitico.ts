@@ -1,8 +1,9 @@
 import { normalizePeriodoColheita, sqlFiltroPeriodoTrunc } from "../colheita/periodo-colheita.js";
 import { oracleDate, oracleNumber, oracleText, withOracle } from "../oracle.js";
+import { db } from "../db.js";
+import { criarConsultaTchBiometrico } from "./tch-alternativo.js";
+import { metricasPerdasEstimadas } from "./colheita-qualidade.js";
 import {
-  pctPerdasEstimadoPeriodo,
-  pctPerdasLinha,
   pctPerdasRealLinha,
   pctPerdasRealPeriodo,
 } from "./perdas-percentual.js";
@@ -100,6 +101,9 @@ type PerdaAnaliticoItemRow = {
   areaRealizada: number | null;
   tch: number | null;
   tchPlanejado: number | null;
+  tchBiometrico?: number | null;
+  tchHistorico?: number | null;
+  areaTalhao?: number | null;
   meta: number | null;
   bituca: string;
   talhaoEncerrado: string;
@@ -117,6 +121,7 @@ type PerdaAnaliticoItemRow = {
 };
 
 type AnaliticoSample = Omit<PerdaAnaliticoItemRow, "codTipoPerda" | "quantidade"> & {
+  quantidadeTotal: number;
   perdas: Record<keyof Pick<
     PerdasAnaliticoLinha,
     "estilhaco" | "desconte" | "canaAgarrada" | "canaPicada" | "tolete" | "tocoMecanizado"
@@ -158,6 +163,16 @@ function estaEncerrado(raw: string) {
 
 function perdasBrutas(sample: AnaliticoSample) {
   return Object.values(sample.perdas).reduce((acc, value) => acc + value, 0);
+}
+
+function metricasDashboard(samples: AnaliticoSample[]) {
+  return metricasPerdasEstimadas(samples.map(sample => ({
+    rendimentoagricola: sample.tch, tchPlanejado: sample.tchPlanejado,
+    tchBiometrico: sample.tchBiometrico, tchHistorico: sample.tchHistorico,
+    areaTalhao: sample.areaTalhao, codTalhao: sample.codTalhao,
+    fazendaKey: String(sample.codFazenda ?? 0), dataAmostra: sample.dataAmostra,
+    quantidadeTotal: sample.quantidadeTotal,
+  })));
 }
 
 function amostraPercentual(sample: AnaliticoSample) {
@@ -213,6 +228,9 @@ function buildSamples(rows: PerdaAnaliticoItemRow[]): AnaliticoSample[] {
         areaRealizada: row.areaRealizada,
         tch: row.tch,
         tchPlanejado: row.tchPlanejado,
+        tchBiometrico: row.tchBiometrico,
+        tchHistorico: row.tchHistorico,
+        areaTalhao: row.areaTalhao,
         meta: row.meta,
         bituca: row.bituca,
         talhaoEncerrado: row.talhaoEncerrado,
@@ -226,9 +244,11 @@ function buildSamples(rows: PerdaAnaliticoItemRow[]): AnaliticoSample[] {
         frenteDesc: row.frenteDesc,
         turno: row.turno,
         perdas: emptyPerdas(),
+        quantidadeTotal: 0,
       };
       map.set(row.chaveAmostra, sample);
     }
+    sample.quantidadeTotal += row.quantidade;
     if (row.codTipoPerda != null) {
       const col = LOSS_BY_CODE[row.codTipoPerda];
       if (col) sample.perdas[col] += row.quantidade;
@@ -259,9 +279,6 @@ function aggregateSamplesToLinha(samples: AnaliticoSample[], opts?: { resumoTalh
   const ref = samples[0];
   const amostras = samples.length;
   const sumPerdas = emptyPerdas();
-  let sumTch = 0;
-  let sumTchEfetivo = 0;
-  let sumPerdasBruta = 0;
   let sumPerdasFechadas = 0;
   let sumTchFechado = 0;
   let fechadas = 0;
@@ -270,9 +287,6 @@ function aggregateSamplesToLinha(samples: AnaliticoSample[], opts?: { resumoTalh
 
   for (const sample of samples) {
     const perdas = perdasBrutas(sample);
-    sumTch += sample.tch ?? 0;
-    sumPerdasBruta += perdas;
-    sumTchEfetivo += (sample.tch ?? 0) > 0 ? (sample.tch ?? 0) : (sample.tchPlanejado ?? 0);
     if (estaEncerrado(sample.talhaoEncerrado)) {
       fechadas += 1;
       sumPerdasFechadas += perdas;
@@ -296,15 +310,7 @@ function aggregateSamplesToLinha(samples: AnaliticoSample[], opts?: { resumoTalh
     tocoMecanizado: money(sumPerdas.tocoMecanizado / amostras),
   };
   const totalPerdas = money(Object.values(perdasMedias).reduce((acc, v) => acc + v, 0));
-  const tchMedio = money(sumTch / amostras);
-  const mediaPerdas = sumPerdasBruta / amostras;
-  const mediaTchEfetivo = sumTchEfetivo / amostras;
-  const pctEst =
-    amostras === 1
-      ? pctPerdasLinha(totalPerdas, ref.tch, ref.tchPlanejado)
-      : mediaPerdas <= 0 && mediaTchEfetivo <= 0
-        ? null
-        : pct((mediaPerdas / (mediaTchEfetivo + mediaPerdas)) * 100);
+  const metricas = metricasDashboard(samples);
   const pctReal =
     amostras === 1
       ? pctPerdasRealLinha(totalPerdas, ref.tch, estaEncerrado(ref.talhaoEncerrado))
@@ -320,7 +326,7 @@ function aggregateSamplesToLinha(samples: AnaliticoSample[], opts?: { resumoTalh
   return {
     fazZonaTalhao: fazZonaTalhao(ref),
     areaRealizada: ref.areaRealizada != null ? money(ref.areaRealizada) : null,
-    tch: tchMedio,
+    tch: metricas.tchUsado,
     numeroAmostra: opts?.resumoTalhao ? amostras : amostras > 1 ? amostras : ref.numeroAmostra,
     dataAmostra: opts?.resumoTalhao ? "" : amostras > 1 ? "" : ref.dataAmostra,
     areaAmostra: areaAmostraCount ? money(sumAreaAmostra / areaAmostraCount) : null,
@@ -329,7 +335,7 @@ function aggregateSamplesToLinha(samples: AnaliticoSample[], opts?: { resumoTalh
     bituca,
     totalPerdas,
     perdasTcHa: totalPerdas,
-    pctPerdasEst: pctEst,
+    pctPerdasEst: metricas.pctPerda,
     pctPerdasReal: pctReal,
   };
 }
@@ -354,7 +360,7 @@ function aggregateFazendaSubtotal(samples: AnaliticoSample[]): PerdasAnaliticoLi
       totalPerdas: somaPerdas.totalPerdas,
       perdasTcHa: somaPerdas.perdasTcHa,
     },
-    pctPerdasEst: pctPerdasEstimadoPeriodo(samples.map(amostraPercentual)),
+    pctPerdasEst: metricasDashboard(samples).pctPerda,
     pctPerdasReal: pctPerdasRealPeriodo(samples.map(amostraPercentual)),
     talhaoEncerrado: "",
     bituca: "",
@@ -550,7 +556,8 @@ export function montarPerdasColheitaAnalitico(
     totais: linhas.length
       ? {
           ...sumLinhas(linhas),
-          pctPerdasEst: pctPerdasEstimadoPeriodo(samples.map(amostraPercentual)),
+          tch: metricasDashboard(samples).tchUsado,
+          pctPerdasEst: metricasDashboard(samples).pctPerda,
           pctPerdasReal: pctPerdasRealPeriodo(samples.map(amostraPercentual)),
         }
       : null,
@@ -633,8 +640,14 @@ export async function loadPerdasColheitaAnalitico(filtros: {
                 NVL(p.turno, '—') AS turno,
                 t.rendimentoagricola,
                 t.area_cortadamec,
+                t.area_talhao,
                 NVL(t.encerrado, 'N') AS encerrado,
                 est.tch AS tch_planejado,
+                (SELECT MAX(th.rendimentoagricola) KEEP (DENSE_RANK LAST ORDER BY th.cod_safra)
+                   FROM agricola.talhao th
+                  WHERE th.cod_fazenda = p.cod_fazenda AND th.cod_talhao = p.cod_talhao
+                    AND th.cod_safra < p.cod_safra AND th.rendimentoagricola > 0
+                    AND th.rendimentoagricola <= 250) AS tch_historico,
                 pi.cod_tipoperda,
                 NVL(pi.quantidade, 0) AS quantidade
            FROM agricola.perdas p
@@ -644,7 +657,14 @@ export async function loadPerdasColheitaAnalitico(filtros: {
             AND pi.cod_filial = p.cod_filial
             AND pi.cod_safra = p.cod_safra
             AND pi.numero_amostra = p.numero_amostra
-           LEFT JOIN agricola.talhao t
+           LEFT JOIN (
+             SELECT cod_fazenda, cod_talhao, cod_safra,
+                    MAX(rendimentoagricola) AS rendimentoagricola,
+                    MAX(areaproducao) AS area_talhao,
+                    MAX(area_cortadamec) AS area_cortadamec,
+                    MAX(encerrado) AS encerrado
+               FROM agricola.talhao GROUP BY cod_fazenda, cod_talhao, cod_safra
+           ) t
              ON t.cod_fazenda = p.cod_fazenda
             AND t.cod_talhao = p.cod_talhao
             AND t.cod_safra = p.cod_safra
@@ -697,6 +717,15 @@ export async function loadPerdasColheitaAnalitico(filtros: {
       return { rows: (result.rows ?? []) as Record<string, unknown>[], tiposOpcoes };
     });
 
+    const biometria = db.prepare(`
+      SELECT CAST(l.farm_code AS INTEGER) AS fazenda, CAST(l.field_code AS INTEGER) AS talhao,
+             l.collected_at AS data, AVG(l.value) AS tch
+        FROM analise_biometrica_lancamentos l
+        JOIN analise_biometrica_itens i ON i.code=l.item_code
+       WHERE UPPER(i.description) LIKE '%TCH%' AND l.value > 0
+       GROUP BY CAST(l.farm_code AS INTEGER), CAST(l.field_code AS INTEGER), l.collected_at
+    `).all() as Array<{ fazenda: number; talhao: number; data: string; tch: number }>;
+    const tchBiometrico = criarConsultaTchBiometrico(biometria);
     const allParsed: PerdaAnaliticoItemRow[] = rows
       .map((raw) => {
         const dataAmostra = oracleDate(raw, "data_amostra", "DATA_AMOSTRA");
@@ -718,6 +747,9 @@ export async function loadPerdasColheitaAnalitico(filtros: {
           areaRealizada: oracleNumber(raw, "area_cortadamec", "AREA_CORTADAMEC"),
           tch: oracleNumber(raw, "rendimentoagricola", "RENDIMENTOAGRICOLA"),
           tchPlanejado: oracleNumber(raw, "tch_planejado", "TCH_PLANEJADO"),
+          tchHistorico: oracleNumber(raw, "tch_historico", "TCH_HISTORICO"),
+          areaTalhao: oracleNumber(raw, "area_talhao", "AREA_TALHAO"),
+          tchBiometrico: tchBiometrico(oracleNumber(raw, "cod_fazenda", "COD_FAZENDA"), oracleNumber(raw, "cod_talhao", "COD_TALHAO"), dataAmostra ?? ""),
           meta: oracleNumber(raw, "meta", "META"),
           bituca: oracleText(raw, "bituca", "BITUCA") ?? "",
           talhaoEncerrado: oracleText(raw, "encerrado", "ENCERRADO") ?? "",

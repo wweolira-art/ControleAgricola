@@ -165,7 +165,9 @@ function filtrarPorEquipamentos(rows: PerdaItemRow[], codEquipamentos?: number[]
  * COUNT(DATA_AMOSTRA) is the number of sample rows in fPerdas (not item rows).
  * The percentage is stored as 0–100 to match the UI (Power BI formats the ratio as %).
  */
-function perdaMetrics(samples: SampleAgg[]): { pctPerda: number | null; tonHaPerda: number | null; amostras: number } {
+type AmostraPerdaDashboard = Pick<SampleAgg, "rendimentoagricola" | "tchBiometrico" | "tchPlanejado" | "tchHistorico" | "quantidadeTotal" | "areaTalhao" | "codTalhao" | "fazendaKey" | "dataAmostra">;
+
+function perdaMetrics(samples: AmostraPerdaDashboard[]): { pctPerda: number | null; tonHaPerda: number | null; amostras: number } {
   const amostras = samples.length;
   if (!amostras) return { pctPerda: null, tonHaPerda: null, amostras: 0 };
 
@@ -221,7 +223,7 @@ function buildSamples(rows: PerdaItemRow[]): SampleAgg[] {
   return [...map.values()];
 }
 
-function tchMedioPonderado(samples: SampleAgg[]) {
+function tchMedioPonderado(samples: AmostraPerdaDashboard[]) {
   const talhoes = new Map<string, { data: string; tch: number; area: number }>();
   for (const sample of samples) {
     const tch = resolverTchAmostra(sample);
@@ -252,9 +254,9 @@ function metricasOperadorEquipamento(samples: SampleAgg[]) {
   };
 }
 
-function metricasPerdasEstimadas(samples: SampleAgg[]) {
+export function metricasPerdasEstimadas(samples: AmostraPerdaDashboard[]) {
   const base = perdaMetrics(samples);
-  if (!samples.length) return base;
+  if (!samples.length) return { ...base, tchUsado: null };
   const mediaTch = tchMedioPonderado(samples);
   return {
     ...base,
