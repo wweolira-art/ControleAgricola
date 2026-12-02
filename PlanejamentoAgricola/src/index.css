@@ -17582,18 +17582,22 @@ html[data-theme="dark"] .gm-root .gm-metas-btn.active {
 .app:has(.cost-planning-hub) table.data.resumo tr.tree-center .fold-btn,
 .app:has(.cost-planning-hub) table.data.resumo tr.tree-center .linkish { color: #101820; }
 
-/* Atividades ficam na coluna fixa azul-escura: preserva contraste mesmo com o tema do planejamento. */
+/* A coluna fixa azul-escura exige texto claro, inclusive nas categorias. */
+.app--cost-planning table.data.resumo.orcado-realizado tr.tree-center td.left,
 .app--cost-planning table.data.resumo.orcado-realizado tr.tree-activity td.left,
 .app--cost-planning table.data.resumo.orcado-realizado tr.tree-material td.left,
 .app--cost-planning table.data.resumo.orcado-realizado tr.tree-source td.left,
+.app:has(.cost-planning-hub) table.data.resumo.orcado-realizado tr.tree-center td.left,
 .app:has(.cost-planning-hub) table.data.resumo.orcado-realizado tr.tree-activity td.left,
 .app:has(.cost-planning-hub) table.data.resumo.orcado-realizado tr.tree-material td.left,
 .app:has(.cost-planning-hub) table.data.resumo.orcado-realizado tr.tree-source td.left {
   color: #f5f9ff;
 }
+.app--cost-planning table.data.resumo.orcado-realizado tr.tree-center td.left :is(span, small, .linkish, .fold-btn),
 .app--cost-planning table.data.resumo.orcado-realizado tr.tree-activity td.left :is(span, small, .linkish),
 .app--cost-planning table.data.resumo.orcado-realizado tr.tree-material td.left :is(span, small, .linkish),
 .app--cost-planning table.data.resumo.orcado-realizado tr.tree-source td.left :is(span, small, .linkish),
+.app:has(.cost-planning-hub) table.data.resumo.orcado-realizado tr.tree-center td.left :is(span, small, .linkish, .fold-btn),
 .app:has(.cost-planning-hub) table.data.resumo.orcado-realizado tr.tree-activity td.left :is(span, small, .linkish),
 .app:has(.cost-planning-hub) table.data.resumo.orcado-realizado tr.tree-material td.left :is(span, small, .linkish),
 .app:has(.cost-planning-hub) table.data.resumo.orcado-realizado tr.tree-source td.left :is(span, small, .linkish) {

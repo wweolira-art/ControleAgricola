@@ -1,6 +1,7 @@
 import { db } from "./db.js";
 import { refreshContractEmissions } from "./contracts.js";
 import { contractToday, contractScheduledDate as scheduledDate, contractNeedsAlert } from "../src/lib/contract-alert-status.js";
+import { splitContractAlertBatches } from "./contract-alert-batches.js";
 
 type ContractForAlert = {
   id: number;
@@ -81,27 +82,27 @@ export async function sendDueContractVerificationAlerts() {
 
   if (!due.length) return { sent: 0, configured: true };
 
-  const text = [
+  const header = [
     `⚠️ <b>Contas Equatorial para verificar — ${day}/${month}/${year}</b>`,
     "Contas com emissão prevista para hoje ou já vencida:",
-    ...due.map(formatContract),
   ].join("\n");
-  for (const chatId of telegram.chatIds) {
-    const response = await fetch(`https://api.telegram.org/bot${telegram.token}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true }),
-    });
-    if (!response.ok) throw new Error(`Telegram retornou ${response.status}: ${await response.text()}`);
-  }
-
-  const sentAt = new Date().toISOString();
   const save = db.prepare(`INSERT INTO contract_verification_alerts (contract_id, competencia, sent_at) VALUES (?, ?, ?)
                            ON CONFLICT(contract_id, competencia) DO UPDATE SET sent_at = excluded.sent_at`);
-  db.transaction(() => due.forEach((contract) => {
-    const date = scheduledDate(all.find((row) => Number(row.id) === contract.id)?.emissao);
-    if (date) save.run(contract.id, date, sentAt);
-  }))();
+  for (const batch of splitContractAlertBatches(due, header, formatContract)) {
+    for (const chatId of telegram.chatIds) {
+      const response = await fetch(`https://api.telegram.org/bot${telegram.token}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chatId, text: batch.text, parse_mode: "HTML", disable_web_page_preview: true }),
+      });
+      if (!response.ok) throw new Error(`Telegram retornou ${response.status}: ${await response.text()}`);
+    }
+    const sentAt = new Date().toISOString();
+    db.transaction(() => batch.items.forEach((contract) => {
+      const date = scheduledDate(all.find((row) => Number(row.id) === contract.id)?.emissao);
+      if (date) save.run(contract.id, date, sentAt);
+    }))();
+  }
   return { sent: due.length, configured: true };
 }
 
