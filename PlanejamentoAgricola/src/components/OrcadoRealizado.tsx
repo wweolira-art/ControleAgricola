@@ -988,14 +988,14 @@ function OrcadoRealizadoDashboard({
                                   : 0;
                                 return (
                                   <Fragment key={atividade.key}>
-                                  <tr className="orc-dashboard-detalhe-row">
+                                  <tr className={`orc-dashboard-detalhe-row${atividade.key.startsWith("objeto-") ? " orc-dashboard-objeto-row" : ""}`}>
                                     <td><span className="orc-dashboard-tree-label">
-                                      <button type="button" className="icon-btn fold-btn"
+                                      {!atividade.key.startsWith("objeto-") ? <button type="button" className="icon-btn fold-btn"
                                         aria-label={`Detalhes de ${atividade.label}`}
                                         aria-expanded={openEmpenhos.includes(`${row.key}:${empenho.key}:${atividade.key}`)}
                                         onClick={() => setOpenEmpenhos((current) => toggleKey(current, `${row.key}:${empenho.key}:${atividade.key}`))}>
                                         {openEmpenhos.includes(`${row.key}:${empenho.key}:${atividade.key}`) ? "▾" : "▸"}
-                                      </button>{atividade.label}
+                                      </button> : null}{atividade.label}
                                     </span></td>
                                     <td className="orc-col-orcado">{fmtDashAmount(atividadeOrcado)}</td>
                                     <td className="orc-col-realizado">{fmtDashAmount(atividadeRealizado)}</td>

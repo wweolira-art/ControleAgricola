@@ -17450,6 +17450,7 @@ html[data-theme="dark"] .gm-root .gm-metas-btn.active {
 .orc-dashboard-detalhe-row td:first-child::before { content: "Atividade"; background: #e8f2e7; color: #245b2e; }
 .orc-dashboard-detalhe-row td:first-child { padding-left: 58px; color: #445872; font-weight: 600; }
 .orc-dashboard-detalhe-row td:first-child::before { content: "Atividade"; background: #e8f2e7; color: #245b2e; }
+.orc-dashboard-objeto-row td:first-child::before { content: "Objeto"; background: #e8f2e7; color: #245b2e; }
 .orc-dashboard-filter-search { background: #f8fbff !important; }
 .orc-empenho-filter { display: grid; gap: 6px; padding: 8px 12px 10px; background: #fff; border-bottom: 1px solid #d5e0ee; min-width: 0; }
 .orc-empenho-filter > span { color: #0a1f3d; font-size: 0.78rem; font-weight: 900; letter-spacing: 0.02em; }

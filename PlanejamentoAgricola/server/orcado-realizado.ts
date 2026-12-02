@@ -7,6 +7,7 @@ import { currentSafraId, listSafras, resolveSafraId, safraStartYear } from "./sa
 import { breakdownForSafra, listSafraCostPerTon, storedSafraKpi } from "./safra-kpis.js";
 import { fetchUnRealizadoUnitsBySheet } from "./un-realizado.js";
 import { aggregateCompare, zeros, type CompareViewRow, type RealizadoObject } from "../src/lib/reportAggregate.ts";
+import { detalharObjetosCombustivel } from "./orcado-objetos-combustivel.js";
 
 const SAFRA_MONTHS = [8, 9, 10, 11, 0, 1, 2, 3, 4, 5, 6, 7];
 
@@ -1446,6 +1447,16 @@ export async function orcadoRealizado(options?: { safraId?: number | null; sheet
         contributions,
         harvestId,
       );
+      const fields = weight === "peso_agricola" ? { orcado: "orcado_agricola", realizado: "realizado_agricola" } : { orcado: "orcado", realizado: "realizado" };
+      const lancamentos = grupoGastoRows.filter(belongsToCenter).flatMap((raw) => {
+        const anomes = oracleNumber(raw, "anomes");
+        const mes = anomes == null ? null : anomesToIndex(anomes, startYear);
+        if (mes == null) return [];
+        const grupo = String(oracleNumber(raw, "cod_grupoempenho") ?? (oracleText(raw, "descricao") || "none"));
+        const empenho = String(oracleNumber(raw, "cod_empenho") ?? (oracleText(raw, "empenho") || "none"));
+        return [{ grupo, empenho, objeto: oracleText(raw, "cod_objetocusto") ?? "", descricao: oracleText(raw, "objeto_custo") ?? "", mes, orcado: oracleNumber(raw, fields.orcado) ?? 0, realizado: oracleNumber(raw, fields.realizado) ?? 0 }];
+      });
+      centers[centerKey] = detalharObjetosCombustivel(centers[centerKey], lancamentos);
     }
   };
   enrichCenters(grupoGastoPorCentro, "peso");
