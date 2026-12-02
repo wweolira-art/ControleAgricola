@@ -445,8 +445,7 @@ function matchesFilterSearch(value: string, search: string) {
 function OrcadoRealizadoDashboard({
   report,
   rows,
-  selectedMonths,
-  onSelectedMonths,
+  selectedMonths: tableSelectedMonths,
   safraLabel,
   selectedNegocio,
   onSelectedNegocio,
@@ -460,7 +459,6 @@ function OrcadoRealizadoDashboard({
   report: OrcadoRealizadoData;
   rows: CompareRow[];
   selectedMonths: number[];
-  onSelectedMonths: (indexes: number[]) => void;
   safraLabel: string;
   selectedNegocio: string;
   onSelectedNegocio: (key: string) => void;
@@ -471,6 +469,21 @@ function OrcadoRealizadoDashboard({
   view: View;
   onViewChange: (view: View) => void;
 }) {
+  const [mesInicial, setMesInicial] = useState("");
+  const [mesFinal, setMesFinal] = useState("");
+  const mesesPeriodo = report.months.map((label, index) => {
+    const anoInicial = Math.floor(report.anomesFrom / 100);
+    const mesInicialSafra = report.anomesFrom % 100;
+    const data = new Date(Date.UTC(anoInicial, mesInicialSafra - 1 + index, 1));
+    const chave = `${data.getUTCFullYear()}-${String(data.getUTCMonth() + 1).padStart(2, "0")}`;
+    return { chave, label: `${label.slice(0, 3)}/${data.getUTCFullYear()}` };
+  });
+  const primeiroMes = mesInicial ? mesesPeriodo.findIndex((mes) => mes.chave === mesInicial) : 0;
+  const ultimoMes = mesFinal ? mesesPeriodo.findIndex((mes) => mes.chave === mesFinal) : mesesPeriodo.length - 1;
+  const selectedMonths = mesInicial || mesFinal
+    ? mesesPeriodo.map((_, index) => index).filter((index) => index >= primeiroMes && index <= ultimoMes)
+    : tableSelectedMonths;
+  useEffect(() => { setMesInicial(""); setMesFinal(""); }, [report.safraId]);
   const [selectedGrupo, setSelectedGrupo] = useState("");
   const [selectedGrupoEmpenho, setSelectedGrupoEmpenho] = useState("");
   const [selectedEmpenho, setSelectedEmpenho] = useState("");
@@ -707,6 +720,28 @@ function OrcadoRealizadoDashboard({
           <span>AGRUPAR</span>
           <select value={view} onChange={(e) => changeView(e.target.value as View)}>
             {VIEWS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+          </select>
+        </label>
+        <label>
+          <span>ANO/MÊS INICIAL</span>
+          <select value={mesInicial} onChange={(e) => {
+            const value = e.target.value;
+            setMesInicial(value);
+            if (value && mesFinal && value > mesFinal) setMesFinal(value);
+          }}>
+            <option value="">Início da safra</option>
+            {mesesPeriodo.map((mes) => <option key={mes.chave} value={mes.chave}>{mes.label}</option>)}
+          </select>
+        </label>
+        <label>
+          <span>ANO/MÊS FINAL</span>
+          <select value={mesFinal} onChange={(e) => {
+            const value = e.target.value;
+            setMesFinal(value);
+            if (value && mesInicial && value < mesInicial) setMesInicial(value);
+          }}>
+            <option value="">Fim da safra</option>
+            {mesesPeriodo.map((mes) => <option key={mes.chave} value={mes.chave}>{mes.label}</option>)}
           </select>
         </label>
         <label>
@@ -1432,7 +1467,6 @@ export function OrcadoRealizado({ embedded = false }: { embedded?: boolean } = {
           report={report}
           rows={report.grupoGasto ?? []}
           selectedMonths={selectedTableMonth == null ? [] : [selectedTableMonth]}
-          onSelectedMonths={(months) => setSelectedTableMonth(months.length ? months[0] : null)}
           safraLabel={report.safraLabel}
           selectedNegocio={selectedNegocios[0] ?? ""}
           onSelectedNegocio={(key) => {
