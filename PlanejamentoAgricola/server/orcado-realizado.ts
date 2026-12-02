@@ -346,6 +346,9 @@ async function fetchAtividadesInsumoOracle(anomesFrom: number, anomesTo: number)
                 req.nrrequisicao,
                 req.item,
                 req.cod_material,
+                centro.negocio,
+                centro.processo,
+                centro.subprocesso,
                 mat.descricao AS material_descricao,
                 req.item_ordem_servico,
                 req.quantidade,
@@ -368,6 +371,8 @@ async function fetchAtividadesInsumoOracle(anomesFrom: number, anomesTo: number)
             AND cab.nrrequisicao = req.nrrequisicao
            JOIN material.material mat
              ON mat.cod_material = req.cod_material
+           LEFT JOIN custo.objetocusto centro
+             ON centro.cod_objetocusto = req.cod_objetocusto
            JOIN material.historicogrupomaterial hist
              ON hist.cod_grupoempresa = req.cod_grupoempresa
             AND hist.cod_empresa = req.cod_empresa
@@ -384,6 +389,7 @@ async function fetchAtividadesInsumoOracle(anomesFrom: number, anomesTo: number)
          -- Nas requisições P, a OS é o próprio apontamento e o item da OS é o item apontado.
          SELECT TO_NUMBER(TO_CHAR(req.dataretirada, 'YYYYMM')) AS anomes,
                 req.cod_empenho,
+                req.negocio, req.processo, req.subprocesso,
                 req.nrrequisicao,
                 req.item,
                 req.grupo_material,
@@ -419,6 +425,7 @@ async function fetchAtividadesInsumoOracle(anomesFrom: number, anomesTo: number)
          -- Demais origens mantêm o vínculo explícito gravado no material apontado.
          SELECT TO_NUMBER(TO_CHAR(req.dataretirada, 'YYYYMM')) AS anomes,
                 req.cod_empenho,
+                req.negocio, req.processo, req.subprocesso,
                 req.nrrequisicao,
                 req.item,
                 req.grupo_material,
@@ -448,6 +455,7 @@ async function fetchAtividadesInsumoOracle(anomesFrom: number, anomesTo: number)
        ), detalhes_sem_apontamento AS (
          SELECT TO_NUMBER(TO_CHAR(req.dataretirada, 'YYYYMM')) AS anomes,
                 req.cod_empenho,
+                req.negocio, req.processo, req.subprocesso,
                 req.grupo_material,
                 req.nrrequisicao,
                 req.item,
@@ -464,12 +472,12 @@ async function fetchAtividadesInsumoOracle(anomesFrom: number, anomesTo: number)
                 )
           AND req.cod_empenho IS NOT NULL
        )
-       SELECT anomes, cod_empenho, 17 AS cod_grupoempenho, grupo_material, cod_atividade, atividade, realizado,
+       SELECT anomes, cod_empenho, 17 AS cod_grupoempenho, negocio, processo, subprocesso, grupo_material, cod_atividade, atividade, realizado,
               NULL AS nrrequisicao, NULL AS item, NULL AS material_descricao, NULL AS informacao_fornecedor
          FROM atividades
         WHERE cod_atividade IS NOT NULL
        UNION ALL
-       SELECT anomes, cod_empenho, 17 AS cod_grupoempenho, grupo_material, NULL AS cod_atividade,
+       SELECT anomes, cod_empenho, 17 AS cod_grupoempenho, negocio, processo, subprocesso, grupo_material, NULL AS cod_atividade,
               NVL(NULLIF(TRIM(material_descricao), ''), 'Material sem descrição') ||
                 CASE WHEN NULLIF(TRIM(informacao_fornecedor), '') IS NOT NULL
                   THEN ' · ' || TRIM(informacao_fornecedor) ELSE '' END AS atividade,
@@ -487,6 +495,7 @@ async function fetchRequisicoesSemApontamentoOracle(anomesFrom: number, anomesTo
       `SELECT TO_NUMBER(TO_CHAR(i.dataretirada, 'YYYYMM')) AS anomes,
               emp.cod_grupoempenho AS cod_grupoempenho,
               h.cod_empenho AS cod_empenho,
+              centro.negocio, centro.processo, centro.subprocesso,
               i.nrrequisicao,
               i.item,
               m.descricao AS material_descricao,
@@ -494,6 +503,7 @@ async function fetchRequisicoesSemApontamentoOracle(anomesFrom: number, anomesTo
               ROUND(NVL(i.quantidade, 0) * NVL(i.vrcustounitario, 0), 2) AS realizado
          FROM material.itensrequisicaomaterial i
          JOIN material.material m ON m.cod_material = i.cod_material
+         LEFT JOIN custo.objetocusto centro ON centro.cod_objetocusto = i.cod_objetocusto
          JOIN material.historicogrupomaterial h
            ON h.cod_grupoempresa = i.cod_grupoempresa
           AND h.cod_empresa = i.cod_empresa
