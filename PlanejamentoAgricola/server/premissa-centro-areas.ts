@@ -1,7 +1,7 @@
 import { db } from "./db.js";
 import { currentSafraId, resolveSafraId } from "./safras.js";
 import { premissasKpis } from "./calc.js";
-import { listCustomSubprocesses, listStoredPremissaValues } from "./premissas-dist.js";
+import { listCustomSubprocesses, listStoredPremissaValues, storedPremissaMonths } from "./premissas-dist.js";
 
 export interface PremissaCentroArea {
   sheetId: number;
@@ -42,10 +42,14 @@ export function listPremissaCentroAreas(safraId?: number | null) {
   const custom = listCustomSubprocesses(harvestId);
   const qty = (key: string) => current?.subprocesses?.find((item) => item.key === key)?.qty?.value ?? stored.get(key)?.qty ?? 0;
   const irrigation = custom.find((item) => item.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase() === "irrigacao");
-  const planejadas: Record<string, number> = {
+  const colheitaPropria = custom.find((item) => item.kind === "producao_propria" && item.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase() === "colheita mecanizada propria");
+  const colheitaPropriaMeses = colheitaPropria
+    ? current?.subprocesses?.find((item) => item.key === colheitaPropria.key)?.months ?? storedPremissaMonths(harvestId, colheitaPropria.key)
+    : null;
+  const planejadas: Record<string, number | null> = {
     "T.C.S.": qty("haSoca"), "T.C.P.": qty("haPlanta"),
     "P.SOLO": qty("haVerao") + qty("haInverno"), PLANTIO: qty("haVerao") + qty("haInverno"),
-    "C. MECANIZADA": qty("tons"), "C. MANUAL": qty("tonsManual"),
+    "C. MECANIZADA": colheitaPropriaMeses?.reduce((sum, value) => sum + value, 0) ?? null, "C. MANUAL": qty("tonsManual"),
     "IRRIGAÇÃO": irrigation ? qty(irrigation.key) : 0,
   };
   const normalizeName = (value: string) => value
@@ -66,13 +70,13 @@ export function listPremissaCentroAreas(safraId?: number | null) {
     return null;
   };
   const monthValues = (name: string) => {
+    const key = premiseKeyFor(name);
+    if (key === "C. MECANIZADA") return colheitaPropriaMeses;
     const months = current?.months ?? [];
     const values = (key: keyof (typeof months)[number]) => months.map((month) => Number(month[key] ?? 0));
-    const key = premiseKeyFor(name);
     if (key === "T.C.S.") return values("haSoca");
     if (key === "T.C.P.") return values("haPlanta");
     if (key === "P.SOLO" || key === "PLANTIO") return months.map((month) => month.haVerao + month.haInverno);
-    if (key === "C. MECANIZADA") return values("tons");
     if (key === "C. MANUAL") return values("tonsManual");
     if (key === "IRRIGAÇÃO") return months.map(() => 0);
     return null;
