@@ -246,28 +246,18 @@ function aplicarAreasEstagio(
 }
 
 function aplicarPrecoEstimado(linhas: EstagioLinha[], areas: AreasEstagio | null): EstagioLinha[] {
-  if (!areas?.precoAtrConsecana) {
-    return linhas.map((row) => (row.chave === "preco" ? { ...row, label: "Preço estimado" } : row));
-  }
   const custoTotal = linhas.find((row) => row.chave === "custo_total");
-  const custoTon = custoTotal?.rTon ?? null;
+  if (!areas?.precoAtrConsecana) {
+    return linhas.map((row) => (row.chave === "preco" ? { ...row, label: "Preço estimado", rKgAtr: custoTotal?.rKgAtr ?? null } : row));
+  }
   const precoTon = areas.precoAtrConsecana;
-  const margemTon = custoTon != null ? precoTon - custoTon : null;
-  const atr = areas.atr > 0 ? areas.atr : 0;
   return linhas.map((row) => {
     if (row.chave === "preco") {
       return {
         ...row,
         label: "Preço estimado",
         rTon: precoTon,
-        rKgAtr: atr > 0 ? precoTon / atr : null,
-      };
-    }
-    if (row.chave === "margem") {
-      return {
-        ...row,
-        rTon: margemTon,
-        rKgAtr: atr > 0 && margemTon != null ? margemTon / atr : null,
+        rKgAtr: custoTotal?.rKgAtr ?? null,
       };
     }
     return row;

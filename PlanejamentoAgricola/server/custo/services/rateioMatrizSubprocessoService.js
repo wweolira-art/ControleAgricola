@@ -635,16 +635,6 @@ function montarEstagiosProducao(valores, ha, tons, totalPool = 0) {
     rKgAtr: null,
     pct: null,
   });
-  linhas.push({
-    chave: 'margem',
-    label: 'Margem',
-    nivel: 'margem',
-    valor: null,
-    rHa: null,
-    rTon: null,
-    rKgAtr: null,
-    pct: null,
-  });
   return {
     linhas,
     toneladas: tons > 0 ? tons : null,
