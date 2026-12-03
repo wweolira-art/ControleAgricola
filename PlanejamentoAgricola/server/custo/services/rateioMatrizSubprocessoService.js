@@ -581,7 +581,7 @@ function montarEstagiosProducao(valores, ha, tons, totalPool = 0) {
     { chave: 'formacao', label: 'Formação do canavial', valor: formacao, ha: haPlanta },
     { chave: 'manutencao', label: 'Manutenção de soqueira', valor: valores.manutencao, ha: haSoca },
     { chave: 'colheita', label: 'Sistema de colheita', valor: valores.colheita, ha: haSoca },
-    { chave: 'irrigacao', label: 'Irrigação', valor: valores.irrigacao, ha: ha.irrigacao || 0 },
+    { chave: 'irrigacao', label: 'Irrigação', valor: valores.irrigacao, ha: haTotal },
     { chave: 'administrativo', label: 'Administrativo', valor: valores.administrativo, ha: haTotal },
     { chave: 'arrendamento', label: 'Arrendamento', valor: valores.arrendamento, ha: ha.arrendamento ?? haTotal },
   ];

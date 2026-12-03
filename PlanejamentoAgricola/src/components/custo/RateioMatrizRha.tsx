@@ -233,7 +233,7 @@ function aplicarAreasEstagio(
     colheita_mudas: areas.plantio,
     manutencao: areas.soca,
     colheita: areas.soca,
-    irrigacao: areas.irrigacao,
+    irrigacao: total,
     administrativo: total,
     arrendamento: areas.arrendada,
   };
@@ -285,6 +285,11 @@ function ParametrosArea({
   if (!p) return null;
   const rows: { label: string; value: string; motivo: string }[] = [
     {
+      label: "Área total (ha)",
+      value: fmtQty2(p.areaTotal),
+      motivo: "Plantio + soqueira. Entra no R$/ha do Administrativo e da Irrigação.",
+    },
+    {
       label: "Área plantio (ha)",
       value: fmtQty2(p.areaPlantio),
       motivo: "Entra no R$/ha de Formação, Conservação de Solo, Preparo e Plantio. Soma a coluna Área de automotivo.itens_apontamento na operação 41.",
@@ -295,14 +300,9 @@ function ParametrosArea({
       motivo: "Entra no R$/ha de Manutenção de soqueira e Sistema de colheita. Área de agricola.apontamentoitem nas operações M13, M56, M80 e M342.",
     },
     {
-      label: "Área total (ha)",
-      value: fmtQty2(p.areaTotal),
-      motivo: "Plantio + soqueira. Entra no R$/ha do Administrativo.",
-    },
-    {
       label: "Área irrigação (ha)",
       value: fmtQty2(p.areaIrrigacao),
-      motivo: "Entra no R$/ha da Irrigação. Soma, uma vez por talhão, a área total do talhão em agricola.vw_apontamentoirrigacao no período.",
+      motivo: "Soma, uma vez por talhão, a área total do talhão em agricola.vw_apontamentoirrigacao no período. O R$/ha da Irrigação usa a área total de plantio + soqueira.",
     },
     {
       label: "Área arrendada (ha)",

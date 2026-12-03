@@ -40,7 +40,7 @@ const CAMPOS: { key: keyof Campos; label: string; motivo: string }[] = [
   {
     key: "areaIrrigacao",
     label: "Área irrigação (ha)",
-    motivo: "Soma, uma vez por talhão, a área total do talhão com apontamento de irrigação. Divide o R$/ha da Irrigação.",
+    motivo: "Soma, uma vez por talhão, a área com apontamento de irrigação. O R$/ha da Irrigação usa a área total de plantio + soqueira.",
   },
   {
     key: "areaArrendada",
@@ -125,7 +125,6 @@ function ParametrosTecnicosCard({
   campos,
   origem,
   periodoExtracao,
-  moagem,
   extraindo,
   armazenando,
   canEdit,
@@ -136,7 +135,6 @@ function ParametrosTecnicosCard({
   campos: Campos;
   origem: Origem;
   periodoExtracao: { inicio: string; fim: string } | null;
-  moagem: number | null;
   extraindo: boolean;
   armazenando: boolean;
   canEdit: boolean;
@@ -163,6 +161,13 @@ function ParametrosTecnicosCard({
           </tr>
         </thead>
         <tbody>
+          <tr>
+            <th>
+              Área total (ha)
+              <small>Plantio + soqueira. Divide o R$/ha do Administrativo, da Irrigação e do Custo total.</small>
+            </th>
+            <td>{formatArea(Number.isFinite(areaTotal) ? areaTotal : 0)}</td>
+          </tr>
           {CAMPOS.map((row) => (
             <tr key={row.key}>
               <th>
@@ -182,20 +187,6 @@ function ParametrosTecnicosCard({
               </td>
             </tr>
           ))}
-          <tr>
-            <th>
-              Área total (ha)
-              <small>Plantio + soqueira. Divide o R$/ha do Administrativo e do Custo total.</small>
-            </th>
-            <td>{formatArea(Number.isFinite(areaTotal) ? areaTotal : 0)}</td>
-          </tr>
-          <tr>
-            <th>
-              Moagem (t)
-              <small>Soma de agricola.itensentradacana.pesoliquido no período consultado. Divide o R$/t.</small>
-            </th>
-            <td>{moagem == null ? "—" : formatArea(moagem)}</td>
-          </tr>
         </tbody>
       </table>
       <p className="estagio-parametros-nota">{aviso}</p>
@@ -437,7 +428,6 @@ export function EstagioProducaoPanel({ anomesFrom, anomesTo, safraLabel, safraId
     return { plantio, soca, irrigacao, arrendada, atr, precoAtrConsecana };
   }, [origem, campos]);
 
-  const moagem = matriz?.estagios?.parametros?.toneladas ?? matriz?.estagios?.toneladas ?? null;
   const produtividadeIndicador = matriz?.estagios?.parametros?.produtividade
     ?? (origem !== "vazio" ? parseArea(campos.produtividade) : null);
   const atrIndicador = origem !== "vazio" ? parseArea(campos.atr) : null;
@@ -447,7 +437,6 @@ export function EstagioProducaoPanel({ anomesFrom, anomesTo, safraLabel, safraId
       campos={campos}
       origem={origem}
       periodoExtracao={periodoExtracao}
-      moagem={moagem}
       extraindo={extraindo}
       armazenando={armazenando}
       canEdit={canEdit}
