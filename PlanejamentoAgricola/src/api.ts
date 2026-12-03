@@ -2015,6 +2015,7 @@ export interface IndicadoresColheitaProducaoData {
     codEquipamento: number;
     toneladaColhida: number;
   }>;
+  producaoDiariaPorCategoria?: Array<{ data: string; categoria: "colhedora" | "trator" | "caminhao"; codEquipamento: number; equipTag: string; toneladas: number }>;
   horasOperacaoDiaria?: Array<{
     data: string;
     horasPotenciais: number;

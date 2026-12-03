@@ -2109,6 +2109,30 @@ export async function gerarIndicadoresColheitaProducao(filtros: {
     () => true,
   ).filter((item) => caminhoesComTagNoPeriodo.has(item.cod));
 
+  // Série usada para comparar os períodos de produção sem repetir consultas da safra.
+  const producaoDiariaPorCategoria = new Map<string, { data: string; categoria: "colhedora" | "trator" | "caminhao"; codEquipamento: number; equipTag: string; toneladas: number }>();
+  if (vistaEntrada) {
+    const colhedoras = new Map(ctxColhedoraList.map((item) => [item.cod, item]));
+    const tratores = new Map<number, EquipCtx>();
+    for (const item of ctxTratorList) for (const cod of item.codMetricasList ?? [item.cod]) tratores.set(cod, item);
+    const caminhoes = new Map(ctxCaminhaoList.map((item) => [item.cod, item]));
+    const adicionar = (data: string | null, categoria: "colhedora" | "trator" | "caminhao", item: EquipCtx | undefined, valor: number) => {
+      if (!data || !item || !Number.isFinite(valor)) return;
+      const key = `${categoria}::${item.cod}::${data}`;
+      const anterior = producaoDiariaPorCategoria.get(key);
+      producaoDiariaPorCategoria.set(key, { data, categoria, codEquipamento: item.cod, equipTag: item.tag, toneladas: money((anterior?.toneladas ?? 0) + valor) });
+    };
+    for (const row of entradaMaquinaResolvida) {
+      const data = diaUtcFromIso(row.dataColheita), cod = row.codEquipamento;
+      if (cod == null) continue;
+      adicionar(data, "colhedora", colhedoras.get(cod), row.peso ?? 0);
+      if (row.codPorTag != null) adicionar(data, "trator", tratores.get(row.codPorTag), row.peso ?? 0);
+    }
+    for (const row of entradaCaminhaoResolvida) {
+      if (row.codEquipamento != null) adicionar(diaUtcFromIso(row.data), "caminhao", caminhoes.get(row.codEquipamento), row.pesoLiquido ?? 0);
+    }
+  }
+
   const ctxList: EquipCtx[] = [];
   for (const cod of equipAtivos) {
     const oracle = equipOracle.get(cod);
@@ -2709,6 +2733,7 @@ export async function gerarIndicadoresColheitaProducao(filtros: {
     disponibilidadeDiaria: disponibilidadeComTon,
     desempenhoDiario,
     producaoDiariaPorEquipamento,
+    producaoDiariaPorCategoria: [...producaoDiariaPorCategoria.values()],
     horasOperacaoDiaria,
     horasOperacaoDiariaPorEquipamento,
     horasOperacaoPorEquipamento,

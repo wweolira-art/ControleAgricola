@@ -17,6 +17,7 @@ import { CopyableKpis, CopyableVisual } from "../CopyVisualButton";
 import { ComparativoDisponibilidadeMensalChart } from "./ComparativoDisponibilidadeMensal";
 import { HorasTrabalhadasParadasBoard } from "./HorasTrabalhadasParadasBoard";
 import { IndicadorCttBoard } from "./IndicadorCttBoard";
+import { ProducaoEquipamentoPeriodo } from "./ProducaoEquipamentoPeriodo";
 import { TabelaCaminhao, TabelaColhedora, TabelaTrator } from "./ColheitaProducaoTabelas";
 import type { ComparativoDisponibilidadeMensal } from "../../lib/comparativo-disponibilidade";
 
@@ -489,7 +490,7 @@ function ResumoTurnosColhedoras({ linhas }: { linhas: IndicadoresProducaoLinha[]
   );
 }
 
-export type DesempenhoView = "producao" | "horas" | "ctt" | "disponibilidade";
+export type DesempenhoView = "producao" | "horas" | "ctt" | "disponibilidade" | "periodos-equipamento";
 
 export function RelatorioDesempenhoColheita({
   data,
@@ -711,8 +712,13 @@ export function RelatorioDesempenhoColheita({
         <button type="button" className={`btn${view === "disponibilidade" ? " primary" : ""}`} onClick={() => onViewChange("disponibilidade")}>
           Disponibilidade mês/safra
         </button>
+        <button type="button" className={`btn${view === "periodos-equipamento" ? " primary" : ""}`} onClick={() => onViewChange("periodos-equipamento")}>
+          Produção por equipamento
+        </button>
       </nav>
-      {view === "disponibilidade" ? (
+      {view === "periodos-equipamento" ? (
+        <ProducaoEquipamentoPeriodo />
+      ) : view === "disponibilidade" ? (
         <ComparativoDisponibilidadeMensalChart data={disponibilidade ?? null} safraLabel={safraLabel} />
       ) : !data ? (
         <p className="lead">

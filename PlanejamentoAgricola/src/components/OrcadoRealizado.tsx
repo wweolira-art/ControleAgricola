@@ -447,6 +447,27 @@ function centroComAreaAutomatica(center: string) {
   return ["preparo de solo", "plantio", "tratos de cana soca", "corte de semente", "corte de mudas", "colheita de mudas manual"].includes(name);
 }
 
+const ordemCentrosCusto = [
+  ["corte de semente", "corte de mudas", "colheita de mudas", "colheita de mudas manual"],
+  ["preparo de solo", "preparo solo"],
+  ["plantio"],
+  ["tratos de cana planta", "tratos cana planta", "tratos culturais cana planta"],
+  ["tratos de cana soca", "tratos cana soca", "tratos culturais cana soca"],
+  ["colheita de cana mecanizada", "colheita mecanizada"],
+  ["colheita de cana manual", "colheita manual"],
+  ["pré colheita"], ["sistemas de irrigação e fertirrigação"], ["mecanização agrícola"],
+  ["oficina agrícola", "oficina"], ["transporte agrícola"], ["controle geral agrícola"],
+  ["parceiros agrícola"], ["suprimentos"], ["departamento de estudos técnicos"],
+  ["recursos humanos"], ["serviços auxiliares"],
+];
+
+function ordemCentroCusto(label: string) {
+  const normalizar = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\bde\b/g, "").replace(/\s+/g, " ").trim();
+  const nome = normalizar(label);
+  const posicao = ordemCentrosCusto.findIndex((aliases) => aliases.some((alias) => normalizar(alias) === nome));
+  return posicao < 0 ? ordemCentrosCusto.length : posicao;
+}
+
 function OrcadoRealizadoDashboard({
   report,
   rows,
@@ -557,46 +578,12 @@ function OrcadoRealizadoDashboard({
       : selectedNegocio === "agricola"
         ? oracleScope?.costObject ?? report.views.costObject
         : mergeCompareRows(oracleCostCenterRows.flatMap((center) => oracleCostObjectByCenter[center.key] ?? []));
-  const costCenterOrder = [
-    "preparo solo",
-    "colheita de mudas manual",
-    "plantio",
-    "tratos culturais cana planta",
-    "tratos culturais cana soca",
-    "pré colheita",
-    "colheita de cana mecanizada",
-    "colheita mecanizada",
-    "colheita de cana manual",
-    "colheita manual",
-    "sistemas de irrigação e fertirrigação",
-    "mecanização agrícola",
-    "oficina agrícola",
-    "transporte agrícola",
-    "controle geral agrícola",
-    "parceiros agrícola",
-    "suprimentos",
-    "departamento de estudos técnicos",
-    "recursos humanos",
-    "serviços auxiliares",
-  ];
   const costCenterRowsWithSources = oracleCostCenterRows
     .map((center) => ({
       ...center,
       sources: sourceRowsByCenter?.[center.key] ?? [],
     }))
-    .sort((a, b) => {
-      const normalizeCenter = (label: string) => label
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLocaleLowerCase("pt-BR")
-        .replace(/\bde\b/g, "")
-        .replace(/\s+/g, " ")
-        .trim();
-      const normalizedOrder = costCenterOrder.map(normalizeCenter);
-      const indexA = normalizedOrder.indexOf(normalizeCenter(a.label));
-      const indexB = normalizedOrder.indexOf(normalizeCenter(b.label));
-      return (indexA < 0 ? costCenterOrder.length : indexA) - (indexB < 0 ? costCenterOrder.length : indexB);
-    });
+    .sort((a, b) => ordemCentroCusto(a.label) - ordemCentroCusto(b.label));
   const groupingLabel = VIEWS.find((item) => item.id === view)?.label ?? "Grupo de gasto";
   const groupingRows = view === "category"
     ? sourceRows
@@ -781,7 +768,7 @@ function OrcadoRealizadoDashboard({
             }}
           >
             <option value="">Todos</option>
-            {centerOptions.map((center) => (
+            {[...centerOptions].sort((a, b) => ordemCentroCusto(a.label) - ordemCentroCusto(b.label)).map((center) => (
               <option key={center.key} value={center.key}>
                 {center.label}
               </option>

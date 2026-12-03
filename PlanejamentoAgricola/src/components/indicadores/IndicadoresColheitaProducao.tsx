@@ -49,6 +49,7 @@ const DESEMPENHO_VIEW_PATHS: Record<DesempenhoView, string> = {
   horas: "horas-trabalhadas-x-horas-paradas",
   ctt: "indicador-ctt",
   disponibilidade: "disponibilidade-mes-safra",
+  "periodos-equipamento": "producao-por-equipamento",
 };
 
 
@@ -272,6 +273,7 @@ export function IndicadoresColheitaProducao({
   }, [applyQualidadeEquipFilter, dataInicio, dataFim, defaults.from, qualEquipamentosFiltro, qualFilterKey]);
 
   const loadDesempenho = useCallback(async (vista: DesempenhoView) => {
+    if (vista === "periodos-equipamento") return;
     try {
       setLoadingDesempenho(true);
       setErrPeriod(null);
@@ -332,7 +334,7 @@ export function IndicadoresColheitaProducao({
   useReportAutoRefresh(async () => {
     if (subAba === "frota-disponibilidade" && !loadingFrota) await loadFrota();
     if (subAba === "qualidade-colheita" && !loadingPeriod && !loadingQualidade) await loadPeriod();
-    if (subAba === "desempenho-producao" && desempenhoView !== "ctt" && !loadingDesempenho) {
+    if (subAba === "desempenho-producao" && desempenhoView !== "ctt" && desempenhoView !== "periodos-equipamento" && !loadingDesempenho) {
       await loadDesempenho(desempenhoView);
     }
   });
@@ -397,7 +399,7 @@ export function IndicadoresColheitaProducao({
         </p>
       ) : null}
 
-      <section className="panel indicadores-periodo-filter no-print" hidden={subAba === "dashboard-ctt"}>
+      <section className="panel indicadores-periodo-filter no-print" hidden={subAba === "dashboard-ctt" || (subAba === "desempenho-producao" && desempenhoView === "periodos-equipamento")}>
         <div className="indicadores-periodo-filter-row">
           <strong>Produção no período</strong>
           <label>

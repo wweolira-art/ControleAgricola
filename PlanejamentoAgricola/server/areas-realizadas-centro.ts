@@ -21,16 +21,19 @@ export async function consultarAreasRealizadasCentro(safraId?: number | null) {
         AND a.cod_grupoempresa = i.cod_grupoempresa AND a.cod_empresa = i.cod_empresa AND a.cod_filial = i.cod_filial
       WHERE i.cod_operacaoagricola IN (373, 329) AND a.dt_apontamento >= TO_DATE(:fromDate, 'YYYY-MM-DD') AND a.dt_apontamento < TO_DATE(:toDate, 'YYYY-MM-DD')
       GROUP BY i.cod_operacaoagricola, TO_NUMBER(TO_CHAR(a.dt_apontamento, 'YYYYMM'))`, binds);
-    const soca = await conn.execute(`SELECT t.anomes, SUM(NVL(t.area, 0)) AS valor FROM (
-      SELECT TO_NUMBER(a.ano_apontamento || TO_CHAR(MAX(b.data_apontamento), 'MM')) AS anomes,
-             a.tipo_operacao || a.cod_operacao AS operacao, a.area
-        FROM agricola.apontamentoitem a
-        LEFT JOIN agricola.apontamento b ON a.ano_apontamento = b.ano_apontamento AND a.nr_apontamento = b.nr_apontamento
-        LEFT JOIN agricola.apontamentomaterial c ON a.ano_apontamento = c.ano_apontamento AND a.nr_apontamento = c.nr_apontamento AND a.item_apontamento = c.item_apontamento
-       WHERE a.ano_apontamento BETWEEN :anoInicial AND :anoFinal
-       GROUP BY a.ano_apontamento, a.cod_funcionario, a.cod_objetocusto, a.cod_fazenda, a.cod_talhao, a.cod_operacao, a.tipo_operacao, a.area
-    ) t WHERE t.operacao IN ('M13','M56','M80','M342') AND t.anomes BETWEEN :anomesInicio AND :anomesFim GROUP BY t.anomes`,
-    { anoInicial: ano, anoFinal: ano + 1, anomesInicio: ano * 100 + 9, anomesFim: (ano + 1) * 100 + 8 });
+    // EXISTS evita somar novamente a área quando o mesmo item tem vários materiais.
+    const soca = await conn.execute(`SELECT TO_NUMBER(TO_CHAR(b.data_apontamento, 'YYYYMM')) AS anomes, SUM(NVL(a.area, 0)) AS valor
+      FROM agricola.apontamentoitem a
+      JOIN agricola.apontamento b ON b.cod_grupoempresa = a.cod_grupoempresa AND b.cod_empresa = a.cod_empresa
+        AND b.cod_filial = a.cod_filial AND b.ano_apontamento = a.ano_apontamento AND b.nr_apontamento = a.nr_apontamento
+      WHERE a.cod_grupoempresa = :codGrupo AND a.cod_empresa = :codEmpresa AND a.cod_filial = :codFilial
+        AND b.data_apontamento >= TO_DATE(:fromDate, 'YYYY-MM-DD') AND b.data_apontamento < TO_DATE(:toDate, 'YYYY-MM-DD')
+        AND a.tipo_operacao || a.cod_operacao IN ('M13','M56','M80','M342')
+        AND EXISTS (SELECT 1 FROM agricola.apontamentomaterial c
+          WHERE c.cod_grupoempresa = a.cod_grupoempresa AND c.cod_empresa = a.cod_empresa AND c.cod_filial = a.cod_filial
+            AND c.ano_apontamento = a.ano_apontamento AND c.nr_apontamento = a.nr_apontamento AND c.item_apontamento = a.item_apontamento)
+      GROUP BY TO_NUMBER(TO_CHAR(b.data_apontamento, 'YYYYMM'))`,
+    { ...binds, codGrupo: Number(process.env.COD_GRUPOEMPRESA || 1), codEmpresa: Number(process.env.COD_EMPRESA || 1), codFilial: Number(process.env.COD_FILIAL || 1) });
     const convert = (result: unknown[] | undefined, centro: Centro) => (result ?? []).map((raw) => ({ centro, anomes: oracleNumber(raw as Record<string, unknown>, "anomes") ?? 0, valor: oracleNumber(raw as Record<string, unknown>, "valor") ?? 0 }));
     return [...convert(maquinas.rows, "P.SOLO"), ...convert(soca.rows, "T.C.S."),
       ...(terceiros.rows ?? []).map((raw) => { const row = raw as Record<string, unknown>; return { centro: (oracleNumber(row, "operacao") === 373 ? "PLANTIO" : "CORTE SEMENTE") as Centro, anomes: oracleNumber(row, "anomes") ?? 0, valor: oracleNumber(row, "valor") ?? 0 }; })];
