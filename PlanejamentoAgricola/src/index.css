@@ -1375,6 +1375,7 @@ table.data.resumo.orcado-realizado.comparativo tbody td.realizado-col {
 }
 
 .orc-dashboard-title {
+  position: relative;
   display: grid;
   text-align: center;
   background: #0a1f3d;
@@ -1383,6 +1384,7 @@ table.data.resumo.orcado-realizado.comparativo tbody td.realizado-col {
   align-content: center;
   box-shadow: 0 1px 10px rgba(10, 31, 61, 0.28);
 }
+.orc-dashboard-print { position: absolute; right: 8px; top: 5px; padding: 4px 10px; font-size: 0.75rem; }
 
 .orc-dashboard-title strong {
   font-size: 1.2rem;
@@ -1391,7 +1393,7 @@ table.data.resumo.orcado-realizado.comparativo tbody td.realizado-col {
 
 .orc-dashboard-title small {
   justify-self: end;
-  margin: -4px 6px 0 0;
+  margin: -4px 88px 0 0;
   color: #9eb6d4;
   font-size: 0.62rem;
 }

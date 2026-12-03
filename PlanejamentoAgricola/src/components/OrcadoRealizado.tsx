@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ConsultaProgressBar } from "./ConsultaProgressBar";
 import { api, type CompareRow, type DashboardData, type OrcadoRealizadoData } from "../api";
 import { formatBRL, formatNum, formatQty } from "../lib/format";
@@ -18,6 +18,7 @@ import { CustoColheitaPanel } from "./custo/CustoColheitaPanel";
 import { EstagioProducaoPanel } from "./custo/EstagioProducaoPanel";
 import { PrintButton } from "./PrintButton";
 import { custoPorTonelada, moagemRealizadaPorCentros, toneladasNoPeriodo } from "../lib/custo-tonelada";
+import { imprimirPlanejamentoCusto } from "../lib/imprimir-planejamento-custo";
 
 type MainTab = "comparativo" | "custo" | "estagio" | "colheita" | "consultaRateio";
 
@@ -496,6 +497,16 @@ function OrcadoRealizadoDashboard({
   view: View;
   onViewChange: (view: View) => void;
 }) {
+  const visualRef = useRef<HTMLElement>(null);
+  const [erroImpressao, setErroImpressao] = useState("");
+  const [preparandoImpressao, setPreparandoImpressao] = useState(false);
+  const imprimirVisual = async () => {
+    if (!visualRef.current || preparandoImpressao) return;
+    setErroImpressao(""); setPreparandoImpressao(true);
+    try { await imprimirPlanejamentoCusto(visualRef.current); }
+    catch (error) { setErroImpressao(error instanceof Error ? error.message : "Não foi possível preparar a impressão."); }
+    finally { setPreparandoImpressao(false); }
+  };
   const [mesInicial, setMesInicial] = useState("");
   const [mesFinal, setMesFinal] = useState("");
   const mesesPeriodo = report.months.map((label, index) => {
@@ -721,7 +732,7 @@ function OrcadoRealizadoDashboard({
   };
 
   return (
-    <section className={`orc-dashboard${filtersCollapsed ? " is-filters-collapsed" : ""}`}>
+    <section ref={visualRef} className={`orc-dashboard${filtersCollapsed ? " is-filters-collapsed" : ""}`}>
       <aside className="orc-dashboard-filters">
         <div className="orc-dashboard-filter-title">
           <span>FILTROS</span>
@@ -874,7 +885,9 @@ function OrcadoRealizadoDashboard({
         <header className="orc-dashboard-title">
           <strong>PLANEJAMENTO E CUSTO</strong>
           <small>Orçado Oracle (tipo O) e realizado (tipo R) por {groupingLabel.toLocaleLowerCase("pt-BR")}</small>
+          <button type="button" className="btn no-print orc-dashboard-print" disabled={preparandoImpressao} onClick={() => void imprimirVisual()}>{preparandoImpressao ? "Preparando…" : "Imprimir"}</button>
         </header>
+        {erroImpressao ? <p role="alert" className="error-text no-print">{erroImpressao}</p> : null}
         <div className="orc-dashboard-content">
           <div className="orc-dashboard-table-card">
             <div className="orc-dashboard-table-heading">
