@@ -164,7 +164,6 @@ function ParametrosTecnicosCard({
           <tr>
             <th>
               Área total (ha)
-              <small>Plantio + soqueira. Divide o R$/ha do Administrativo, da Irrigação e do Custo total.</small>
             </th>
             <td>{formatArea(Number.isFinite(areaTotal) ? areaTotal : 0)}</td>
           </tr>
@@ -172,7 +171,6 @@ function ParametrosTecnicosCard({
             <tr key={row.key}>
               <th>
                 {row.label}
-                <small>{row.motivo}</small>
               </th>
               <td>
                 <input

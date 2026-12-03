@@ -337,7 +337,6 @@ function ParametrosArea({
             <tr key={row.label}>
               <th>
                 {row.label}
-                <small>{row.motivo}</small>
               </th>
               <td>{row.value}</td>
             </tr>
