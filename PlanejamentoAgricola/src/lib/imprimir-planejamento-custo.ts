@@ -19,15 +19,14 @@ export async function imprimirPlanejamentoCusto(visual: HTMLElement) {
     @page { size: A4 landscape; margin: 8mm; }
     html, body { margin: 0; padding: 0; background: white; height: auto; }
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .orc-dashboard { display: grid !important; grid-template-columns: 200px minmax(0,1fr) !important; width: 100%; min-height: 0; margin: 0; break-inside: auto; }
-    .orc-dashboard.is-filters-collapsed { grid-template-columns: 42px minmax(0,1fr) !important; }
+    .orc-dashboard, .orc-dashboard.is-filters-collapsed { display: block !important; width: 100%; min-height: 0; margin: 0; break-inside: auto; }
     .orc-dashboard-main, .orc-dashboard-content { min-width: 0; overflow: visible !important; }
     .orc-dashboard-table-wrap { overflow: visible !important; max-height: none !important; }
     .orc-dashboard-table { width: 100%; table-layout: auto; }
     .orc-dashboard-table thead { display: table-header-group; }
     .orc-dashboard-table tr { break-inside: avoid; page-break-inside: avoid; }
     .orc-dashboard-kpis { grid-template-columns: repeat(5, minmax(0,1fr)) !important; }
-    .orc-dashboard-filters { overflow: visible; }
+    .orc-dashboard-filters { display: none !important; }
     .orc-dashboard-filter-toggle, .orc-dashboard-area-button, .no-print { display: none !important; }
     .orc-dashboard-table-heading h3 { color: #0a1f3d !important; background: #fff !important; }
   `;
