@@ -442,6 +442,11 @@ function matchesFilterSearch(value: string, search: string) {
   return !search.trim() || normalize(value).includes(normalize(search));
 }
 
+function centroComAreaAutomatica(center: string) {
+  const name = center.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return ["preparo de solo", "plantio", "tratos de cana soca", "corte de semente", "corte de mudas", "colheita de mudas manual"].includes(name);
+}
+
 function OrcadoRealizadoDashboard({
   report,
   rows,
@@ -497,6 +502,8 @@ function OrcadoRealizadoDashboard({
   const [areasSaving, setAreasSaving] = useState(false);
   const [areasError, setAreasError] = useState("");
   const [areaRows, setAreaRows] = useState<{ sheetId: number; center: string; area: number | null; planejada: number | null; planejadaMeses?: number[] | null; realizadaMeses?: (number | null)[] }[]>([]);
+  const [areasAutomaticas, setAreasAutomaticas] = useState<Record<number, number[]> | null>(null);
+  const [erroAreasAutomaticas, setErroAreasAutomaticas] = useState("");
   const [monthlyAreaDraft, setMonthlyAreaDraft] = useState<Record<string, string>>({});
   const [areaDraft, setAreaDraft] = useState<Record<number, string>>({});
   useEffect(() => {
@@ -508,6 +515,17 @@ function OrcadoRealizadoDashboard({
       .catch(() => {
         if (!cancelled) setAreaRows([]);
       });
+    return () => { cancelled = true; };
+  }, [report.safraId]);
+  useEffect(() => {
+    let cancelled = false;
+    setAreasAutomaticas(null);
+    setErroAreasAutomaticas("");
+    void api.areasRealizadasAutomaticas(report.safraId).then((result) => {
+      if (!cancelled) setAreasAutomaticas(Object.fromEntries(result.areas.map((area) => [area.sheetId, area.meses])));
+    }).catch(() => {
+      if (!cancelled) setErroAreasAutomaticas("Não foi possível consultar as áreas realizadas no Oracle.");
+    });
     return () => { cancelled = true; };
   }, [report.safraId]);
   const sourceRowsByCenter = selectedNegocio === "agricola"
@@ -636,6 +654,11 @@ function OrcadoRealizadoDashboard({
   const actualUnitsFor = (row: CompareRow) => {
     const item = areaRows.find((item) => item.sheetId === row.sheetId);
     if (!item) return null;
+    if (centroComAreaAutomatica(item.center)) {
+      const values = areasAutomaticas?.[item.sheetId];
+      if (!values) return null;
+      return (selectedMonths.length ? selectedMonths : values.map((_, index) => index)).reduce((sum, index) => sum + (values[index] ?? 0), 0);
+    }
     if (selectedMonths.length) {
       const values = selectedMonths.map((index) => item.realizadaMeses?.[index]);
       return values.some((value) => value != null) ? values.reduce<number>((sum, value) => sum + (value ?? 0), 0) : null;
@@ -673,7 +696,7 @@ function OrcadoRealizadoDashboard({
     try {
       const result = await api.salvarPremissaCentroAreas({
         safraId: report.safraId,
-        areas: areaRows.map((item) => ({ sheetId: item.sheetId, area: (areaDraft[item.sheetId] ?? "").trim() === "" ? null : Number(areaDraft[item.sheetId].replace(",", ".")), realizadaMeses: report.months.map((_, index) => { const value = monthlyAreaDraft[`${item.sheetId}:${index}`] ?? ""; return value.trim() === "" ? null : Number(value.replace(",", ".")); }) })),
+        areas: areaRows.filter((item) => !centroComAreaAutomatica(item.center)).map((item) => ({ sheetId: item.sheetId, area: (areaDraft[item.sheetId] ?? "").trim() === "" ? null : Number(areaDraft[item.sheetId].replace(",", ".")), realizadaMeses: report.months.map((_, index) => { const value = monthlyAreaDraft[`${item.sheetId}:${index}`] ?? ""; return value.trim() === "" ? null : Number(value.replace(",", ".")); }) })),
       });
       setAreaRows(result.areas);
       setAreasDialogOpen(false);
@@ -856,6 +879,7 @@ function OrcadoRealizadoDashboard({
               <h3>Análise Orçado x Realizado por {groupingLabel}</h3>
               {view === "costCenter" ? <button type="button" className="orc-dashboard-area-button" onClick={() => void openAreasEditor()}>Área</button> : null}
             </div>
+            {erroAreasAutomaticas ? <p className="error-text" role="alert">{erroAreasAutomaticas}</p> : null}
             <div className="orc-dashboard-table-wrap">
               <table className={`orc-dashboard-table${view === "costCenter" ? " is-cost-center" : ""}`}>
                 <thead>
@@ -1043,7 +1067,7 @@ function OrcadoRealizadoDashboard({
             <div className="modal-back" onClick={() => setAreasDialogOpen(false)}>
               <div className="modal orc-center-areas-modal" onClick={(event) => event.stopPropagation()}>
                 <h2>Área realizada por centro de custo</h2>
-                <p className="lead">{safraLabel}. Informe as unidades realizadas para cada centro. Os valores ficam salvos localmente nesta safra.</p>
+                <p className="lead">{safraLabel}. Os centros calculados pelo Oracle são exibidos automaticamente; os demais podem ser preenchidos e salvos localmente.</p>
                 {areasLoading ? <p>Carregando centros de custo…</p> : (
                   <div className="orc-center-areas-list">
                     {areaRows.map((item) => (
@@ -1051,19 +1075,22 @@ function OrcadoRealizadoDashboard({
                         <span>{item.center}</span>
                         <input
                           type="number"
+                          disabled={centroComAreaAutomatica(item.center)}
                           min="0"
                           step="0.01"
-                          value={areaDraft[item.sheetId] ?? ""}
+                          value={centroComAreaAutomatica(item.center) ? (areasAutomaticas?.[item.sheetId]?.reduce((sum, value) => sum + value, 0) ?? "") : (areaDraft[item.sheetId] ?? "")}
                           onChange={(event) => setAreaDraft((current) => ({ ...current, [item.sheetId]: event.target.value }))}
                           aria-label={`Área realizada para ${item.center}`}
                         />
                         <small>{/colheita (mecanizada|manual)/i.test(item.center) ? "t" : "ha"}</small>
+                        {centroComAreaAutomatica(item.center) ? <small>Calculado automaticamente pelos apontamentos do Oracle.</small> : null}
                         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
                           {report.months.map((month, index) => <label key={month}>
                             <span>{month}</span>
                             <input type="number" min="0" step="0.01"
+                              disabled={centroComAreaAutomatica(item.center)}
                               aria-label={`Área realizada de ${item.center} em ${month}`}
-                              value={monthlyAreaDraft[`${item.sheetId}:${index}`] ?? ""}
+                              value={centroComAreaAutomatica(item.center) ? (areasAutomaticas?.[item.sheetId]?.[index] ?? "") : (monthlyAreaDraft[`${item.sheetId}:${index}`] ?? "")}
                               onChange={(event) => setMonthlyAreaDraft((current) => ({ ...current, [`${item.sheetId}:${index}`]: event.target.value }))} />
                           </label>)}
                         </div>
