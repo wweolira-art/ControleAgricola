@@ -19,7 +19,7 @@ export async function consultarAreasRealizadasCentro(safraId?: number | null) {
       FROM automotivo.itens_apontamentoterceiro i JOIN automotivo.apontamentoterceiro a
         ON a.ano_apontamento = i.ano_apontamento AND a.numero_apontamento = i.numero_apontamento
         AND a.cod_grupoempresa = i.cod_grupoempresa AND a.cod_empresa = i.cod_empresa AND a.cod_filial = i.cod_filial
-      WHERE i.cod_operacaoagricola IN (373, 329) AND a.dt_apontamento >= TO_DATE(:fromDate, 'YYYY-MM-DD') AND a.dt_apontamento < TO_DATE(:toDate, 'YYYY-MM-DD')
+      WHERE i.cod_operacaoagricola IN (373, 708, 329) AND a.dt_apontamento >= TO_DATE(:fromDate, 'YYYY-MM-DD') AND a.dt_apontamento < TO_DATE(:toDate, 'YYYY-MM-DD')
       GROUP BY i.cod_operacaoagricola, TO_NUMBER(TO_CHAR(a.dt_apontamento, 'YYYYMM'))`, binds);
     // EXISTS evita somar novamente a área quando o mesmo item tem vários materiais.
     const soca = await conn.execute(`SELECT TO_NUMBER(TO_CHAR(b.data_apontamento, 'YYYYMM')) AS anomes, SUM(NVL(a.area, 0)) AS valor
@@ -36,7 +36,7 @@ export async function consultarAreasRealizadasCentro(safraId?: number | null) {
     { ...binds, codGrupo: Number(process.env.COD_GRUPOEMPRESA || 1), codEmpresa: Number(process.env.COD_EMPRESA || 1), codFilial: Number(process.env.COD_FILIAL || 1) });
     const convert = (result: unknown[] | undefined, centro: Centro) => (result ?? []).map((raw) => ({ centro, anomes: oracleNumber(raw as Record<string, unknown>, "anomes") ?? 0, valor: oracleNumber(raw as Record<string, unknown>, "valor") ?? 0 }));
     return [...convert(maquinas.rows, "P.SOLO"), ...convert(soca.rows, "T.C.S."),
-      ...(terceiros.rows ?? []).map((raw) => { const row = raw as Record<string, unknown>; return { centro: (oracleNumber(row, "operacao") === 373 ? "PLANTIO" : "CORTE SEMENTE") as Centro, anomes: oracleNumber(row, "anomes") ?? 0, valor: oracleNumber(row, "valor") ?? 0 }; })];
+      ...(terceiros.rows ?? []).map((raw) => { const row = raw as Record<string, unknown>; return { centro: (oracleNumber(row, "operacao") === 329 ? "CORTE SEMENTE" : "PLANTIO") as Centro, anomes: oracleNumber(row, "anomes") ?? 0, valor: oracleNumber(row, "valor") ?? 0 }; })];
   });
   const series = seriesAreasRealizadas(rows, ano);
   const centros = db.prepare("SELECT id, name FROM sheets WHERE kind = 'cost_center'").all() as { id: number; name: string }[];
