@@ -125,21 +125,17 @@ function ParametrosTecnicosCard({
   campos,
   origem,
   periodoExtracao,
-  extraindo,
   armazenando,
   canEdit,
   onChange,
-  onExtrair,
   onArmazenar,
 }: {
   campos: Campos;
   origem: Origem;
   periodoExtracao: { inicio: string; fim: string } | null;
-  extraindo: boolean;
   armazenando: boolean;
   canEdit: boolean;
   onChange: (campo: keyof Campos, valor: string) => void;
-  onExtrair: () => void;
   onArmazenar: () => void;
 }) {
   const plantio = parseArea(campos.areaPlantio);
@@ -150,7 +146,7 @@ function ParametrosTecnicosCard({
       ? `Áreas extraídas de ${periodoExtracao?.inicio ?? "—"} a ${periodoExtracao?.fim ?? "—"}. Edite se precisar e clique em Armazenar.`
       : origem === "armazenado"
         ? `Parâmetros do período ${periodoExtracao?.inicio ?? "—"} a ${periodoExtracao?.fim ?? "—"}. Edite os campos e clique em Armazenar para gravar.`
-        : "Digite as áreas deste período ou use Extrair áreas. Depois clique em Armazenar.";
+        : "Digite as áreas deste período e clique em Armazenar.";
 
   return (
     <aside className="estagio-parametros">
@@ -189,14 +185,10 @@ function ParametrosTecnicosCard({
       </table>
       <p className="estagio-parametros-nota">{aviso}</p>
       <div className="actions estagio-parametros-acoes">
-        <button type="button" className="btn" onClick={onExtrair} disabled={extraindo || armazenando}>
-          {extraindo ? "Extraindo…" : "Extrair áreas"}
-        </button>
-        <button type="button" className="btn primary" onClick={onArmazenar} disabled={!canEdit || extraindo || armazenando}>
+        <button type="button" className="btn primary" onClick={onArmazenar} disabled={!canEdit || armazenando}>
           {armazenando ? "Armazenando…" : "Armazenar"}
         </button>
       </div>
-      <ConsultaProgressBar active={extraindo} label="Extraindo áreas do banco…" className="consulta-progress--compact" />
     </aside>
   );
 }
@@ -233,7 +225,7 @@ function IndicadorIcone({ tipo }: { tipo: "produtividade" | "idade" | "qualidade
 
 function IndicadoresEstagio({ produtividade, atr }: { produtividade: number | null; atr: number | null }) {
   const cards: { tipo: "produtividade" | "idade" | "qualidade"; valor: string; unidade: string; titulo: string; descricao: string; inline?: boolean }[] = [
-    { tipo: "produtividade" as const, valor: formatIndicador(produtividade), unidade: "t/ha", titulo: "Produtividade", descricao: "Moagem dividida pela área total do período." },
+    { tipo: "produtividade" as const, valor: formatIndicador(produtividade), unidade: "t/ha", titulo: "Produtividade", descricao: "Produtividade informada nos parâmetros técnicos do período." },
     { tipo: "idade" as const, valor: "—", unidade: "anos", inline: true, titulo: "Idade média", descricao: "Fonte de idade média ainda não configurada." },
     { tipo: "qualidade" as const, valor: formatIndicador(atr), unidade: "kg/t", titulo: "Quali. Cana própria", descricao: "ATR informado nos parâmetros técnicos do período." },
   ];
@@ -265,7 +257,6 @@ export function EstagioProducaoPanel({ anomesFrom, anomesTo, safraLabel, safraId
   const [campos, setCampos] = useState<Campos>(CAMPOS_VAZIOS);
   const [origem, setOrigem] = useState<Origem>("vazio");
   const [periodoExtracao, setPeriodoExtracao] = useState<{ inicio: string; fim: string } | null>(null);
-  const [extraindo, setExtraindo] = useState(false);
   const [armazenando, setArmazenando] = useState(false);
   const [paramErr, setParamErr] = useState<string | null>(null);
   const leituraSeq = useRef(0);
@@ -348,31 +339,6 @@ export function EstagioProducaoPanel({ anomesFrom, anomesTo, safraLabel, safraId
     setPeriodoExtracao(row.anomesInicio && row.anomesFim ? { inicio: row.anomesInicio, fim: row.anomesFim } : null);
   };
 
-  const extrair = async () => {
-    const anomesInicio = inicio.trim();
-    const anomesFim = fim.trim();
-    if (!/^\d{6}$/.test(anomesInicio) || !/^\d{6}$/.test(anomesFim)) {
-      setParamErr("Informe o anomes inicial e final no formato YYYYMM.");
-      return;
-    }
-    const seq = ++leituraSeq.current;
-    setExtraindo(true);
-    setParamErr(null);
-    try {
-      const row = await api.extrairParametrosTecnicos({
-        safraId: safraConfigurada,
-        anomesInicio,
-        anomesFim,
-      });
-      if (seq !== leituraSeq.current) return;
-      aplicarExtraido(row, "extraido");
-    } catch (e) {
-      setParamErr(e instanceof Error ? e.message : String(e));
-    } finally {
-      setExtraindo(false);
-    }
-  };
-
   const armazenar = async () => {
     if (!canEdit) return;
     const numeros = {
@@ -426,8 +392,7 @@ export function EstagioProducaoPanel({ anomesFrom, anomesTo, safraLabel, safraId
     return { plantio, soca, irrigacao, arrendada, atr, precoAtrConsecana };
   }, [origem, campos]);
 
-  const produtividadeIndicador = matriz?.estagios?.parametros?.produtividade
-    ?? (origem !== "vazio" ? parseArea(campos.produtividade) : null);
+  const produtividadeIndicador = origem !== "vazio" ? parseArea(campos.produtividade) : null;
   const atrIndicador = origem !== "vazio" ? parseArea(campos.atr) : null;
 
   const card = (
@@ -435,14 +400,12 @@ export function EstagioProducaoPanel({ anomesFrom, anomesTo, safraLabel, safraId
       campos={campos}
       origem={origem}
       periodoExtracao={periodoExtracao}
-      extraindo={extraindo}
       armazenando={armazenando}
       canEdit={canEdit}
       onChange={(campo, valor) => {
         digitou.current = true;
         setCampos((prev) => ({ ...prev, [campo]: valor }));
       }}
-      onExtrair={() => void extrair()}
       onArmazenar={() => void armazenar()}
     />
   );
@@ -453,7 +416,7 @@ export function EstagioProducaoPanel({ anomesFrom, anomesTo, safraLabel, safraId
         Estágio de produção e parâmetros técnicos da {labelConfigurada}
         {periodo ? `, período ${periodo.inicio} a ${periodo.fim}` : ""}.
       </p>
-      <PeriodosEstagio safraId={safraConfigurada} revisao={revisaoPeriodos} disabled={loading || extraindo || armazenando} onSelecionar={(escolhido) => {
+      <PeriodosEstagio safraId={safraConfigurada} revisao={revisaoPeriodos} disabled={loading || armazenando} onSelecionar={(escolhido) => {
         if (escolhido.safraId === safraConfigurada && escolhido.anomesInicio === inicio && escolhido.anomesFim === fim) return;
         ++leituraSeq.current;
         setSafraConfigurada(escolhido.safraId);
