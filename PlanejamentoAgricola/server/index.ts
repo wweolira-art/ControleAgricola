@@ -73,7 +73,7 @@ import {
   seedHarvestAreas,
   updateHarvestArea,
 } from "./harvest-areas.js";
-import { lerCustoColheita, salvarCustoColheitaLocal } from "./custo-colheita.js";
+import { lerCustoColheita, salvarCustoColheitaLocal, lerTonelagensCustoColheita, salvarTonelagensCustoColheita } from "./custo-colheita.js";
 import { lerFichaEstagio, mesesDoPeriodo } from "./ficha-estagio.js";
 import { extrairParametrosTecnicos, lerParametrosTecnicos, salvarParametrosTecnicos, listarPeriodosParametrosTecnicos } from "./parametros-tecnicos.js";
 import { entradaCanaConfig, runEntradaCanaImport, type EntradaCanaFileInput, type EntradaCanaImportOptions } from "./entrada-cana.js";
@@ -1834,6 +1834,16 @@ app.get("/api/custo-colheita", async (req, res) => {
     const atualizarOracle = String(req.query.atualizarOracle ?? "") === "1";
     res.json(await lerCustoColheita(Number(anomesInicio), Number(anomesFim), safraId, { preferirLocal, atualizarOracle }));
   } catch (e) { res.status(500).json({ error: e instanceof Error ? e.message : "Não foi possível ler o custo de colheita." }); }
+});
+app.get("/api/custo-colheita/tonelagens", (req, res) => {
+  try {
+    res.json(lerTonelagensCustoColheita(req.query.safraId ? Number(req.query.safraId) : null, req.query.anomesInicio, req.query.anomesFim));
+  } catch (e) { res.status(400).json({ error: e instanceof Error ? e.message : "Não foi possível ler as tonelagens." }); }
+});
+app.put("/api/custo-colheita/tonelagens", (req, res) => {
+  try {
+    res.json(salvarTonelagensCustoColheita(req.body?.safraId ?? null, req.body));
+  } catch (e) { res.status(400).json({ error: e instanceof Error ? e.message : "Não foi possível salvar as tonelagens." }); }
 });
 app.put("/api/custo-colheita", (req, res) => {
   try {

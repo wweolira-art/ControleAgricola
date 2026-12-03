@@ -149,7 +149,7 @@ function resolveEditPermission(req: Request): string | string[] | null | undefin
   if (path.startsWith("/api/funcionario-orcamento")) return "tab:autoCalc";
   if (path === "/api/entrada-cana/import") return gestaoColheitaImportPermissions();
 
-  if (path === "/api/custo-colheita" || path === "/api/parametros-tecnicos" || path.startsWith("/api/orcado-realizado/areas-centro")) return "tab:orcadoRealizado";
+  if (path.startsWith("/api/custo-colheita") || path === "/api/parametros-tecnicos" || path.startsWith("/api/orcado-realizado/areas-centro")) return "tab:orcadoRealizado";
   if (path.startsWith("/api/activities")) return "tab:subempenhos";
   if (path.startsWith("/api/materials")) return "tab:materials";
   if (path.startsWith("/api/fazendas")) return "page:fazendas";
@@ -197,7 +197,7 @@ function resolveCostPlanningViewPermission(path: string): string | undefined {
   ) return "tab:autoCalc";
   if (
     path.startsWith("/api/orcado-realizado") ||
-    path === "/api/custo-colheita" ||
+    path.startsWith("/api/custo-colheita") ||
     path === "/api/parametros-tecnicos"
   ) return "tab:orcadoRealizado";
   if (path.startsWith("/api/activity-links")) return "tab:activityLinks";

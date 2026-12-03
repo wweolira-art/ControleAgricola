@@ -40,6 +40,15 @@ export type CustoColheitaSecao = { titulo: string; linhas: CustoColheitaLinha[] 
 
 function ensureCustoColheitaLocal() {
   db.exec(`
+    CREATE TABLE IF NOT EXISTS custo_colheita_tonelagens (
+      safra_id INTEGER NOT NULL REFERENCES safras(id) ON DELETE CASCADE,
+      anomes_inicio TEXT NOT NULL,
+      anomes_fim TEXT NOT NULL,
+      toneladas_manual REAL NOT NULL DEFAULT 0,
+      toneladas_mecanizada REAL NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (safra_id, anomes_inicio, anomes_fim)
+    );
     CREATE TABLE IF NOT EXISTS custo_colheita_local (
       safra_id INTEGER NOT NULL REFERENCES safras(id) ON DELETE CASCADE,
       anomes_inicio TEXT NOT NULL,
@@ -68,6 +77,39 @@ function ensureCustoColheitaLocal() {
       PRIMARY KEY (safra_id, anomes_inicio, anomes_fim)
     );
   `);
+}
+
+export function lerTonelagensCustoColheita(safraId: number | null | undefined, inicioRaw: unknown, fimRaw: unknown) {
+  ensureCustoColheitaLocal();
+  const id = resolveSafraId(safraId);
+  const inicio = asAnomes(inicioRaw);
+  const fim = asAnomes(fimRaw);
+  if (inicio > fim) throw new Error("O período inicial deve ser anterior ao final.");
+  const row = db.prepare(`SELECT toneladas_manual, toneladas_mecanizada, updated_at FROM custo_colheita_tonelagens
+    WHERE safra_id = ? AND anomes_inicio = ? AND anomes_fim = ?`).get(id, inicio, fim) as
+    { toneladas_manual: number; toneladas_mecanizada: number; updated_at: string } | undefined;
+  return { toneladasManual: row?.toneladas_manual ?? 0, toneladasMecanizada: row?.toneladas_mecanizada ?? 0,
+    armazenado: Boolean(row), updatedAt: row?.updated_at ?? null };
+}
+
+export function salvarTonelagensCustoColheita(safraId: number | null | undefined, body: {
+  anomesInicio: unknown; anomesFim: unknown; toneladasManual: unknown; toneladasMecanizada: unknown;
+}) {
+  ensureCustoColheitaLocal();
+  const id = resolveSafraId(safraId);
+  const inicio = asAnomes(body.anomesInicio);
+  const fim = asAnomes(body.anomesFim);
+  if (inicio > fim) throw new Error("O período inicial deve ser anterior ao final.");
+  const manual = asCusto(body.toneladasManual, "a tonelagem manual");
+  const mecanizada = asCusto(body.toneladasMecanizada, "a tonelagem mecanizada");
+  const updatedAt = new Date().toISOString();
+  db.prepare(`INSERT INTO custo_colheita_tonelagens
+    (safra_id, anomes_inicio, anomes_fim, toneladas_manual, toneladas_mecanizada, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(safra_id, anomes_inicio, anomes_fim) DO UPDATE SET
+      toneladas_manual = excluded.toneladas_manual, toneladas_mecanizada = excluded.toneladas_mecanizada,
+      updated_at = excluded.updated_at`).run(id, inicio, fim, manual, mecanizada, updatedAt);
+  return { toneladasManual: manual, toneladasMecanizada: mecanizada, armazenado: true, updatedAt };
 }
 
 function lerCacheOracle(safraId: number, inicio: string, fim: string) {

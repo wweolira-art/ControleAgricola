@@ -3139,6 +3139,13 @@ export const api = {
     anomesFim: string;
     secoes: { titulo: string; linhas: { objeto: string; custo: number }[] }[];
   }) => send<{ ok: boolean; updatedAt: string }>("/api/custo-colheita", "PUT", body),
+  tonelagensCustoColheita: (filtro: { safraId?: number; anomesInicio: string; anomesFim: string }) => {
+    const q = new URLSearchParams({ anomesInicio: filtro.anomesInicio, anomesFim: filtro.anomesFim });
+    if (filtro.safraId != null) q.set("safraId", String(filtro.safraId));
+    return get<{ toneladasManual: number; toneladasMecanizada: number; armazenado: boolean; updatedAt: string | null }>(`/api/custo-colheita/tonelagens?${q}`);
+  },
+  salvarTonelagensCustoColheita: (body: { safraId?: number; anomesInicio: string; anomesFim: string; toneladasManual: number; toneladasMecanizada: number }) =>
+    send<{ toneladasManual: number; toneladasMecanizada: number; armazenado: boolean; updatedAt: string }>("/api/custo-colheita/tonelagens", "PUT", body),
   fichaEstagio: (filtro?: { anomesInicio: string; anomesFim: string; anoSafra: number }) => {
     const q = new URLSearchParams();
     if (filtro) {

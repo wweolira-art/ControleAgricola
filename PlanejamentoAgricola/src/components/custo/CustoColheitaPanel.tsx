@@ -92,6 +92,9 @@ export function CustoColheitaPanel({
   const [custoAdministracaoAgricolaTotal, setCustoAdministracaoAgricolaTotal] = useState(0);
   const [moagemOracle, setMoagemOracle] = useState(0);
   const [tonelagemManual, setTonelagemManual] = useState(0);
+  const [manualDraft, setManualDraft] = useState("");
+  const [mecanizadaDraft, setMecanizadaDraft] = useState("");
+  const [salvandoTonelagens, setSalvandoTonelagens] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [cacheInfo, setCacheInfo] = useState<string | null>(null);
@@ -179,13 +182,15 @@ export function CustoColheitaPanel({
     setPeriodo({ inicio: anomesDe, fim: anomesAte });
     Promise.all([
       api.custoColheita({ safraId, anomesInicio: anomesDe, anomesFim: anomesAte, preferirLocal: true, atualizarOracle }),
-      api.parametrosTecnicos(safraId, anomesDe, anomesAte).catch(() => null),
+      api.tonelagensCustoColheita({ safraId, anomesInicio: anomesDe, anomesFim: anomesAte }),
     ])
-      .then(([ficha, parametros]) => {
+      .then(([ficha, tonelagens]) => {
         if (seq !== buscaSeq.current) return;
         aplicarFicha(ficha);
-        setMoagemLj(parametros?.armazenado ? parametros.moagemLj || 0 : 0);
-        setTonelagemManual(parametros?.armazenado ? parametros.tonelagemManual || 0 : 0);
+        setMoagemLj(tonelagens.toneladasMecanizada);
+        setTonelagemManual(tonelagens.toneladasManual);
+        setMecanizadaDraft(String(tonelagens.toneladasMecanizada).replace(".", ","));
+        setManualDraft(String(tonelagens.toneladasManual).replace(".", ","));
         setMensagem(null);
         setConsultado(true);
       })
@@ -210,6 +215,8 @@ export function CustoColheitaPanel({
     setCustoAdministracaoAgricolaTotal(0);
     setMoagemOracle(0);
     setTonelagemManual(0);
+    setManualDraft("");
+    setMecanizadaDraft("");
     setErro(null);
     setMensagem(null);
     setCacheInfo(null);
@@ -266,6 +273,29 @@ export function CustoColheitaPanel({
     }
   }
 
+  async function armazenarTonelagens() {
+    const parse = (raw: string) => Number(raw.trim().replace(/\./g, "").replace(",", "."));
+    const toneladasManual = parse(manualDraft);
+    const toneladasMecanizada = parse(mecanizadaDraft);
+    if (!manualDraft.trim() || !mecanizadaDraft.trim() || ![toneladasManual, toneladasMecanizada].every((n) => Number.isFinite(n) && n >= 0)) {
+      setErro("Informe tonelagens manual e mecanizada válidas.");
+      return;
+    }
+    setSalvandoTonelagens(true);
+    setErro(null);
+    setMensagem(null);
+    try {
+      await api.salvarTonelagensCustoColheita({ safraId, anomesInicio: periodo.inicio, anomesFim: periodo.fim, toneladasManual, toneladasMecanizada });
+      setTonelagemManual(toneladasManual);
+      setMoagemLj(toneladasMecanizada);
+      setMensagem("Tonelagens de colheita armazenadas para este período.");
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSalvandoTonelagens(false);
+    }
+  }
+
   const filtro = (
     <form
       className="custo-colheita-filtro"
@@ -315,10 +345,23 @@ export function CustoColheitaPanel({
       ) : null}
       {consultado ? (
         <>
+      <ReadOnlyFieldset>
+        <div className="custo-colheita-filtro">
+          <label>Toneladas de cana manual
+            <input value={manualDraft} onChange={(e) => setManualDraft(e.target.value)} inputMode="decimal" aria-label="Toneladas de cana manual" />
+          </label>
+          <label>Toneladas de cana mecanizada
+            <input value={mecanizadaDraft} onChange={(e) => setMecanizadaDraft(e.target.value)} inputMode="decimal" aria-label="Toneladas de cana mecanizada" />
+          </label>
+          <button type="button" className="btn primary" onClick={() => void armazenarTonelagens()} disabled={!canEdit || salvandoTonelagens || carregando}>
+            {salvandoTonelagens ? "Armazenando…" : "Armazenar tonelagens"}
+          </button>
+        </div>
+      </ReadOnlyFieldset>
       <p className="custo-colheita-nota">
-        {safraLabel}, {periodo.inicio} a {periodo.fim}. Custo lançado dividido pela moagem LJ
+        {safraLabel}, {periodo.inicio} a {periodo.fim}. Custo lançado dividido pela tonelagem mecanizada
         {moagemLj > 0 ? ` (${num(moagemLj)} t)` : ""}
-        {tonelagemManual > 0 ? ` e pela tonelagem manual do Estágio de produção (${num(tonelagemManual)} t)` : ""}. Administração agrícola usa o rateio para os objetos 72 (Manual) e 266 (Mecanizada), dividido pela Moagem Oracle.
+        {tonelagemManual > 0 ? ` e pela tonelagem manual (${num(tonelagemManual)} t)` : ""}. Administração agrícola usa o rateio para os objetos 72 (Manual) e 266 (Mecanizada), dividido pela Moagem Oracle.
       </p>
       {custoAdministracaoAgricolaTotal > 0 ? (
         <p className="custo-colheita-nota">
@@ -329,11 +372,11 @@ export function CustoColheitaPanel({
       ) : null}
       {cacheInfo ? <p className="custo-colheita-nota">{cacheInfo}</p> : null}
       {!moagemLj ? (
-        <p className="custo-colheita-nota">Armazene a moagem LJ nos parâmetros técnicos para calcular o R$/t.</p>
+        <p className="custo-colheita-nota">Armazene a tonelagem mecanizada nesta aba para calcular o R$/t.</p>
       ) : null}
       {!tonelagemManual ? (
         <p className="custo-colheita-nota">
-          Armazene a tonelagem manual na tela Estágio de produção para calcular a coluna Manual.
+          Armazene a tonelagem manual nesta aba para calcular a coluna Manual.
         </p>
       ) : null}
       <ReadOnlyFieldset>
