@@ -2965,7 +2965,7 @@ export const api = {
   areasRealizadasAutomaticas: (safraId: number) =>
     get<{ safraId: number; areas: { sheetId: number; meses: number[] }[] }>(`/api/orcado-realizado/areas-automaticas?safraId=${safraId}`),
   moagemComparativo: (safraId: number) =>
-    get<{ safraId: number; planejadaMeses: number[] | null; planejadaTotal: number; realizadaMeses: number[] | null }>(`/api/orcado-realizado/moagem?safraId=${safraId}`),
+    get<{ safraId: number; planejadaMeses: number[] | null; planejadaTotal: number }>(`/api/orcado-realizado/moagem?safraId=${safraId}`),
   salvarPremissaCentroAreas: (body: { safraId?: number; areas: { sheetId: number; area: number | null; realizadaMeses?: (number | null)[] }[] }) =>
     send<PremissaCentroAreasData>("/api/orcado-realizado/areas-centro", "PUT", body),
   recursosHumanos: (params?: { safraId?: number; anomesInicio?: string; anomesFim?: string }) => {

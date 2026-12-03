@@ -17,7 +17,7 @@ import { ConsultaRateio } from "./custo/ConsultaRateio";
 import { CustoColheitaPanel } from "./custo/CustoColheitaPanel";
 import { EstagioProducaoPanel } from "./custo/EstagioProducaoPanel";
 import { PrintButton } from "./PrintButton";
-import { custoPorTonelada, toneladasNoPeriodo } from "../lib/custo-tonelada";
+import { custoPorTonelada, moagemRealizadaPorCentros, toneladasNoPeriodo } from "../lib/custo-tonelada";
 
 type MainTab = "comparativo" | "custo" | "estagio" | "colheita" | "consultaRateio";
 
@@ -526,7 +526,7 @@ function OrcadoRealizadoDashboard({
   const [areaRows, setAreaRows] = useState<{ sheetId: number; center: string; area: number | null; planejada: number | null; planejadaMeses?: number[] | null; realizadaMeses?: (number | null)[] }[]>([]);
   const [areasAutomaticas, setAreasAutomaticas] = useState<Record<number, number[]> | null>(null);
   const [erroAreasAutomaticas, setErroAreasAutomaticas] = useState("");
-  const [moagemCards, setMoagemCards] = useState<{ planejadaMeses: number[] | null; planejadaTotal: number; realizadaMeses: number[] | null } | null>(null);
+  const [moagemCards, setMoagemCards] = useState<{ planejadaMeses: number[] | null; planejadaTotal: number } | null>(null);
   const [monthlyAreaDraft, setMonthlyAreaDraft] = useState<Record<string, string>>({});
   const [areaDraft, setAreaDraft] = useState<Record<number, string>>({});
   useEffect(() => {
@@ -647,7 +647,8 @@ function OrcadoRealizadoDashboard({
   const totalOrcado = dashRows.reduce((sum, row) => sum + getOrcado(row), 0);
   const totalRealizado = dashRows.reduce((sum, row) => sum + getRealizado(row), 0);
   const toneladasOrcadas = toneladasNoPeriodo(moagemCards?.planejadaMeses, selectedMonths, moagemCards?.planejadaTotal);
-  const toneladasRealizadas = toneladasNoPeriodo(moagemCards?.realizadaMeses, selectedMonths);
+  const moagemRealizada = moagemRealizadaPorCentros(areaRows, selectedMonths);
+  const toneladasRealizadas = moagemRealizada.total;
   const orcadoPorTonelada = custoPorTonelada(totalOrcado, toneladasOrcadas);
   const realizadoPorTonelada = custoPorTonelada(totalRealizado, toneladasRealizadas);
   const plannedUnits = useMemo(() => new Map(areaRows.map((item) => [item.sheetId, item])), [areaRows]);
@@ -1128,10 +1129,10 @@ function OrcadoRealizadoDashboard({
               <strong>{orcadoPorTonelada != null ? formatBRL(orcadoPorTonelada) : "—"}</strong>
               <small>Moagem prevista: {toneladasOrcadas != null && toneladasOrcadas > 0 ? `${formatQty(toneladasOrcadas)} t` : "—"}</small>
             </div>
-            <div title={`Realizado dividido pela moagem registrada no Oracle para ${selectedMonths.length ? "o período selecionado" : "a safra"}.`}>
+            <div title={`Realizado dividido pela soma da linha Área — Realizado dos centros de colheita mecanizada e manual para ${selectedMonths.length ? "o período selecionado" : "a safra"}.`}>
               <span>R$/ton Realizado</span>
               <strong>{realizadoPorTonelada != null ? formatBRL(realizadoPorTonelada) : "—"}</strong>
-              <small>Moagem Oracle: {toneladasRealizadas != null && toneladasRealizadas > 0 ? `${formatQty(toneladasRealizadas)} t` : "—"}</small>
+              <small>Moagem informada: {toneladasRealizadas != null && toneladasRealizadas > 0 ? `${formatQty(toneladasRealizadas)} t` : "—"}{moagemRealizada.informados === 1 ? " (1 de 2 centros)" : ""}</small>
             </div>
           </aside>
         </div>
