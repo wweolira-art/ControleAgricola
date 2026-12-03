@@ -50,6 +50,7 @@ const DESEMPENHO_VIEW_PATHS: Record<DesempenhoView, string> = {
   ctt: "indicador-ctt",
   disponibilidade: "disponibilidade-mes-safra",
   "periodos-equipamento": "producao-por-equipamento",
+  motivos: "motivos-de-producao",
 };
 
 
@@ -63,12 +64,14 @@ function normalizedPathKey(text: string) {
 
 function subAbaFromPath(parts?: string[]): ColheitaSubAba | null {
   const key = normalizedPathKey(parts?.[0] ?? "");
+  if (key === normalizedPathKey("frota-e-disponibilidade") || key === normalizedPathKey("frota-disponibilidade")) return "desempenho-producao";
   return (Object.entries(SUB_ABA_PATHS).find(([id, slug]) => key === normalizedPathKey(id) || key === normalizedPathKey(slug ?? ""))?.[0] ??
     null) as ColheitaSubAba | null;
 }
 
 function desempenhoViewFromPath(parts?: string[]): DesempenhoView | null {
   const key = normalizedPathKey(parts?.[1] ?? parts?.[0] ?? "");
+  if (key === normalizedPathKey("frota-e-disponibilidade") || key === normalizedPathKey("frota-disponibilidade")) return "motivos";
   return (Object.entries(DESEMPENHO_VIEW_PATHS).find(([id, slug]) => key === normalizedPathKey(id) || key === normalizedPathKey(slug ?? ""))?.[0] ??
     null) as DesempenhoView | null;
 }
@@ -105,14 +108,14 @@ export function IndicadoresColheitaProducao({
   }, [defaults.from, defaults.to]);
   const initialSubAba = useMemo(() => subAbaFromPath(initialSubPath), [initialSubPath]);
   const initialDesempenhoView = useMemo(() => desempenhoViewFromPath(initialSubPath), [initialSubPath]);
-  const [subAba, setSubAba] = useState<ColheitaSubAba>(initialSubAba ?? "frota-disponibilidade");
+  const [subAba, setSubAba] = useState<ColheitaSubAba>(initialSubAba ?? "desempenho-producao");
   const [frotaData, setFrotaData] = useState<IndicadoresColheitaProducaoData | null>(null);
   const [periodData, setPeriodData] = useState<IndicadoresColheitaProducaoData | null>(null);
   const [relatorioDiarioData, setRelatorioDiarioData] = useState<RelatorioDiarioProducaoData | null>(null);
   const [producaoData, setProducaoData] = useState<IndicadoresColheitaProducaoData | null>(null);
   const [horasData, setHorasData] = useState<IndicadoresColheitaProducaoData | null>(null);
   const [cttData, setCttData] = useState<IndicadoresColheitaProducaoData | null>(null);
-  const [desempenhoView, setDesempenhoView] = useState<DesempenhoView>(initialDesempenhoView ?? "producao");
+  const [desempenhoView, setDesempenhoView] = useState<DesempenhoView>(initialDesempenhoView ?? (initialSubAba ? "producao" : "motivos"));
   const [dispCompData, setDispCompData] = useState<ComparativoDisponibilidadeMensal | null>(null);
   const [loadingFrota, setLoadingFrota] = useState(false);
   const [loadingPeriod, setLoadingPeriod] = useState(false);
@@ -273,7 +276,7 @@ export function IndicadoresColheitaProducao({
   }, [applyQualidadeEquipFilter, dataInicio, dataFim, defaults.from, qualEquipamentosFiltro, qualFilterKey]);
 
   const loadDesempenho = useCallback(async (vista: DesempenhoView) => {
-    if (vista === "periodos-equipamento") return;
+    if (vista === "periodos-equipamento" || vista === "motivos") return;
     try {
       setLoadingDesempenho(true);
       setErrPeriod(null);
@@ -327,14 +330,14 @@ export function IndicadoresColheitaProducao({
   ]);
 
   useEffect(() => {
-    if (subAba !== "frota-disponibilidade") return;
+    if (subAba !== "desempenho-producao" || desempenhoView !== "motivos") return;
     void loadFrota();
-  }, [loadFrota, subAba]);
+  }, [loadFrota, subAba, desempenhoView]);
 
   useReportAutoRefresh(async () => {
-    if (subAba === "frota-disponibilidade" && !loadingFrota) await loadFrota();
+    if (subAba === "desempenho-producao" && desempenhoView === "motivos" && !loadingFrota) await loadFrota();
     if (subAba === "qualidade-colheita" && !loadingPeriod && !loadingQualidade) await loadPeriod();
-    if (subAba === "desempenho-producao" && desempenhoView !== "ctt" && desempenhoView !== "periodos-equipamento" && !loadingDesempenho) {
+    if (subAba === "desempenho-producao" && desempenhoView !== "ctt" && desempenhoView !== "periodos-equipamento" && desempenhoView !== "motivos" && !loadingDesempenho) {
       await loadDesempenho(desempenhoView);
     }
   });
@@ -362,13 +365,6 @@ export function IndicadoresColheitaProducao({
           onClick={() => navigateSubAba("paradas-colheita")}
         >
           Paradas na colheita
-        </button>
-        <button
-          type="button"
-          className={`btn${subAba === "frota-disponibilidade" ? " primary" : ""}`}
-          onClick={() => navigateSubAba("frota-disponibilidade")}
-        >
-          Motivos de produção
         </button>
         <button
           type="button"
@@ -444,6 +440,7 @@ export function IndicadoresColheitaProducao({
                 return;
               }
               if (subAba === "desempenho-producao") {
+                if (desempenhoView === "motivos") { void loadPeriod(); return; }
                 void loadDesempenho(desempenhoView);
                 return;
               }
@@ -551,13 +548,6 @@ export function IndicadoresColheitaProducao({
             <p className="lead">Consulte o período para ver a qualidade da colheita.</p>
           )}
         </>
-      ) : subAba === "frota-disponibilidade" ? (
-        <FrotaDisponibilidadeDashboard
-          frotaData={frotaData}
-          periodData={periodData}
-          relatorioDiarioData={relatorioDiarioData}
-          loading={loadingFrota || loadingPeriod}
-        />
       ) : subAba === "desempenho-producao" ? (
         <RelatorioDesempenhoColheita
           data={desempenhoView === "horas" ? horasData : desempenhoView === "ctt" ? cttData : producaoData}
@@ -567,6 +557,7 @@ export function IndicadoresColheitaProducao({
           onViewChange={navigateDesempenhoView}
           disponibilidade={dispCompData}
           safraLabel={safra?.code ? `Safra ${safra.code}` : null}
+          motivos={<FrotaDisponibilidadeDashboard frotaData={frotaData} periodData={periodData} relatorioDiarioData={relatorioDiarioData} loading={loadingFrota || loadingPeriod} />}
         />
       ) : null}
     </>

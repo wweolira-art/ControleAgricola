@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { api } from "../../api";
 import { calcularProducaoEquipamento, periodosProducaoEquipamento, type ProducaoEquipamentoDia } from "../../lib/producao-equipamento-periodo";
+import { baixarImagemProducaoPeriodo } from "../../lib/producao-periodo-imagem";
 
 function hojeFortaleza() {
   const partes = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Fortaleza", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
@@ -18,6 +19,8 @@ export function ProducaoEquipamentoPeriodo() {
   const [erro, setErro] = useState("");
   const [carregado, setCarregado] = useState(false);
   const [truncado, setTruncado] = useState(false);
+  const [gerandoImagem, setGerandoImagem] = useState(false);
+  const [erroImagem, setErroImagem] = useState("");
   const consultar = useCallback(async () => {
     const hoje = hojeFortaleza(), periodo = periodosProducaoEquipamento(hoje);
     setLoading(true); setErro(""); setCarregado(false);
@@ -31,11 +34,19 @@ export function ProducaoEquipamentoPeriodo() {
   useEffect(() => { void consultar(); }, [consultar]);
   const periodo = periodosProducaoEquipamento(referencia);
   const rows = calcularProducaoEquipamento(registros, referencia);
-  return <section className="panel">
-    <h3>Produção por equipamento <span className="panel-h3-actions"><button type="button" className="btn no-print" disabled={loading} onClick={() => void consultar()}>{loading ? "Consultando…" : "Atualizar"}</button></span></h3>
+  const gerarImagem = async () => {
+    setGerandoImagem(true); setErroImagem("");
+    try { await baixarImagemProducaoPeriodo(rows, referencia, truncado); }
+    catch (e) { setErroImagem(e instanceof Error ? e.message : "Não foi possível gerar a imagem."); }
+    finally { setGerandoImagem(false); }
+  };
+  return <section className="panel producao-periodo-visual">
+    <h3>Produção por equipamento <span className="panel-h3-actions"><button type="button" className="btn no-print" disabled={loading} onClick={() => void consultar()}>{loading ? "Consultando…" : "Atualizar"}</button>{" "}
+      <button type="button" className="btn copy-visual-btn no-print" disabled={!carregado || !rows.length || gerandoImagem} onClick={() => void gerarImagem()} title="Baixar imagem completa com logotipo" aria-label="Baixar imagem completa com logotipo"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.4" fill="none" stroke="currentColor" strokeWidth="1.6"/><path d="M11 5V3.4A1.4 1.4 0 0 0 9.6 2H3.4A1.4 1.4 0 0 0 2 3.4v6.2A1.4 1.4 0 0 0 3.4 11H5" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg></button></span></h3>
     <p className="lead">Produção em toneladas. Dia: {dataBr(periodo.ontem)}; semana: {dataBr(periodo.semanaInicio)} a {dataBr(periodo.hoje)}; mês: {dataBr(periodo.mesInicio)} a {dataBr(periodo.hoje)}; safra: {dataBr(periodo.safraInicio)} a {dataBr(periodo.hoje)}.</p>
     <p className="lead">Os valores são apresentados por categoria, pois a mesma cana pode aparecer em colhedoras, tratores e caminhões.</p>
     {erro ? <p className="lead" role="alert" style={{ color: "var(--danger)" }}>{erro}</p> : null}
+    {erroImagem ? <p className="lead" role="alert">{erroImagem}</p> : null}
     {truncado && carregado ? <p className="lead" role="alert">A consulta retornou dados parciais; os valores podem estar incompletos.</p> : null}
     {loading ? <p className="lead">Consultando a produção da safra…</p> : carregado && !rows.length ? <p className="lead">Nenhuma produção encontrada para os equipamentos no período.</p> : null}
     {carregado && rows.length ? <div className="table-wrap"><table className="data">

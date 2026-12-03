@@ -7531,6 +7531,24 @@ html[data-theme="dark"] .indicadores-disp-equip-table tr.disp-eq-highlight .disp
   gap: 8px;
 }
 
+.producao-periodo-visual {
+  background: #fff;
+  border: 1px solid #b8cce1;
+  color: #12355c;
+}
+.producao-periodo-visual h3 {
+  background: #0c2a4d;
+  color: #fff;
+}
+.producao-periodo-visual p.lead { color: #12355c; }
+.producao-periodo-visual p[role="alert"] { color: #a32929; }
+.producao-periodo-visual table.data { background: #fff; color: #12355c; }
+.producao-periodo-visual table.data thead th { background: #174675; color: #fff; border-color: #b8cce1; }
+.producao-periodo-visual table.data tbody td { background: #fff; color: #12355c; border-color: #cbdced; }
+.producao-periodo-visual table.data tbody tr:nth-child(even):not(.resumo-transporte-total) td { background: #f3f8fd; }
+.producao-periodo-visual table.data tbody tr.resumo-transporte-total td,
+.producao-periodo-visual table.data tbody tr.resumo-transporte-total strong { background: #dcebf8; color: #12355c; }
+
 .indicador-ctt-stack {
   display: grid;
   gap: 16px;

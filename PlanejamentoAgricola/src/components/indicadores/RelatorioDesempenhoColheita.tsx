@@ -11,7 +11,7 @@ import {
   Tooltip,
 } from "chart.js";
 import ChartDataLabels from "chartjs-plugin-datalabels";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, type IndicadoresColheitaProducaoData, type IndicadoresProducaoLinha } from "../../api";
 import { CopyableKpis, CopyableVisual } from "../CopyVisualButton";
 import { ComparativoDisponibilidadeMensalChart } from "./ComparativoDisponibilidadeMensal";
@@ -490,7 +490,7 @@ function ResumoTurnosColhedoras({ linhas }: { linhas: IndicadoresProducaoLinha[]
   );
 }
 
-export type DesempenhoView = "producao" | "horas" | "ctt" | "disponibilidade" | "periodos-equipamento";
+export type DesempenhoView = "producao" | "horas" | "ctt" | "disponibilidade" | "periodos-equipamento" | "motivos";
 
 export function RelatorioDesempenhoColheita({
   data,
@@ -500,6 +500,7 @@ export function RelatorioDesempenhoColheita({
   onViewChange,
   disponibilidade,
   safraLabel,
+  motivos,
 }: {
   data: IndicadoresColheitaProducaoData | null;
   dataInicio?: string | null;
@@ -508,6 +509,7 @@ export function RelatorioDesempenhoColheita({
   onViewChange: (view: DesempenhoView) => void;
   disponibilidade?: ComparativoDisponibilidadeMensal | null;
   safraLabel?: string | null;
+  motivos?: ReactNode;
 }) {
   const periodoInicio = dataInicio || data?.filtros.dataInicio;
   const periodoFim = dataFim || data?.filtros.dataFim;
@@ -713,10 +715,15 @@ export function RelatorioDesempenhoColheita({
           Disponibilidade mês/safra
         </button>
         <button type="button" className={`btn${view === "periodos-equipamento" ? " primary" : ""}`} onClick={() => onViewChange("periodos-equipamento")}>
-          Produção por equipamento
+          Produção por período
+        </button>
+        <button type="button" className={`btn${view === "motivos" ? " primary" : ""}`} onClick={() => onViewChange("motivos")}>
+          Motivos de produção
         </button>
       </nav>
-      {view === "periodos-equipamento" ? (
+      {view === "motivos" ? (
+        motivos
+      ) : view === "periodos-equipamento" ? (
         <ProducaoEquipamentoPeriodo />
       ) : view === "disponibilidade" ? (
         <ComparativoDisponibilidadeMensalChart data={disponibilidade ?? null} safraLabel={safraLabel} />
