@@ -17,6 +17,7 @@ import { ConsultaRateio } from "./custo/ConsultaRateio";
 import { CustoColheitaPanel } from "./custo/CustoColheitaPanel";
 import { EstagioProducaoPanel } from "./custo/EstagioProducaoPanel";
 import { PrintButton } from "./PrintButton";
+import { custoPorTonelada, toneladasNoPeriodo } from "../lib/custo-tonelada";
 
 type MainTab = "comparativo" | "custo" | "estagio" | "colheita" | "consultaRateio";
 
@@ -525,6 +526,7 @@ function OrcadoRealizadoDashboard({
   const [areaRows, setAreaRows] = useState<{ sheetId: number; center: string; area: number | null; planejada: number | null; planejadaMeses?: number[] | null; realizadaMeses?: (number | null)[] }[]>([]);
   const [areasAutomaticas, setAreasAutomaticas] = useState<Record<number, number[]> | null>(null);
   const [erroAreasAutomaticas, setErroAreasAutomaticas] = useState("");
+  const [moagemCards, setMoagemCards] = useState<{ planejadaMeses: number[] | null; planejadaTotal: number; realizadaMeses: number[] | null } | null>(null);
   const [monthlyAreaDraft, setMonthlyAreaDraft] = useState<Record<string, string>>({});
   const [areaDraft, setAreaDraft] = useState<Record<number, string>>({});
   useEffect(() => {
@@ -547,6 +549,14 @@ function OrcadoRealizadoDashboard({
     }).catch(() => {
       if (!cancelled) setErroAreasAutomaticas("Não foi possível consultar as áreas realizadas no Oracle.");
     });
+    return () => { cancelled = true; };
+  }, [report.safraId]);
+  useEffect(() => {
+    let cancelled = false;
+    setMoagemCards(null);
+    if (report.safraId) void api.moagemComparativo(report.safraId).then((result) => {
+      if (!cancelled) setMoagemCards(result);
+    }).catch(() => { if (!cancelled) setMoagemCards(null); });
     return () => { cancelled = true; };
   }, [report.safraId]);
   const sourceRowsByCenter = selectedNegocio === "agricola"
@@ -636,6 +646,10 @@ function OrcadoRealizadoDashboard({
     : selectedMonths.reduce((sum, index) => sum + (row.realizado[index] ?? 0), 0);
   const totalOrcado = dashRows.reduce((sum, row) => sum + getOrcado(row), 0);
   const totalRealizado = dashRows.reduce((sum, row) => sum + getRealizado(row), 0);
+  const toneladasOrcadas = toneladasNoPeriodo(moagemCards?.planejadaMeses, selectedMonths, moagemCards?.planejadaTotal);
+  const toneladasRealizadas = toneladasNoPeriodo(moagemCards?.realizadaMeses, selectedMonths);
+  const orcadoPorTonelada = custoPorTonelada(totalOrcado, toneladasOrcadas);
+  const realizadoPorTonelada = custoPorTonelada(totalRealizado, toneladasRealizadas);
   const plannedUnits = useMemo(() => new Map(areaRows.map((item) => [item.sheetId, item])), [areaRows]);
   const actualUnits = useMemo(() => new Map(areaRows.map((item) => [item.sheetId, item.area])), [areaRows]);
   const actualUnitsFor = (row: CompareRow) => {
@@ -1108,6 +1122,16 @@ function OrcadoRealizadoDashboard({
             <div>
               <span>Sobra de</span>
               <strong>{fmtDashAmount(sobra)}</strong>
+            </div>
+            <div title={`Orçado dividido pela moagem prevista para ${selectedMonths.length ? "o período selecionado" : "a safra"}, incluindo cana mecanizada e manual.`}>
+              <span>R$/ton Orçado</span>
+              <strong>{orcadoPorTonelada != null ? formatBRL(orcadoPorTonelada) : "—"}</strong>
+              <small>Moagem prevista: {toneladasOrcadas != null && toneladasOrcadas > 0 ? `${formatQty(toneladasOrcadas)} t` : "—"}</small>
+            </div>
+            <div title={`Realizado dividido pela moagem registrada no Oracle para ${selectedMonths.length ? "o período selecionado" : "a safra"}.`}>
+              <span>R$/ton Realizado</span>
+              <strong>{realizadoPorTonelada != null ? formatBRL(realizadoPorTonelada) : "—"}</strong>
+              <small>Moagem Oracle: {toneladasRealizadas != null && toneladasRealizadas > 0 ? `${formatQty(toneladasRealizadas)} t` : "—"}</small>
             </div>
           </aside>
         </div>

@@ -51,6 +51,7 @@ import { aggregateResumo } from "../src/lib/reportAggregate.ts";
 import { invalidateWorkbook } from "./workbook-from-db.js";
 import { orcadoRealizado } from "./orcado-realizado.js";
 import { listPremissaCentroAreas, savePremissaCentroAreas } from "./premissa-centro-areas.js";
+import { moagemComparativo } from "./moagem-comparativo.js";
 import { consultarAreasRealizadasCentro } from "./areas-realizadas-centro.js";
 import { getOrcamentoExterno } from "./externo-orcamento.js";
 import {
@@ -1366,6 +1367,11 @@ app.get("/api/orcado-realizado", async (req, res) => {
       error: e instanceof Error ? e.message : "Não foi possível montar o orçado x realizado.",
     });
   }
+});
+
+app.get("/api/orcado-realizado/moagem", async (req, res) => {
+  try { res.json(await moagemComparativo(req.query.safraId ? Number(req.query.safraId) : null)); }
+  catch (e) { res.status(500).json({ error: e instanceof Error ? e.message : "Não foi possível consultar a moagem." }); }
 });
 
 app.get("/api/orcado-realizado/areas-automaticas", async (req, res) => {
