@@ -1,7 +1,10 @@
-import { gerarAnaliseBiometrica, sincronizarTodosLancamentosBiometricos } from "../server/indicadores/analise-biometrica.js";
+import { gerarAnaliseBiometrica, sincronizarAreasBiometria, sincronizarTodosLancamentosBiometricos } from "../server/indicadores/analise-biometrica.js";
 
 const [inicio, fim] = process.argv.slice(2);
-if (!inicio && !fim) {
+if (inicio === "--areas" && !fim) {
+  const result = await sincronizarAreasBiometria();
+  console.log(`Áreas atualizadas: ${result.talhoes} talhões copiados para o SQLite local.`);
+} else if (!inicio && !fim) {
   const result = await sincronizarTodosLancamentosBiometricos();
   console.log(`Sincronização completa concluída: ${result.itens} itens e ${result.lancamentos} lançamentos copiados para o SQLite local.`);
 } else {

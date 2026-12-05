@@ -284,7 +284,7 @@ export async function carregarDescricoesFazendas(consultarOracle = true) {
   return map;
 }
 
-async function carregarAreasTalhao(consultarOracle = true) {
+async function carregarAreasTalhao(consultarOracle = true, exigirOracle = false) {
   const local = new Map<string, number>();
   const locais = db.prepare("SELECT farm_code, field_code, area_ha FROM analise_biometrica_talhoes WHERE area_ha IS NOT NULL").all() as Array<{ farm_code: string; field_code: string; area_ha: number }>;
   for (const row of locais) local.set(`${row.farm_code}:${row.field_code}`, Number(row.area_ha));
@@ -294,7 +294,7 @@ async function carregarAreasTalhao(consultarOracle = true) {
       const result = await conn.execute(
         `SELECT t.cod_fazenda,
                 t.cod_talhao,
-                MAX(NVL(t.areaproducao, t.areaplantada)) AS area_ha
+                MAX(NVL(NULLIF(t.areaproducao, 0), t.areaplantada)) AS area_ha
            FROM agricola.talhao t
           WHERE NVL(t.cod_fazenda, -1) <> 0
             AND t.cod_talhao IS NOT NULL
@@ -316,8 +316,15 @@ async function carregarAreasTalhao(consultarOracle = true) {
     });
   } catch (e) {
     console.warn("[analise-biometrica] Não foi possível consultar área dos talhões.", e);
+    if (exigirOracle) throw e;
     return local;
   }
+}
+
+/** Atualiza somente a cópia local das áreas dos talhões a partir do Oracle. */
+export async function sincronizarAreasBiometria() {
+  const areas = await carregarAreasTalhao(true, true);
+  return { talhoes: areas.size };
 }
 
 async function carregarItens() {
