@@ -8,6 +8,7 @@ import {
 } from "./colheita/entrada-cana-caminhao-list.js";
 import {
   atualizarCodEquipamentoMaquina,
+  corrigirEquipamentoLinhasMaquina,
   listarEntradaCanaMaquinaList,
   listarMaquinasDistinct,
 } from "./colheita/entrada-cana-maquina-list.js";
@@ -255,6 +256,11 @@ export function registerColheitaRoutes(app: Express) {
     } catch (e) {
       sendError(res, e);
     }
+  });
+
+  app.post("/api/entrada-cana-maquina/corrigir-equipamento", (req, res) => {
+    try { res.json(corrigirEquipamentoLinhasMaquina(req.body?.chaves, req.body?.codEquipamento)); }
+    catch (e) { sendError(res, e); }
   });
 
   app.get("/api/entrada-cana-maquina", async (req, res) => {

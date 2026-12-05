@@ -11,7 +11,7 @@ export function associarEquipamentoLocal(
 ) {
   const tabela = tipo === "caminhao" ? "entrada_cana_caminhao_local" : "entrada_cana_maquina_local";
   const coluna = tipo === "caminhao" ? "caminhao" : "maquina";
-  const rows = db.prepare(`SELECT chave, dados_json FROM ${tabela} WHERE ${coluna} = ? AND data_iso >= ? AND data_iso <= ?`).all(numero, dataInicio, dataFim) as { chave: string; dados_json: string }[];
+  const rows = db.prepare(`SELECT chave, dados_json FROM ${tabela} WHERE ${coluna} = ? AND data_iso >= ? AND data_iso <= ?${tipo === "maquina" ? " AND equipamento_manual = 0" : ""}`).all(numero, dataInicio, dataFim) as { chave: string; dados_json: string }[];
   const update = db.prepare(tipo === "caminhao"
     ? `UPDATE entrada_cana_caminhao_local SET dados_json = ?, atualizado_em = ? WHERE chave = ?`
     : `UPDATE entrada_cana_maquina_local SET dados_json = ?, atualizado_em = ?, cod_equipamento = ? WHERE chave = ?`);

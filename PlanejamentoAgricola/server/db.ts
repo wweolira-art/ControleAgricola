@@ -420,7 +420,8 @@ CREATE TABLE IF NOT EXISTS entrada_cana_maquina_local (
   maquina TEXT,
   cod_equipamento TEXT,
   dados_json TEXT NOT NULL,
-  atualizado_em TEXT NOT NULL
+  atualizado_em TEXT NOT NULL,
+  equipamento_manual INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS entrada_cana_maquina_local_data_idx ON entrada_cana_maquina_local(data_iso);
 CREATE INDEX IF NOT EXISTS entrada_cana_maquina_local_maquina_idx ON entrada_cana_maquina_local(maquina);

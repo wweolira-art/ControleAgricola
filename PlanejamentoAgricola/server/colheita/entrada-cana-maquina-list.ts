@@ -11,11 +11,11 @@ import {
 } from "./ords-common.js";
 import { matchPeriodoDia } from "./periodo-colheita.js";
 import { oracleNumber, withOracle } from "../oracle.js";
-import { vinculosOraclePorTag } from "./equipamento-tag-oracle.js";
+import { normalizarTagEquipamento, vinculosOraclePorTag, type VinculoTagOracle } from "./equipamento-tag-oracle.js";
 import { db } from "../db.js";
 import { entradaCanaDateQuery } from "./entrada-cana-source.js";
 import { associarEquipamentoLocal } from "./associar-equipamento-local.js";
-import { chaveEntradaMaquina, substituirEntradasMaquina } from "./entrada-cana-maquina-import-store.js";
+import { assegurarCorrecaoEquipamento, chaveEntradaMaquina, substituirEntradasMaquina } from "./entrada-cana-maquina-import-store.js";
 
 const DEFAULT_ORDS_URL =
   "https://g58645a2c384a96-bd1.adb.sa-saopaulo-1.oraclecloudapps.com/ords/admin/entradacanamaquina/";
@@ -39,6 +39,7 @@ function baseUrl() {
 }
 
 export interface EntradaCanaMaquinaRow {
+  rowid?: string | null;
   maquina: number | null;
   fazenda: string | null;
   talhao: number | null;
@@ -55,6 +56,7 @@ export interface EntradaCanaMaquinaRow {
 function mapItem(item: Record<string, unknown>, includeHref = false): EntradaCanaMaquinaRow | null {
   if (!item || typeof item !== "object") return null;
   const row: EntradaCanaMaquinaRow = {
+    rowid: item.rowid == null ? null : String(item.rowid).trim() || null,
     maquina: toNumber(item.maquina),
     fazenda: item.fazenda != null ? String(item.fazenda).trim() : null,
     talhao: toNumber(item.talhao),
@@ -121,11 +123,13 @@ export function substituirLoteEntradaCanaMaquina(rows: EntradaCanaMaquinaRow[]) 
 }
 
 export function salvarEntradaCanaMaquinaLocal(rows: EntradaCanaMaquinaRow[]) {
+  assegurarCorrecaoEquipamento(db);
   const save = db.prepare(`INSERT INTO entrada_cana_maquina_local
     (chave, data_iso, maquina, cod_equipamento, dados_json, atualizado_em)
     VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(chave) DO UPDATE SET data_iso = excluded.data_iso, maquina = excluded.maquina,
-      cod_equipamento = excluded.cod_equipamento, dados_json = excluded.dados_json, atualizado_em = excluded.atualizado_em`);
+      cod_equipamento = excluded.cod_equipamento, dados_json = excluded.dados_json, atualizado_em = excluded.atualizado_em
+    WHERE entrada_cana_maquina_local.equipamento_manual = 0`);
   const updatedAt = new Date().toISOString();
   db.transaction(() => rows.forEach((row) => {
     const key = chaveLocal(row);
@@ -142,14 +146,15 @@ export function salvarEntradaCanaMaquinaLocal(rows: EntradaCanaMaquinaRow[]) {
 }
 
 function coletarLinhasLocais(filtros: EntradaCanaMaquinaFiltros) {
+  assegurarCorrecaoEquipamento(db);
   const busca = filtros.busca?.trim() || null;
   const { dataInicio, dataFim } = parsePeriodoOpcional(filtros);
   const maquina = filtros.maquina?.trim() || null;
   const userLimit = toNumber(filtros.limit);
   const maxRows = userLimit != null && userLimit > 0 ? userLimit : Number.MAX_SAFE_INTEGER;
-  const rows = (db.prepare("SELECT dados_json FROM entrada_cana_maquina_local ORDER BY data_iso DESC, chave DESC").all() as { dados_json: string }[])
+  const rows = (db.prepare("SELECT chave, dados_json, equipamento_manual FROM entrada_cana_maquina_local ORDER BY data_iso DESC, chave DESC").all() as { chave: string; dados_json: string; equipamento_manual: number }[])
     .map((item) => {
-      try { return JSON.parse(item.dados_json) as EntradaCanaMaquinaRow; } catch { return null; }
+      try { return { ...JSON.parse(item.dados_json), chave: item.chave, equipamentoManual: Boolean(item.equipamento_manual) } as EntradaCanaMaquinaRow; } catch { return null; }
     })
     .filter((row): row is EntradaCanaMaquinaRow => Boolean(row))
     .filter((row) =>
@@ -252,6 +257,20 @@ export async function listarEntradaCanaMaquinaList(filtros: EntradaCanaMaquinaFi
   // ORDS é feita de forma explícita pelo comando sync:entrada-cana-maquina.
   const collected = coletarLinhasLocais(filtros);
   let dados = collected.dados as unknown as EntradaCanaMaquinaRow[];
+  const tags = [...new Set(dados.filter(row => !row.equipamentoManual)
+    .map(row => normalizarTagEquipamento(row.maquina)).filter((tag): tag is string => Boolean(tag)))];
+  const vinculos = new Map<string, VinculoTagOracle[]>();
+  for (let i = 0; i < tags.length; i += 400) {
+    for (const [tag, entries] of await vinculosOraclePorTag(tags.slice(i, i + 400))) vinculos.set(tag, entries);
+  }
+  dados = dados.map(row => {
+    if (row.equipamentoManual) return row;
+    const dia = diaUtcFromIso(row.dataColheita);
+    const tag = normalizarTagEquipamento(row.maquina);
+    const ativos = (tag ? vinculos.get(tag) ?? [] : []).filter(v => dia && (!v.dataInicio || dia >= v.dataInicio) && (!v.dataFim || dia <= v.dataFim));
+    const codigos = [...new Set(ativos.map(v => v.codEquipamento))];
+    return codigos.length === 1 ? { ...row, codEquipamento: codigos[0] } : row;
+  });
   const somenteColhedeiras = filtros.somenteColhedeiras === true;
   if (somenteColhedeiras) {
     const referenciasColhedeira = await referenciasColhedeiraPorData();
@@ -265,6 +284,26 @@ export async function listarEntradaCanaMaquinaList(filtros: EntradaCanaMaquinaFi
     resumo: { totalLinhas: dados.length, paginasOrds: collected.pages, pesoTotal, truncado: collected.hasMore },
     dados,
   };
+}
+
+export function corrigirEquipamentoLinhasMaquina(chaves: unknown, codigo: unknown) {
+  assegurarCorrecaoEquipamento(db);
+  if (!Array.isArray(chaves) || !chaves.length || chaves.length > 500 || chaves.some(key => typeof key !== "string" || !key)) {
+    throw Object.assign(new Error("Selecione de 1 a 500 linhas válidas."), { status: 400 });
+  }
+  const cod = Number(codigo);
+  if (!Number.isSafeInteger(cod) || cod <= 0) throw Object.assign(new Error("Informe um código de equipamento válido."), { status: 400 });
+  const read = db.prepare("SELECT dados_json FROM entrada_cana_maquina_local WHERE chave = ?");
+  const update = db.prepare(`UPDATE entrada_cana_maquina_local SET cod_equipamento = ?, dados_json = ?, atualizado_em = ?, equipamento_manual = 1 WHERE chave = ?`);
+  return db.transaction(() => {
+    const now = new Date().toISOString();
+    for (const chave of new Set(chaves as string[])) {
+      const item = read.get(chave) as { dados_json: string } | undefined;
+      if (!item) throw Object.assign(new Error("Uma linha selecionada não existe mais. Consulte novamente."), { status: 409 });
+      update.run(String(cod), JSON.stringify({ ...JSON.parse(item.dados_json), codEquipamento: cod }), now, chave);
+    }
+    return { atualizados: new Set(chaves).size };
+  })();
 }
 
 export async function listarMaquinasDistinct(filtros: Parameters<typeof coletarLinhas>[0] = {}) {
