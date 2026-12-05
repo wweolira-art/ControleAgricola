@@ -65,7 +65,7 @@ function fmtNum4(n: number | null | undefined) {
   return new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(n);
 }
 
-function PerdasPorOperadorChart({ rows }: { rows: IndicadoresColheitaQualidadeOperadorLinha[] }) {
+function PerdasPorOperadorChart({ rows, total }: { rows: IndicadoresColheitaQualidadeOperadorLinha[]; total: number | null }) {
   const operadores = useMemo(() => [...rows].sort((a, b) =>
     (b.pctPerda ?? 0) - (a.pctPerda ?? 0) || a.label.localeCompare(b.label, "pt-BR")), [rows]);
   return (
@@ -85,6 +85,7 @@ function PerdasPorOperadorChart({ rows }: { rows: IndicadoresColheitaQualidadeOp
                 </tr>
               ))}
             </tbody>
+            <tfoot><tr><th scope="row">Total do período</th><td className="num">{fmtPct(total)}</td></tr></tfoot>
           </table>
         </div>
       ) : (
@@ -408,7 +409,7 @@ export function QualidadeColheitaSection({
           values={equipamento.values}
         />
         <TipoPerdaDonut items={data.porTipoPerda} />
-        <PerdasPorOperadorChart rows={data.porOperador} />
+        <PerdasPorOperadorChart rows={data.porOperador} total={data.resumo.pctPerda} />
         <HorizontalBarChart
           title="Impureza mineral — equipamento"
           labels={impureza.labels}

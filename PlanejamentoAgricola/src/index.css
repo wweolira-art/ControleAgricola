@@ -6975,6 +6975,16 @@ html[data-theme="dark"] .indicadores-disp-equip-table tr.disp-eq-highlight .disp
   font-variant-numeric: tabular-nums;
 }
 
+.qualidade-op-table tfoot th,
+.qualidade-op-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  background: #dceafa;
+  color: #073f72;
+  font-weight: 800;
+  border-top: 2px solid #2b7dd8;
+}
+
 .qualidade-kpi-stack {
   display: contents;
 }
