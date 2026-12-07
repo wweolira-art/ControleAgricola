@@ -4,9 +4,9 @@ import * as XLSX from "xlsx";
 import {
   buildMotoristasCanavieirosWorkbook,
   diasFolguista,
+  ratearFolguistas,
   valorEquipamento,
   valorFolguista,
-  valorFolguistaNoPeriodo,
   valorLinha,
   type MotoristasExcelCell,
 } from "../src/lib/motoristas-canavieiros-excel.ts";
@@ -21,9 +21,16 @@ test("folguistas recebem o valor diário pelos dias ativos no período", () => {
   assert.equal(diasFolguista(inicio, fim), 30);
   assert.equal(diasFolguista(inicio, fim, "2026-11-21"), 10);
   assert.equal(diasFolguista(inicio, fim, "2026-11-24"), 7);
-  assert.equal(cents(valorFolguistaNoPeriodo(3630.28, inicio, fim, "2026-11-21")), 1210.09);
-  assert.equal(cents(valorFolguistaNoPeriodo(3630.28, inicio, fim, "2026-11-24")), 847.07);
-  assert.equal(cents(valorFolguistaNoPeriodo(3630.28, inicio, fim)), 3630.28);
+  assert.deepEqual(ratearFolguistas(3630.28, inicio, fim, [{ dataInicio: "2026-11-21" }]), [3630.28]);
+});
+
+test("rateio pelos dias fecha o total dos folguistas", () => {
+  const valores = ratearFolguistas(3630.29, "2026-11-01", "2026-11-30", [
+    {}, { dataInicio: "2026-11-21" }, { dataInicio: "2026-11-24" },
+  ]);
+  assert.deepEqual(valores, [2317.21, 772.4, 540.68]);
+  assert.equal(cents(valores.reduce((total, valor) => total + valor, 0)), 3630.29);
+  assert.ok(valores[0] > valores[1] && valores[1] > valores[2]);
 });
 
 function unescapeXml(value: string) {
@@ -213,16 +220,16 @@ test("excel recalcula produção, preço, percentual e folguista como a tela", (
 
   const subtotal = valorEquipamento(totalFinanceiroA, 24) * 2 + valorEquipamento(2000, 30);
   const folga = valorFolguista(subtotal, 20);
-  assert.equal(cents(valueAt(folga1, 6)), cents(folga));
-  assert.equal(cents(valueAt(folga2, 6)), cents(folga));
+  assert.equal(cents(valueAt(folga1, 6)), cents(folga / 2));
+  assert.equal(cents(valueAt(folga2, 6)), cents(folga / 2));
   assert.equal(cents(valueAt(totalGrupo, 4)), cents(230.25 + 200));
-  assert.equal(cents(valueAt(totalGrupo, 6)), cents(subtotal + folga * 2));
+  assert.equal(cents(valueAt(totalGrupo, 6)), cents(subtotal + folga));
 
   const totalGeral = xmlRows.findIndex((row) => row.some((cell) => cell.value === "TOTAL GERAL")) + 1;
   assert.equal(cellAt(xmlRows, totalGeral, 4)?.col, 4);
   assert.equal(cellAt(xmlRows, totalGeral, 6)?.col, 6);
   assert.equal(cents(valueAt(totalGeral, 4)), cents(230.25 + 200));
-  assert.equal(cents(valueAt(totalGeral, 6)), cents(subtotal + folga * 2));
+  assert.equal(cents(valueAt(totalGeral, 6)), cents(subtotal + folga));
   assert.equal(xmlRows.some((row) => row.some((cell) => cell.value === "-")), false);
 
   const wb = XLSX.read(workbook.xml, { type: "string" });

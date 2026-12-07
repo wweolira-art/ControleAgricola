@@ -10,9 +10,9 @@ import {
 import {
   buildMotoristasCanavieirosWorkbook,
   diasFolguista,
+  ratearFolguistas,
   valorEquipamento,
   valorFolguista,
-  valorFolguistaNoPeriodo,
   valorLinha,
 } from "../../lib/motoristas-canavieiros-excel";
 import {
@@ -845,9 +845,8 @@ export function MotoristasCanavieirosSection({
       }, 0);
       const folga = valorFolguista(subtotalMotoristas, grupo.folguistaPercentual);
       acc.producao += grupo.equipamentos.reduce((sum, eq) => sum + (producaoPorEquip.get(eq.equipTag) ?? 0), 0);
-      acc.valor += subtotalMotoristas + (grupo.folguistas?.length ? grupo.folguistas : [emptyMotorista()]).reduce(
-        (total, folguista) => total + valorFolguistaNoPeriodo(folga, dataInicio, dataFim, folguista.dataInicio), 0,
-      );
+      acc.valor += subtotalMotoristas + ratearFolguistas(folga, dataInicio, dataFim,
+        grupo.folguistas?.length ? grupo.folguistas : [emptyMotorista()]).reduce((total, valor) => total + valor, 0);
       return acc;
     },
     { producao: 0, valor: 0 },
@@ -1074,8 +1073,8 @@ export function MotoristasCanavieirosSection({
             }, 0);
             const folga = valorFolguista(subtotalMotoristas, grupo.folguistaPercentual);
             const folguistas = grupo.folguistas?.length ? grupo.folguistas : [emptyMotorista()];
-            const valorFolguistas = folguistas.reduce((total, folguista) =>
-              total + valorFolguistaNoPeriodo(folga, dataInicio, dataFim, folguista.dataInicio), 0);
+            const valoresFolguistas = ratearFolguistas(folga, dataInicio, dataFim, folguistas);
+            const valorFolguistas = valoresFolguistas.reduce((total, valor) => total + valor, 0);
             const producaoGrupo = grupo.equipamentos.reduce((sum, eq) => sum + (producaoPorEquip.get(eq.equipTag) ?? 0), 0);
             const valorGrupo = subtotalMotoristas + valorFolguistas;
 
@@ -1352,7 +1351,7 @@ export function MotoristasCanavieirosSection({
                         </td>
                         <td className="num"></td>
                         <td className="num">{folguistaIndex === 0 ? fmtPct(grupo.folguistaPercentual) : ""}</td>
-                        <td className="num">{fmt2(valorFolguistaNoPeriodo(folga, dataInicio, dataFim, folguista.dataInicio))}</td>
+                        <td className="num">{fmt2(valoresFolguistas[folguistaIndex])}</td>
                         <td className="motoristas-row-actions no-print">
                           <button
                             className="btn"

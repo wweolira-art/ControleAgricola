@@ -23,9 +23,17 @@ export function diasFolguista(dataInicio: string | null, dataFim: string | null,
   return Math.max(0, Math.floor((fim - Math.max(inicio, entrada)) / 86400000) + 1);
 }
 
-export function valorFolguistaNoPeriodo(totalFolguistas: number, dataInicio: string | null, dataFim: string | null, inicioFolguista?: string) {
-  const diasPeriodo = diasFolguista(dataInicio, dataFim);
-  return diasPeriodo ? totalFolguistas * diasFolguista(dataInicio, dataFim, inicioFolguista) / diasPeriodo : 0;
+export function ratearFolguistas(total: number, dataInicio: string | null, dataFim: string | null, folguistas: Array<{ dataInicio?: string }>) {
+  const dias = folguistas.map((folguista) => diasFolguista(dataInicio, dataFim, folguista.dataInicio));
+  const somaDias = dias.reduce((soma, valor) => soma + valor, 0);
+  if (!somaDias) return dias.map(() => 0);
+  const centavos = Math.round(total * 100);
+  let alocados = 0;
+  return dias.map((valor, index) => {
+    const parte = index === dias.length - 1 ? centavos - alocados : Math.round(centavos * valor / somaDias);
+    alocados += parte;
+    return parte / 100;
+  });
 }
 
 export type MotoristasExcelFazenda = {
@@ -282,6 +290,7 @@ export function buildMotoristasCanavieirosWorkbook(input: MotoristasExcelInput):
 
   const totaisGrupo: Array<{ producaoRef: string; valorRef: string; producao: number; valor: number }> = [];
 
+
   for (const grupo of input.grupos) {
     push(header(GRUPO_HEADERS));
     const motoristaValorRefs: string[] = [];
@@ -320,32 +329,33 @@ export function buildMotoristasCanavieirosWorkbook(input: MotoristasExcelInput):
     }, 0);
     const folga = valorFolguista(subtotalMotoristas, grupo.folguistaPercentual);
     const folguistas = grupo.folguistas.length ? grupo.folguistas : [{ matricula: "", nome: "" }];
-    const diasPeriodo = diasFolguista(input.dataInicio, input.dataFim);
+    const valoresFolguistas = ratearFolguistas(folga, input.dataInicio, input.dataFim, folguistas);
+    const somaDiasFolguistas = folguistas.reduce((soma, folguista) => soma + diasFolguista(input.dataInicio, input.dataFim, folguista.dataInicio), 0);
     const folguistaValido = grupo.folguistaPercentual > 0 && grupo.folguistaPercentual < 100;
     let primeiraFolguista: number | null = null;
     for (const [index, folguista] of folguistas.entries()) {
       const linha = push([]);
       if (primeiraFolguista == null) primeiraFolguista = linha;
-      const somaMotoristas =
-        primeiraLinhaMotorista != null && ultimaLinhaMotorista != null
-          ? `SUM(${r1c1(primeiraLinhaMotorista, 6)}:${r1c1(ultimaLinhaMotorista, 6)})`
-          : formatXmlNumber(subtotalMotoristas);
-      const percentualRef = primeiraFolguista == null ? r1c1(linha, 5) : r1c1(primeiraFolguista, 5);
       const diasAtivos = diasFolguista(input.dataInicio, input.dataFim, folguista.dataInicio);
-      const formula = folguistaValido && diasPeriodo ? `=${somaMotoristas}*${percentualRef}/(1-${percentualRef})*${diasAtivos}/${diasPeriodo}` : "=0";
+      const somaMotoristas = primeiraLinhaMotorista != null && ultimaLinhaMotorista != null
+        ? `SUM(${r1c1(primeiraLinhaMotorista, 6)}:${r1c1(ultimaLinhaMotorista, 6)})`
+        : formatXmlNumber(subtotalMotoristas);
+      const percentualRef = r1c1(primeiraFolguista, 5);
+      const formula = folguistaValido && somaDiasFolguistas
+        ? `=${somaMotoristas}*${percentualRef}/(1-${percentualRef})*${diasAtivos}/${somaDiasFolguistas}` : "=0";
       rows[linha - 1] = placeRow([
         text(index === 0 ? "FOLGUISTA" : ""),
         text(folguista.matricula),
         text(`${folguista.nome}${folguista.dataInicio ? ` (início ${formatPeriodo(folguista.dataInicio)})` : ""}`),
         empty(),
         index === 0 ? num(grupo.folguistaPercentual / 100, "pct") : empty(),
-        num(valorFolguistaNoPeriodo(folga, input.dataInicio, input.dataFim, folguista.dataInicio), "num", formula),
+        num(valoresFolguistas[index], "num", formula),
         empty(),
       ]);
     }
 
     const producaoGrupo = grupo.equipamentos.reduce((sum, eq) => sum + (Number.isFinite(eq.producao) ? eq.producao : 0), 0);
-    const valorGrupo = subtotalMotoristas + folguistas.reduce((total, folguista) => total + valorFolguistaNoPeriodo(folga, input.dataInicio, input.dataFim, folguista.dataInicio), 0);
+    const valorGrupo = subtotalMotoristas + valoresFolguistas.reduce((total, valor) => total + valor, 0);
     const totalRow = push([]);
     const producaoFormula =
       primeiraLinhaMotorista != null && ultimaLinhaMotorista != null
