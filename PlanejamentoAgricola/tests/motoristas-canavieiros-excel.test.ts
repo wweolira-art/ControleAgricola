@@ -33,6 +33,16 @@ test("rateio pelos dias fecha o total dos folguistas", () => {
   assert.ok(valores[0] > valores[1] && valores[1] > valores[2]);
 });
 
+test("exportação exige referência ao líquido do caminhão", () => {
+  assert.throws(() => buildMotoristasCanavieirosWorkbook({
+    dataInicio: "2026-11-01", dataFim: "2026-11-30", equipamentos: [],
+    grupos: [{ folguistaPercentual: 13, folguistas: [], equipamentos: [{
+      equipTag: "3017", percentual: 43.5, producao: 0, totalFinanceiro: 3185.3896,
+      lookupTags: ["3017"], motoristas: [{ matricula: "1", nome: "MOTORISTA" }],
+    }] }],
+  }), /associar a frota 3017 ao líquido/);
+});
+
 function unescapeXml(value: string) {
   return value
     .replace(/&lt;/g, "<")
@@ -152,7 +162,7 @@ test("excel recalcula produção, preço, percentual e folguista como a tela", (
             equipTag: "5002",
             percentual: 30,
             producao: 200,
-            totalFinanceiro: valorLinha(200, precoC) ?? 0,
+            totalFinanceiro: (valorLinha(200, precoC) ?? 0) + 35.1272,
             lookupTags: ["5002"],
             motoristas: [{ matricula: "201", nome: "PEDRO" }],
           },
@@ -196,6 +206,7 @@ test("excel recalcula produção, preço, percentual e folguista como a tela", (
   assert.equal(cents(valueAt(totalA, 5)), cents(100.25 + 50 + 80));
   assert.equal(cents(valueAt(totalA, 8)), cents(totalFinanceiroA));
   assert.equal(cents(valueAt(totalA, 11)), cents(totalFinanceiroA));
+  assert.equal(cellAt(xmlRows, totalA, 11)?.formula, `=SUM(R${linhaA}C11:R${linhaSemPreco}C11)`);
   assert.equal(cellAt(xmlRows, linhaC + 1, 8)?.formula?.includes(`R${linhaC}C8`), true);
 
   const semFazenda = xmlRows.findIndex((row) => row.some((cell) => cell.value === "SEM FAZENDA")) + 1;
@@ -209,12 +220,13 @@ test("excel recalcula produção, preço, percentual e folguista como a tela", (
   const folga1 = xmlRows.findIndex((row) => row.some((cell) => cell.value === "FOLGA UM")) + 1;
   const folga2 = folga1 + 1;
   const totalGrupo = folga2 + 1;
-  assert.equal(cellAt(xmlRows, joao, 6)?.formula, `=R${totalA}C8*R${joao}C5`);
+  assert.equal(cellAt(xmlRows, joao, 6)?.formula, `=R${totalA}C11*R${joao}C5`);
   assert.equal(cellAt(xmlRows, maria, 5)?.formula, `=R${joao}C5`);
   assert.ok(Math.abs(Number(cellAt(xmlRows, joao, 5)?.value) - 0.24) < 1e-9);
   assert.equal(cents(valueAt(joao, 6)), cents(valorEquipamento(totalFinanceiroA, 24)));
   assert.equal(cents(valueAt(maria, 6)), cents(valorEquipamento(totalFinanceiroA, 24)));
   assert.equal(cents(valueAt(pedro, 6)), cents(valorEquipamento(2000, 30)));
+  assert.equal(cellAt(xmlRows, pedro, 6)?.formula, `=R${linhaC + 1}C11*R${pedro}C5`);
   assert.equal(cellAt(xmlRows, joao, 4)?.value, 230.25);
   assert.equal(cellAt(xmlRows, maria, 4)?.value, null);
 

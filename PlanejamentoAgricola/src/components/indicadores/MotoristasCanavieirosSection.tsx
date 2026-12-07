@@ -619,58 +619,29 @@ export function MotoristasCanavieirosSection({
     }));
   }, [entradaCaminhao, opcoes, fazendasPorEquip, raioMap, vinculoPorCaminhao]);
 
-  const totalFinanceiroPorEquipamento = useMemo(() => {
-    const map = new Map<string, number>();
-    const addTotal = (key: string | null | undefined, total: number) => {
-      for (const alias of equipAliases(key)) {
-        map.set(alias, Math.max(map.get(alias) ?? 0, total));
-      }
-    };
-    for (const item of equipamentosPorFazenda) {
-      const total = item.fazendas.reduce((acc, row) => {
-        const preco = resolvePrecoRaio(row.raio, precoRaio);
-        return acc + (valorLinha(row.producao, preco) ?? 0);
-      }, 0);
-      addTotal(item.equipTag, total);
-      addTotal(item.frota, total);
-      if (item.equipTag && item.frota) {
-        addTotal(`${item.equipTag}-${item.frota}`, total);
-        addTotal(`${item.frota}-${item.equipTag}`, total);
-      }
-    }
-    return map;
-  }, [equipamentosPorFazenda, precoRaio]);
+  const caminhaoFinanceiro = (equipTag: string) => {
+    const chave = caminhaoKey(equipTag);
+    const diretos = equipamentosPorFazenda.filter((item) =>
+      caminhaoKey(item.equipTag) === chave || caminhaoKey(item.frota) === chave);
+    if (diretos.length === 1) return diretos[0];
+    if (diretos.length > 1) return null;
+    const aliases = equipAliases(chave);
+    const candidatos = equipamentosPorFazenda.filter((item) =>
+      aliases.some((alias) => equipAliases(item.equipTag).includes(alias) || equipAliases(item.frota).includes(alias)));
+    return candidatos.length === 1 ? candidatos[0] : null;
+  };
 
   const totalFinanceiroEquipamento = (equipTag: string) => {
-    for (const alias of equipAliases(equipTag)) {
-      const total = totalFinanceiroPorEquipamento.get(alias);
-      if (total != null) return total;
-    }
-    const producaoSelecionada = producaoPorEquip.get(equipTag) ?? 0;
-    if (producaoSelecionada > 0) {
-      const candidato = equipamentosPorFazenda
-        .map((item) => {
-          const diff = Math.abs(item.toneladaColhida - producaoSelecionada);
-          const total = item.fazendas.reduce((acc, row) => {
-            const preco = resolvePrecoRaio(row.raio, precoRaio);
-            return acc + (valorLinha(row.producao, preco) ?? 0);
-          }, 0);
-          return { diff, item, total };
-        })
-        .filter((row) => row.total > 0)
-        .sort((a, b) => a.diff - b.diff)[0];
-      const tolerancia = Math.max(10, producaoSelecionada * 0.01);
-      if (candidato && candidato.diff <= tolerancia) return candidato.total;
-    }
-    return fazendasDoEquipamento(equipTag).reduce((acc, row) => {
-      const preco = resolvePrecoRaio(row.raio, precoRaio);
-      return acc + (valorLinha(row.producao, preco) ?? 0);
-    }, 0);
+    const caminhao = caminhaoFinanceiro(equipTag);
+    if (caminhao) return caminhao.fazendas.reduce((total, row) =>
+      total + (valorLinha(row.producao, resolvePrecoRaio(row.raio, precoRaio)) ?? 0), 0);
+    return 0;
   };
 
   const [grupos, setGrupos] = useState<GrupoConfig[]>([]);
   const [saveState, setSaveState] = useState<"carregando" | "salvo" | "pendente" | "salvando" | "erro">("carregando");
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [copyOpen, setCopyOpen] = useState(false);
   const [copying, setCopying] = useState(false);
   const [anoCopia, setAnoCopia] = useState(dataInicio.slice(0, 4));
@@ -837,6 +808,9 @@ export function MotoristasCanavieirosSection({
     setGrupos((atuais) => atuais.map((grupo) => (grupo.id === grupoId ? updater(grupo) : grupo)));
   };
 
+  const frotasSemReferencia = [...new Set(grupos.flatMap((grupo) => grupo.equipamentos)
+    .filter((eq) => eq.equipTag && !caminhaoFinanceiro(eq.equipTag)).map((eq) => eq.equipTag))];
+
   const totaisGerais = grupos.reduce(
     (acc, grupo) => {
       const subtotalMotoristas = grupo.equipamentos.reduce((sum, eq) => {
@@ -853,6 +827,14 @@ export function MotoristasCanavieirosSection({
   );
 
   const exportarExcel = () => {
+    setExportError(null);
+    const semReferencia = grupos.flatMap((grupo) => grupo.equipamentos)
+      .filter((eq) => !caminhaoFinanceiro(eq.equipTag)).map((eq) => eq.equipTag || "sem identificação");
+    if (semReferencia.length) {
+      setExportError(`Associe a frota ${[...new Set(semReferencia)].join(", ")} a um caminhão exibido antes de gerar a planilha.`);
+      return;
+    }
+    try {
     const workbook = buildMotoristasCanavieirosWorkbook({
       dataInicio: data?.filtros.dataInicio ?? null,
       dataFim: data?.filtros.dataFim ?? null,
@@ -879,7 +861,7 @@ export function MotoristasCanavieirosSection({
           percentual: eq.percentual,
           producao: producaoPorEquip.get(eq.equipTag) ?? 0,
           totalFinanceiro: totalFinanceiroEquipamento(eq.equipTag),
-          lookupTags: equipAliases(eq.equipTag),
+          lookupTags: [caminhaoFinanceiro(eq.equipTag)?.equipTag || "", caminhaoFinanceiro(eq.equipTag)?.frota || ""],
           motoristas: eq.motoristas.map((motorista) => ({
             matricula: motorista.matricula,
             nome: motorista.nome,
@@ -894,6 +876,9 @@ export function MotoristasCanavieirosSection({
     a.download = `motoristas-canavieiros-${data?.filtros.dataInicio ?? "inicio"}-${data?.filtros.dataFim ?? "fim"}.xls`;
     a.click();
     URL.revokeObjectURL(url);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : "Não foi possível gerar a planilha.");
+    }
   };
 
   return (
@@ -913,6 +898,10 @@ export function MotoristasCanavieirosSection({
                     ? saveError || "Não foi possível salvar os motoristas."
                     : `Salvo para ${labelPeriodo(dataInicio, dataFim)}.`}
           </p>
+          {exportError ? <p className="motoristas-save-status is-error" role="alert">{exportError}</p> : null}
+          {frotasSemReferencia.length ? <p className="motoristas-save-status is-error" role="status">
+            Sem resultado líquido de caminhão associado: {frotasSemReferencia.join(", ")}. Confira a frota selecionada.
+          </p> : null}
         </div>
         <div className="motoristas-toolbar-actions">
           <button className={`btn${saveState === "pendente" ? " primary" : ""}`} type="button" onClick={() => void salvarPeriodo()} disabled={!dataInicio || !dataFim || saveState === "carregando" || saveState === "salvando"}>

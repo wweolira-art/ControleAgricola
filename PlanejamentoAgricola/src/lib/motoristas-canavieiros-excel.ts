@@ -264,10 +264,10 @@ export function buildMotoristasCanavieirosWorkbook(input: MotoristasExcelInput):
       mostraFinanceiro ? num(totalFinanceiro, "totalNum", formulaFinanceiro) : empty("totalText"),
       empty("totalText"),
       empty("totalText"),
-      mostraFinanceiro ? num(totalFinanceiro, "totalNum", `=${r1c1(totalRow, 8)}`) : empty("totalText"),
+      num(totalFinanceiro, "totalNum", `=SUM(${r1c1(primeiraLinha, 11)}:${r1c1(ultimaLinha, 11)})`),
     ]);
-    if (mostraFinanceiro) {
-      const ref = r1c1(totalRow, 8);
+    {
+      const ref = r1c1(totalRow, 11);
       registrarTotal(item.equipTag, totalFinanceiro, ref);
       registrarTotal(item.frota, totalFinanceiro, ref);
       if (item.equipTag && item.frota) {
@@ -281,8 +281,9 @@ export function buildMotoristasCanavieirosWorkbook(input: MotoristasExcelInput):
   const referenciaTotal = (tags: string[], total: number) => {
     for (const tag of tags) {
       for (const key of tagsOf(tag)) {
-        const hit = (totaisPorTag.get(key) ?? []).find((item) => Math.abs(item.total - total) <= 0.02);
-        if (hit) return hit.ref;
+        const candidatos = [...new Map((totaisPorTag.get(key) ?? []).map((item) => [item.ref, item])).values()];
+        const hit = candidatos.length === 1 ? candidatos[0] : candidatos.find((item) => Math.abs(item.total - total) <= 0.02);
+        if (hit) return hit;
       }
     }
     return null;
@@ -294,14 +295,17 @@ export function buildMotoristasCanavieirosWorkbook(input: MotoristasExcelInput):
   for (const grupo of input.grupos) {
     push(header(GRUPO_HEADERS));
     const motoristaValorRefs: string[] = [];
+    let subtotalMotoristas = 0;
     let primeiraLinhaMotorista: number | null = null;
     let ultimaLinhaMotorista: number | null = null;
     for (const eq of grupo.equipamentos) {
       const motoristas = eq.motoristas.length ? eq.motoristas : [{ matricula: "", nome: "" }];
       const percentual = Number.isFinite(eq.percentual) ? eq.percentual : 0;
       const fracao = percentual / 100;
-      const totalRef = referenciaTotal(eq.lookupTags.length ? eq.lookupTags : [eq.equipTag], eq.totalFinanceiro);
-      const baseFormula = totalRef ?? formatXmlNumber(eq.totalFinanceiro);
+      const totalRef = referenciaTotal([eq.equipTag, ...eq.lookupTags], eq.totalFinanceiro);
+      if (!totalRef) throw new Error(`Não foi possível associar a frota ${eq.equipTag || "sem identificação"} ao líquido de um caminhão na planilha.`);
+      const baseTotal = totalRef.total;
+      const baseFormula = totalRef.ref;
       let primeiraPercentual: number | null = null;
       for (const [index, motorista] of motoristas.entries()) {
         const linha = push([]);
@@ -309,7 +313,8 @@ export function buildMotoristasCanavieirosWorkbook(input: MotoristasExcelInput):
         ultimaLinhaMotorista = linha;
         const percentualFormula = primeiraPercentual == null ? null : `=${r1c1(primeiraPercentual, 5)}`;
         if (primeiraPercentual == null) primeiraPercentual = linha;
-        const valor = valorEquipamento(eq.totalFinanceiro, percentual);
+        const valor = valorEquipamento(baseTotal, percentual);
+        subtotalMotoristas += valor;
         motoristaValorRefs.push(r1c1(linha, 6));
         rows[linha - 1] = placeRow([
           text(eq.equipTag || "-"),
@@ -323,10 +328,6 @@ export function buildMotoristasCanavieirosWorkbook(input: MotoristasExcelInput):
       }
     }
 
-    const subtotalMotoristas = grupo.equipamentos.reduce((sum, eq) => {
-      const motoristas = eq.motoristas.length ? eq.motoristas.length : 1;
-      return sum + valorEquipamento(eq.totalFinanceiro, eq.percentual) * motoristas;
-    }, 0);
     const folga = valorFolguista(subtotalMotoristas, grupo.folguistaPercentual);
     const folguistas = grupo.folguistas.length ? grupo.folguistas : [{ matricula: "", nome: "" }];
     const valoresFolguistas = ratearFolguistas(folga, input.dataInicio, input.dataFim, folguistas);
