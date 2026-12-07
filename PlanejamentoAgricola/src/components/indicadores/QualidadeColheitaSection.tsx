@@ -65,52 +65,27 @@ function fmtNum4(n: number | null | undefined) {
   return new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(n);
 }
 
-function agruparOperadoresPorEquipamento(rows: IndicadoresColheitaQualidadeOperadorLinha[]) {
-  const grupos = new Map<string, { nome: string; pct: number }[]>();
-  for (const row of rows) {
-    const nome = row.label?.trim() || "Sem operador";
-    const equipamentos = row.equipamentos?.length
-      ? row.equipamentos
-      : [{ label: "Sem equipamento", pctPerda: row.pctPerda }];
-    for (const equipamento of equipamentos) {
-      const chave = equipamento.label?.trim() || "Sem equipamento";
-      const lista = grupos.get(chave) ?? [];
-      lista.push({ nome, pct: equipamento.pctPerda ?? 0 });
-      grupos.set(chave, lista);
-    }
-  }
-  return [...grupos.entries()]
-    .map(([equipamento, operadores]) => ({
-      equipamento,
-      operadores: operadores.sort((a, b) => b.pct - a.pct || a.nome.localeCompare(b.nome, "pt-BR")),
-    }))
-    .sort((a, b) => a.equipamento.localeCompare(b.equipamento, "pt-BR", { numeric: true }));
-}
-
-function PerdasPorOperadorChart({ rows }: { rows: IndicadoresColheitaQualidadeOperadorLinha[] }) {
-  const grupos = useMemo(() => agruparOperadoresPorEquipamento(rows), [rows]);
+function PerdasPorOperadorChart({ rows, total }: { rows: IndicadoresColheitaQualidadeOperadorLinha[]; total: number | null }) {
+  const operadores = useMemo(() => [...rows].sort((a, b) =>
+    (b.pctPerda ?? 0) - (a.pctPerda ?? 0) || a.label.localeCompare(b.label, "pt-BR")), [rows]);
   return (
     <div className="qualidade-dash-card qualidade-dash-card--operador">
       <h4>Perdas por operador</h4>
-      {grupos.length ? (
+      {operadores.length ? (
         <div className="qualidade-op-table-wrap" tabIndex={0} role="region" aria-label="Perdas por operador, lista com rolagem">
           <table className="qualidade-op-table">
             <thead>
               <tr><th>Operador</th><th className="num">Perda</th></tr>
             </thead>
             <tbody>
-              {grupos.flatMap((grupo) => [
-                <tr key={`${grupo.equipamento}-titulo`} className="qualidade-op-table-group">
-                  <td colSpan={2}>Máquina {grupo.equipamento}</td>
-                </tr>,
-                ...grupo.operadores.map((op) => (
-                  <tr key={`${grupo.equipamento}-${op.nome}`}>
-                    <td>{op.nome}</td>
-                    <td className="num">{fmtNum(op.pct)}%</td>
-                  </tr>
-                )),
-              ])}
+              {operadores.map((op, index) => (
+                <tr key={`${op.codOperador ?? op.label}-${index}`}>
+                  <td>{op.label?.trim() || "Não informado"}</td>
+                  <td className="num">{fmtPct(op.pctPerda)}</td>
+                </tr>
+              ))}
             </tbody>
+            <tfoot><tr><th scope="row">Total do período</th><td className="num">{fmtPct(total)}</td></tr></tfoot>
           </table>
         </div>
       ) : (
@@ -434,7 +409,7 @@ export function QualidadeColheitaSection({
           values={equipamento.values}
         />
         <TipoPerdaDonut items={data.porTipoPerda} />
-        <PerdasPorOperadorChart rows={data.porOperador} />
+        <PerdasPorOperadorChart rows={data.porOperador} total={data.resumo.pctPerda} />
         <HorizontalBarChart
           title="Impureza mineral — equipamento"
           labels={impureza.labels}

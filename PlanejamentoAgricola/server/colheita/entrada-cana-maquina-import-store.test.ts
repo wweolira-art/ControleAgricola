@@ -64,3 +64,37 @@ test("data impossível rejeita o lote antes de apagar dados", () => {
     assert.equal(data(db)[0].peso, 100);
   } finally { db.close(); }
 });
+
+test("correção manual de uma linha sobrevive à reimportação do mesmo dia", () => {
+  const db = fixture();
+  try {
+    substituirEntradasMaquina(db, [row(5001, undefined, 100), row(5001, undefined, 30, { talhao: 3 })]);
+    const first = db.prepare("SELECT chave, dados_json FROM entrada_cana_maquina_local WHERE json_extract(dados_json, '$.talhao') = 1").get() as { chave: string; dados_json: string };
+    db.prepare("UPDATE entrada_cana_maquina_local SET equipamento_manual = 1, cod_equipamento = ?, dados_json = ? WHERE chave = ?")
+      .run("987", JSON.stringify({ ...JSON.parse(first.dados_json), codEquipamento: 987 }), first.chave);
+    substituirEntradasMaquina(db, [row(5001, undefined, 100), row(5001, undefined, 40, { talhao: 3 })]);
+    const rows = data(db);
+    assert.equal(rows.length, 2);
+    assert.equal(rows.find(r => r.talhao === 1)?.codEquipamento, 987);
+    assert.equal(rows.find(r => r.talhao === 3)?.peso, 40);
+    substituirEntradasMaquina(db, [row(5001, undefined, 100, { cod_equipamento: 321 })]);
+    assert.equal(data(db).find(r => r.talhao === 1)?.codEquipamento, 987);
+    substituirEntradasMaquina(db, [row(5001, undefined, 125)]);
+    assert.equal(data(db).find(r => r.talhao === 1)?.peso, 100);
+    assert.equal(data(db).length, 1);
+  } finally { db.close(); }
+});
+
+test("identificador da planilha preserva linha manual mesmo com peso alterado", () => {
+  const db = fixture();
+  try {
+    substituirEntradasMaquina(db, [row(5001, undefined, 100, { rowid: "registro-1" })]);
+    const first = db.prepare("SELECT chave, dados_json FROM entrada_cana_maquina_local").get() as { chave: string; dados_json: string };
+    db.prepare("UPDATE entrada_cana_maquina_local SET equipamento_manual = 1, cod_equipamento = ?, dados_json = ? WHERE chave = ?")
+      .run("987", JSON.stringify({ ...JSON.parse(first.dados_json), codEquipamento: 987 }), first.chave);
+    substituirEntradasMaquina(db, [row(5001, undefined, 125, { rowid: "registro-1", talhao: 2 })]);
+    assert.equal(data(db).length, 1);
+    assert.equal(data(db)[0].codEquipamento, 987);
+    assert.equal(data(db)[0].talhao, 1);
+  } finally { db.close(); }
+});

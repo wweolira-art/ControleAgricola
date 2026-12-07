@@ -1687,6 +1687,9 @@ export interface ColheitaCaminhaoOpInput {
 }
 
 export interface ColheitaMaquinaRow {
+  rowid?: string | null;
+  chave?: string;
+  equipamentoManual?: boolean;
   maquina: number | null;
   fazenda: string | null;
   talhao: number | null;
@@ -3544,6 +3547,8 @@ export const api = {
     if (params.somenteColhedeiras) q.set("somenteColhedeiras", "1");
     return get<{ resumo: ColheitaListResumo; dados: ColheitaMaquinaRow[] }>(`/api/entrada-cana-maquina?${q}`);
   },
+  corrigirEquipamentoEntradaMaquina: (body: { chaves: string[]; codEquipamento: number }) =>
+    send<{ atualizados: number }>("/api/entrada-cana-maquina/corrigir-equipamento", "POST", body),
   colheitaTempoPatio: (params: {dataInicio:string;dataFim:string}) => get<{dados:Record<string, string | number | null>[];resumo:{totalLinhas:number;truncado:boolean}}>(`/api/entrada-cana-tempo-patio?${new URLSearchParams(params)}`),
   colheitaCaminhoesDistinct: (params: { dataInicio?: string; dataFim?: string }) => {
     const q = new URLSearchParams();
