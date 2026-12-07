@@ -12,6 +12,7 @@ import { canAccess, PERMISSION_ADMIN } from "../../lib/permissions";
 import { useApp } from "../../store";
 import { ExternalSiteFrame } from "../ExternalSiteFrame";
 import { ReportExpand } from "./ReportExpand";
+import "./manutencao-programada.css";
 
 type ViewMode = "sistema" | "quadro" | "componentes";
 const MP_IGNORED_COMPONENTS_KEY = "manutencaoProgramada.componentesIgnorados.v1";

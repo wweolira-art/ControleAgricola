@@ -16366,6 +16366,22 @@ html[data-theme="dark"] .gm-root .gm-metas-btn.active {
   height: 260px !important;
 }
 
+.bio-fazenda-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bio-fazenda-chart {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.bio-chart-card .bio-fazenda-chart canvas {
+  height: 100% !important;
+}
+
 .bio-chart-card .bio-variedades-chart canvas {
   height: 100% !important;
 }
@@ -16491,6 +16507,12 @@ html[data-theme="dark"] .gm-root .gm-metas-btn.active {
   color: var(--bio-muted);
   font-weight: 700;
 }
+
+.bio-view-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.bio-view-tabs button { padding: 9px 15px; border: 1px solid var(--bio-line); border-radius: 7px; background: #fff; color: var(--bio-ink); font-weight: 700; cursor: pointer; }
+.bio-view-tabs button.is-active { background: #1d5f3b; border-color: #1d5f3b; color: #fff; }
+.bio-view-tabs button:focus-visible { outline: 3px solid #80bd98; outline-offset: 2px; }
+.bio-lancamentos-head { margin-top: 24px; }
 
 .bio-table-wrap {
   max-height: 520px;

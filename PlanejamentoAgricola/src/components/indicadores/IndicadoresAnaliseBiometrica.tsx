@@ -64,6 +64,10 @@ function fmtInt(n: number) {
   return n.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
 }
 
+function fmtLancamento(n: number | null | undefined) {
+  return n == null || !Number.isFinite(n) ? "—" : n.toLocaleString("pt-BR", { maximumFractionDigits: 20 });
+}
+
 function dateLabel(iso: string) {
   const [year, month, day] = iso.split("-");
   return year && month && day ? `${day}/${month}/${year}` : iso || "-";
@@ -264,9 +268,9 @@ function InfoButton({ text }: { text: string }) {
   );
 }
 
-function ChartCard({ title, info, children }: { title: string; info?: string; children: ReactNode }) {
+function ChartCard({ title, info, children, className = "" }: { title: string; info?: string; children: ReactNode; className?: string }) {
   return (
-    <section className="bio-chart-card">
+    <section className={`bio-chart-card ${className}`.trim()}>
       <h3>
         {title}
         {info ? <InfoButton text={info} /> : null}
@@ -308,7 +312,7 @@ export function IndicadoresAnaliseBiometrica() {
     api.indicadoresMapaFazendas({ safraCode: safra?.code }).then((result) => { if (active) setMapaGeojson(result.geojson); }).catch(() => { if (active) setMapaError("Não foi possível carregar os campos do Oracle e o mapa."); });
     return () => { active = false; };
   }, [safra?.code]);
-  const camposDisponiveis = useMemo(() => [...new Set((data?.registros ?? []).filter((row) => !fazendasSelecionadas.length || fazendasSelecionadas.includes(row.fazenda)).flatMap((row) => [...(camposPorTalhao.get(chaveBiometria(row.fazenda, "")) ?? [])]))].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true })), [data, fazendasSelecionadas, camposPorTalhao]);
+  const camposDisponiveis = useMemo(() => [...new Set((data?.lancamentos ?? []).filter((row) => !fazendasSelecionadas.length || fazendasSelecionadas.includes(row.fazenda)).flatMap((row) => [...(camposPorTalhao.get(chaveBiometria(row.fazenda, "")) ?? [])]))].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true })), [data, fazendasSelecionadas, camposPorTalhao]);
   useEffect(() => { if (campo && camposCarregados && data && !camposDisponiveis.includes(campo)) setCampo(""); }, [campo, camposCarregados, data, camposDisponiveis]);
   const [periodoInicial] = useState(() => periodoBiometria());
   const [inicio, setInicio] = useState(() => filtrosSalvos.inicio ?? periodoInicial.inicio);
@@ -329,7 +333,7 @@ export function IndicadoresAnaliseBiometrica() {
   const [sortKey, setSortKey] = useState<SortKey>("tch");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [talhaoMode, setTalhaoMode] = useState<TalhaoChartMode>("maiores");
-  const [visualizacao] = useState<"dashboard" | "analitico">("dashboard");
+  const [visualizacao, setVisualizacao] = useState<"dashboard" | "analitico">(() => filtrosSalvos.visualizacao === "analitico" ? "analitico" : "dashboard");
   const relatorioRef = useRef<HTMLElement>(null);
   const [imprimindo, setImprimindo] = useState(false);
   const [editingPoint, setEditingPoint] = useState<AnaliseBiometricaPonto | null>(null);
@@ -401,14 +405,14 @@ export function IndicadoresAnaliseBiometrica() {
   });
 
   const talhoesDisponiveis = useMemo(() => {
-    const rows = data?.registros ?? [];
+    const rows = data?.lancamentos ?? [];
     return [...new Set(rows.filter((row) => !fazendasSelecionadas.length || fazendasSelecionadas.includes(row.fazenda)).map((row) => row.talhao))]
       .filter(Boolean)
       .sort((a, b) => Number(a) - Number(b) || a.localeCompare(b, "pt-BR"));
   }, [data, fazendasSelecionadas]);
 
   const variedadesDisponiveis = useMemo(() => {
-    const rows = data?.registros ?? [];
+    const rows = data?.lancamentos ?? [];
     return [...new Set(rows
       .filter((row) => !fazendasSelecionadas.length || fazendasSelecionadas.includes(row.fazenda))
       .filter((row) => !talhao || row.talhao === talhao)
@@ -468,6 +472,19 @@ export function IndicadoresAnaliseBiometrica() {
     });
     return rows;
   }, [data?.pontos, fazendasSelecionadas, talhao, variedade, inicio, fim, busca, sortKey, sortDir, imprimindo, campo, camposPorTalhao]);
+
+  const lancamentosFiltrados = useMemo(() => {
+    const needle = busca.trim().toLowerCase();
+    return (data?.lancamentos ?? []).filter((row) => {
+      if (fazendasSelecionadas.length && !fazendasSelecionadas.includes(row.fazenda)) return false;
+      if (campo && !camposPorTalhao.get(chaveBiometria(row.fazenda, ""))?.has(campo)) return false;
+      if (talhao && row.talhao !== talhao) return false;
+      if (variedade && row.variedade !== variedade) return false;
+      if (inicio && row.data < inicio) return false;
+      if (fim && row.data > fim) return false;
+      return !needle || [row.fazenda, row.fazendaLabel, row.talhao, row.ponto, row.variedade, row.data, dateLabel(row.data), row.descricao, row.item, row.usuario].some((value) => String(value ?? "").toLowerCase().includes(needle));
+    });
+  }, [data?.lancamentos, fazendasSelecionadas, campo, camposPorTalhao, talhao, variedade, inicio, fim, busca]);
 
   const selectedTalhao = useMemo(() => {
     if (!filtered.length) return null;
@@ -798,6 +815,11 @@ export function IndicadoresAnaliseBiometrica() {
         </div>
       </header>
 
+      <nav className="bio-view-tabs no-print" aria-label="Visualização da análise biométrica">
+        <button type="button" className={visualizacao === "dashboard" ? "is-active" : ""} aria-pressed={visualizacao === "dashboard"} onClick={() => setVisualizacao("dashboard")}>Dashboard</button>
+        <button type="button" className={visualizacao === "analitico" ? "is-active" : ""} aria-pressed={visualizacao === "analitico"} onClick={() => setVisualizacao("analitico")}>Relatório analítico</button>
+      </nav>
+
       <form className="bio-filters no-print" onSubmit={(e) => e.preventDefault()}>
         <label className="bio-farm-filter">Fazendas
           <button type="button" className="bio-farm-filter-trigger" aria-expanded={farmDropdownOpen} onClick={() => setFarmDropdownOpen((open) => !open)}>{fazendasSelecionadas.length ? `${fazendasSelecionadas.length} fazenda(s) selecionada(s)` : "Todas as fazendas"}<span aria-hidden="true">⌄</span></button>
@@ -831,9 +853,14 @@ export function IndicadoresAnaliseBiometrica() {
           <div className="bio-grid">
             <ChartCard
               title="TCH por Fazenda"
+              className="bio-fazenda-card"
               info="Calcula o TCH da fazenda por média ponderada pela área dos talhões: para cada talhão, TCH médio do talhão × área do talhão; depois soma os resultados e divide pela soma das áreas. Se a área do talhão não estiver disponível, usa média simples como fallback."
             >
-              {fazendaConfig ? <canvas ref={fazendaRef} /> : <p className="lead">Sem dados de TCH.</p>}
+              {fazendaConfig ? (
+                <div className="bio-fazenda-chart" style={{ minHeight: Math.max(260, (fazendaConfig.data.labels?.length ?? 0) * 20 + 34) }}>
+                  <canvas ref={fazendaRef} />
+                </div>
+              ) : <p className="lead">Sem dados de TCH.</p>}
             </ChartCard>
             <ChartCard
               title="TCH por Fazenda e Talhão"
@@ -916,11 +943,11 @@ export function IndicadoresAnaliseBiometrica() {
           ) : null}
           </div>
 
-          <section className="bio-table-section" hidden>
+          <section className="bio-table-section" hidden={visualizacao !== "analitico"}>
             <div className="bio-table-head">
               <h3>Tabela detalhada — Relatório analítico</h3>
               <span>{fmtInt(sortedRows.length)} registro(s)</span>
-              <button type="button" className="btn no-print" onClick={() => imprimirRelatorio(true)} disabled={loading || !sortedRows.length}>Imprimir relatório analítico</button>
+              <button type="button" className="btn no-print" onClick={() => imprimirRelatorio(true)} disabled={loading || (!sortedRows.length && !lancamentosFiltrados.length)}>Imprimir relatório analítico</button>
             </div>
             <p className="bio-report-context">
               <strong>Período:</strong> {dateLabel(inicio)} a {dateLabel(fim)}
@@ -928,6 +955,7 @@ export function IndicadoresAnaliseBiometrica() {
               {" · "}<strong>Talhão:</strong> {talhao || "Todos"}
               {" · "}<strong>Variedade:</strong> {variedade || "Todas"}
               {busca.trim() ? <> · <strong>Pesquisa:</strong> {busca.trim()}</> : null}
+              {campo ? <> · <strong>Campo:</strong> {campo}</> : null}
             </p>
             <div className="table-wrap bio-table-wrap">
               <table className="data bio-table">
@@ -951,6 +979,16 @@ export function IndicadoresAnaliseBiometrica() {
                   ))}
                   {!sortedRows.length ? <tr><td colSpan={podeEditar ? 12 : 11}>Nenhum ponto de análise encontrado para os filtros selecionados.</td></tr> : null}
                 </tbody>
+              </table>
+            </div>
+            <div className="bio-table-head bio-lancamentos-head"><h3>Lançamentos individuais</h3><span>{fmtInt(lancamentosFiltrados.length)} lançamento(s)</span></div>
+            <p className="bio-report-context">Valores registrados para cada item, incluindo itens que não compõem os indicadores do painel.</p>
+            <div className="table-wrap bio-table-wrap">
+              <table className="data bio-table">
+                <thead><tr><th>Fazenda</th><th>Talhão</th><th>Data</th><th>Ponto</th><th>Variedade</th><th>Cód. item</th><th>Item</th><th>Valor</th><th>Qtd. colmos</th><th>Usuário</th></tr></thead>
+                <tbody>{lancamentosFiltrados.map((row) => <tr key={row.id}>
+                  <td>{row.fazendaLabel}</td><td>{row.talhao}</td><td>{dateLabel(row.data)}</td><td>{row.ponto || "—"}</td><td>{row.variedade || "—"}</td><td>{row.item}</td><td>{row.descricao}</td><td>{fmtLancamento(row.valor)}</td><td>{fmtLancamento(row.qtdColmos)}</td><td>{row.usuario || "—"}</td>
+                </tr>)}{!lancamentosFiltrados.length ? <tr><td colSpan={10}>Nenhum lançamento encontrado para os filtros selecionados.</td></tr> : null}</tbody>
               </table>
             </div>
           </section>

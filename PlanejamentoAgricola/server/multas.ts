@@ -25,10 +25,12 @@ export function registerMultasRoutes(app: Express) {
   db.exec(`CREATE TABLE IF NOT EXISTS multas_funcionarios (id INTEGER PRIMARY KEY, matricula TEXT NOT NULL UNIQUE, nome TEXT NOT NULL, cpf TEXT NOT NULL DEFAULT '', empresa TEXT NOT NULL DEFAULT '', cargo TEXT NOT NULL DEFAULT '')`);
   const colunas = db.prepare("PRAGMA table_info(multas)").all() as {name:string}[];
   if (!colunas.some(c => c.name === "oracle_numero")) db.exec("ALTER TABLE multas ADD COLUMN oracle_numero TEXT NOT NULL DEFAULT ''");
+  if (!colunas.some(c => c.name === "infracao_codigo")) db.exec("ALTER TABLE multas ADD COLUMN infracao_codigo TEXT NOT NULL DEFAULT ''");
+  const buscarMultas = `SELECT m.*, COALESCE((SELECT c.nome FROM multas_infracoes c WHERE m.infracao_codigo<>'' AND TRIM(c.artigo)=m.infracao_codigo COLLATE NOCASE ORDER BY c.id LIMIT 1), m.infracao) AS infracao FROM multas m`;
   const path = "/api/indicadores/controle-multas";
   app.use(path, gate);
   app.get(path, async (_req, res) => {
-    const rows = db.prepare("SELECT * FROM multas ORDER BY data DESC, id DESC").all() as Array<Record<string, unknown>>;
+    const rows = db.prepare(`${buscarMultas} ORDER BY m.data DESC, m.id DESC`).all() as Array<Record<string, unknown>>;
     const ids = [...new Set(rows.map(r => String(r.oracle_numero ?? "")).filter(v => /^D:\d+$/.test(v)).map(v => Number(v.slice(2))))];
     const financeiros = new Map<number, {status:string; data:string | null}>();
     let falha = false;
@@ -81,10 +83,18 @@ export function registerMultasRoutes(app: Express) {
     const b = req.body ?? {}, artigo = String(b.artigo ?? "").trim().slice(0,100), nome = String(b.nome ?? "").trim().slice(0,500), valor = Number(b.valor), pontos = Number(b.pontos);
     if (!artigo || !nome || !Number.isFinite(valor) || valor < 0 || !Number.isInteger(pontos) || pontos < 0 || !["", "Leve", "Média", "Grave", "Gravíssima"].includes(b.gravidade) || !["", "Sim", "Não"].includes(b.suspende)) return res.status(400).json({ error: "Confira os dados da infração." });
     const params = [artigo,nome,valor,b.gravidade,pontos,b.suspende];
+    const id = req.params.id ? Number(req.params.id) : null;
+    if (id !== null && (!Number.isInteger(id) || id <= 0)) return res.status(400).json({error:"Infração inválida."});
+    if (db.prepare("SELECT 1 FROM multas_infracoes WHERE TRIM(artigo)=? COLLATE NOCASE AND id<>? LIMIT 1").get(artigo,id ?? 0)) return res.status(409).json({error:"Já existe uma infração com esse código."});
     if (req.params.id) {
-      const id = Number(req.params.id);
-      const result = db.prepare("UPDATE multas_infracoes SET artigo=?,nome=?,valor=?,gravidade=?,pontos=?,suspende=? WHERE id=?").run(...params,id);
-      if (!result.changes) return res.status(404).json({ error: "Infração não encontrada." });
+      const atual = db.prepare("SELECT artigo FROM multas_infracoes WHERE id=?").get(id) as {artigo:string} | undefined;
+      if (!atual) return res.status(404).json({ error: "Infração não encontrada." });
+      const codigoAnterior = atual.artigo.trim();
+      if (codigoAnterior.toLowerCase() !== artigo.toLowerCase() && db.prepare("SELECT 1 FROM multas_infracoes WHERE TRIM(artigo)=? COLLATE NOCASE AND id<>? LIMIT 1").get(codigoAnterior,id) && db.prepare("SELECT 1 FROM multas WHERE infracao_codigo=? COLLATE NOCASE LIMIT 1").get(codigoAnterior)) return res.status(409).json({error:"Existem códigos duplicados com lançamentos vinculados; regularize o cadastro antes de alterar o código."});
+      db.transaction(() => {
+        db.prepare("UPDATE multas_infracoes SET artigo=?,nome=?,valor=?,gravidade=?,pontos=?,suspende=? WHERE id=?").run(...params,id);
+        if (codigoAnterior !== artigo) db.prepare("UPDATE multas SET infracao_codigo=? WHERE infracao_codigo=? COLLATE NOCASE").run(artigo,codigoAnterior);
+      })();
       return res.json(db.prepare("SELECT * FROM multas_infracoes WHERE id=?").get(id));
     }
     const result = db.prepare("INSERT INTO multas_infracoes(artigo,nome,valor,gravidade,pontos,suspende) VALUES(?,?,?,?,?,?)").run(...params);
@@ -98,6 +108,11 @@ export function registerMultasRoutes(app: Express) {
     const data = String(b.data ?? ""), vencimento = String(b.vencimento ?? ""), hora = String(b.hora ?? "");
     const pontos = Number(b.pontos), valor = Number(b.valor);
     const infracao = String(b.infracao ?? "").trim();
+    const codigo = String(b.infracao_codigo ?? "").trim().slice(0,100);
+    if (codigo) {
+      const cadastradas = db.prepare("SELECT artigo FROM multas_infracoes WHERE TRIM(artigo)=? COLLATE NOCASE LIMIT 2").all(codigo) as {artigo:string}[];
+      if (cadastradas.length !== 1) return res.status(400).json({error:cadastradas.length ? "Há mais de uma infração com esse código. Corrija o cadastro." : "Código da infração não encontrado no cadastro."});
+    }
     if (!validDate(data) || (vencimento && !validDate(vencimento)) || (hora && !/^([01]\d|2[0-3]):[0-5]\d$/.test(hora)) || !Number.isFinite(valor) || valor < 0 || !Number.isInteger(pontos) || pontos < 0 || !["Pendente", "Recorrendo", "Paga", "Cancelada"].includes(b.status)) return res.status(400).json({ error: "Confira data, horário, pontos, valor e status." });
     const text = (v: unknown) => String(v ?? "").trim().slice(0, 500);
     const oracleNumero = text(b.oracle_numero);
@@ -111,15 +126,15 @@ export function registerMultasRoutes(app: Express) {
         if (!conferida.rows?.length) return res.status(400).json({error:"A multa vinculada não foi encontrada para este equipamento no Oracle."});
       } catch { return res.status(503).json({error:"Não foi possível conferir o vínculo com o Oracle. Tente novamente."}); }
     }
-    const params = [data, hora, infracao.slice(0,500), text(b.gravidade), pontos, valor, text(b.matricula), text(b.motorista), text(b.veiculo), vencimento, b.status, oracleNumero];
+    const params = [data, hora, codigo ? "" : infracao.slice(0,500), codigo, text(b.gravidade), pontos, valor, text(b.matricula), text(b.motorista), text(b.veiculo), vencimento, b.status, oracleNumero];
     if (req.params.id) {
       const id = Number(req.params.id);
-      const result = db.prepare("UPDATE multas SET data=?,hora=?,infracao=?,gravidade=?,pontos=?,valor=?,matricula=?,motorista=?,veiculo=?,vencimento=?,status=?,oracle_numero=? WHERE id=?").run(...params, id);
+      const result = db.prepare("UPDATE multas SET data=?,hora=?,infracao=?,infracao_codigo=?,gravidade=?,pontos=?,valor=?,matricula=?,motorista=?,veiculo=?,vencimento=?,status=?,oracle_numero=? WHERE id=?").run(...params, id);
       if (!result.changes) return res.status(404).json({ error: "Multa não encontrada." });
-      return res.json(db.prepare("SELECT * FROM multas WHERE id=?").get(id));
+      return res.json(db.prepare(`${buscarMultas} WHERE m.id=?`).get(id));
     }
-    const result = db.prepare("INSERT INTO multas(data,hora,infracao,gravidade,pontos,valor,matricula,motorista,veiculo,vencimento,status,oracle_numero) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").run(...params);
-    return res.status(201).json(db.prepare("SELECT * FROM multas WHERE id=?").get(result.lastInsertRowid));
+    const result = db.prepare("INSERT INTO multas(data,hora,infracao,infracao_codigo,gravidade,pontos,valor,matricula,motorista,veiculo,vencimento,status,oracle_numero) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").run(...params);
+    return res.status(201).json(db.prepare(`${buscarMultas} WHERE m.id=?`).get(result.lastInsertRowid));
   };
   app.post(path, save);
   app.put(`${path}/:id`, save);

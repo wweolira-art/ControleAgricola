@@ -19,6 +19,7 @@ type ItemRow = {
 };
 
 type LancamentoRow = {
+  id?: number;
   data: string;
   cod_ponto: number | null;
   cod_item: number;
@@ -26,6 +27,8 @@ type LancamentoRow = {
   cod_talhao: number | string | null;
   variedade?: string | null;
   valor: number | string | null;
+  usuario?: string | null;
+  qtd_colmos?: number | null;
 };
 
 type AnaliseBiometricaBase = {
@@ -63,6 +66,7 @@ export type AnaliseBiometricaData = {
   };
   registros: AnaliseBiometricaRegistro[];
   pontos: AnaliseBiometricaPonto[];
+  lancamentos: Array<{ id: number; data: string; fazenda: string; fazendaLabel: string; talhao: string; ponto: string; variedade: string | null; item: number; descricao: string; valor: number | null; usuario: string | null; qtdColmos: number | null }>;
   fazendas: Array<{ codigo: string; nome: string; label: string }>;
   itens: Array<{ codigo: number; descricao: string }>;
 };
@@ -234,9 +238,13 @@ function salvarLancamentosLocais(rows: LancamentoRow[]) {
 }
 
 function lancamentosLocais(inicio: string, fim: string): LancamentoRow[] {
-  return db.prepare(`SELECT data_label AS data,
+  const colunas = new Set((db.prepare("PRAGMA table_info(analise_biometrica_lancamentos)").all() as Array<{ name: string }>).map((coluna) => coluna.name));
+  const usuario = colunas.has("usuario") ? "usuario" : "NULL";
+  const qtdColmos = colunas.has("qtd_colmos") ? "qtd_colmos" : "NULL";
+  return db.prepare(`SELECT id, COALESCE(NULLIF(data_label, ''), collected_at) AS data,
       NULLIF(point_code, '') AS cod_ponto, item_code AS cod_item, farm_code AS cod_fazenda,
-      field_code AS cod_talhao, NULLIF(variety, '') AS variedade, value AS valor
+      field_code AS cod_talhao, NULLIF(variety, '') AS variedade, value AS valor,
+      ${usuario} AS usuario, ${qtdColmos} AS qtd_colmos
     FROM analise_biometrica_lancamentos WHERE collected_at BETWEEN ? AND ? ORDER BY collected_at, id`).all(inicio, fim) as LancamentoRow[];
 }
 
@@ -400,6 +408,20 @@ export async function gerarAnaliseBiometrica(inicio?: string, fim?: string): Pro
     throw new Error("Não há dados biométricos locais. Execute npm run sync:biometria para importar o histórico da API.");
   }
   const itemMap = new Map(itens.map((item) => [Number(item.cod_item), metricKey(item.descricao)]));
+  const descricoes = new Map(itens.map((item) => [Number(item.cod_item), item.descricao]));
+  const lancamentosDetalhados = lancamentos.map((row) => {
+    const fazenda = String(row.cod_fazenda ?? "").trim();
+    const valor = row.valor == null ? null : Number(row.valor);
+    return {
+      id: Number(row.id), data: parseDateBr(row.data), fazenda,
+      fazendaLabel: fazendaFields(fazendaMap, fazenda).fazendaLabel,
+      talhao: String(row.cod_talhao ?? "").trim(), ponto: String(row.cod_ponto ?? ""),
+      variedade: row.variedade?.trim() || null, item: Number(row.cod_item),
+      descricao: descricoes.get(Number(row.cod_item)) || `Item ${row.cod_item}`,
+      valor: valor != null && Number.isFinite(valor) ? valor : null,
+      usuario: row.usuario?.trim() || null, qtdColmos: row.qtd_colmos ?? null,
+    };
+  });
 
   type Draft = Omit<AnaliseBiometricaBase, "tamanhoCana" | "canaPorMetro" | "tamanhoEntrenos" | "pesoPorCana" | "diametro" | "tch"> & {
     values: Record<string, number[]>;
@@ -526,7 +548,8 @@ export async function gerarAnaliseBiometrica(inicio?: string, fim?: string): Pro
     },
     registros,
     pontos,
-    fazendas: [...new Set(registros.map((row) => row.fazenda))]
+    lancamentos: lancamentosDetalhados,
+    fazendas: [...new Set(lancamentosDetalhados.map((row) => row.fazenda).filter(Boolean))]
       .map((codigo) => {
         const nome = fazendaMap.get(codigo) ?? fazendaMap.get(normalizeCodigoFazenda(codigo)) ?? codigo;
         return { codigo, nome, label: nome === codigo ? codigo : `${nome} (${codigo})` };

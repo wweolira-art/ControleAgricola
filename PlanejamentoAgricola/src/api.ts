@@ -69,7 +69,7 @@ const send = async <T>(url: string, method: string, body?: unknown): Promise<T> 
   return res.json() as Promise<T>;
 };
 
-export type Multa = { id: number; data: string; hora: string; infracao: string; gravidade: string; pontos: number; valor: number; matricula: string; motorista: string; veiculo: string; vencimento: string; status: string; oracle_numero: string; status_financeiro?: string | null; data_pagamento_financeiro?: string | null };
+export type Multa = { id: number; data: string; hora: string; infracao: string; infracao_codigo: string; gravidade: string; pontos: number; valor: number; matricula: string; motorista: string; veiculo: string; vencimento: string; status: string; oracle_numero: string; status_financeiro?: string | null; data_pagamento_financeiro?: string | null };
 export type MultaOracle = { ID_DEBITO: string; COD_EQUIPAMENTO: number; DATA_LANCAMENTO: string | null; VENCIMENTO: string | null; VALOR: number | null; SITUACAO: string | null; PARCELA: number | null; COD_FORNECEDOR: number | null; OPCAO_PAGAMENTO: number | null; NUMERO_INTEGRACAO: number | null; DOCUMENTO: number | null };
 export type InfracaoMulta = { id: number; artigo: string; nome: string; valor: number; gravidade: string; pontos: number; suspende: string };
 export type FuncionarioMulta = { id: number; matricula: string; nome: string; cpf: string; empresa: string; cargo: string };
@@ -544,6 +544,7 @@ export interface AnaliseBiometricaData {
   };
   registros: AnaliseBiometricaRegistro[];
   pontos: AnaliseBiometricaPonto[];
+  lancamentos: Array<{ id: number; data: string; fazenda: string; fazendaLabel: string; talhao: string; ponto: string; variedade: string | null; item: number; descricao: string; valor: number | null; usuario: string | null; qtdColmos: number | null }>;
   fazendas: Array<{ codigo: string; nome: string; label: string }>;
   itens: Array<{ codigo: number; descricao: string }>;
 }
