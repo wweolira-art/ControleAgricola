@@ -24,6 +24,7 @@ import {
   type GrupoMotoristaPeriodo,
   type MotoristaPeriodoConfig,
 } from "../../lib/motoristas-canavieiros-periodos";
+import { associarCaminhaoFinanceiro } from "../../lib/motoristas-canavieiros-associacao";
 
 type EquipamentoOpcao = {
   equipTag: string;
@@ -620,15 +621,7 @@ export function MotoristasCanavieirosSection({
   }, [entradaCaminhao, opcoes, fazendasPorEquip, raioMap, vinculoPorCaminhao]);
 
   const caminhaoFinanceiro = (equipTag: string) => {
-    const chave = caminhaoKey(equipTag);
-    const diretos = equipamentosPorFazenda.filter((item) =>
-      caminhaoKey(item.equipTag) === chave || caminhaoKey(item.frota) === chave);
-    if (diretos.length === 1) return diretos[0];
-    if (diretos.length > 1) return null;
-    const aliases = equipAliases(chave);
-    const candidatos = equipamentosPorFazenda.filter((item) =>
-      aliases.some((alias) => equipAliases(item.equipTag).includes(alias) || equipAliases(item.frota).includes(alias)));
-    return candidatos.length === 1 ? candidatos[0] : null;
+    return associarCaminhaoFinanceiro(equipTag, producaoPorEquip.get(equipTag) ?? 0, equipamentosPorFazenda);
   };
 
   const totalFinanceiroEquipamento = (equipTag: string) => {
