@@ -9,8 +9,10 @@ import {
 } from "../../api";
 import {
   buildMotoristasCanavieirosWorkbook,
+  diasFolguista,
   valorEquipamento,
   valorFolguista,
+  valorFolguistaNoPeriodo,
   valorLinha,
 } from "../../lib/motoristas-canavieiros-excel";
 import {
@@ -814,7 +816,10 @@ export function MotoristasCanavieirosSection({
       setSaveError(null);
       const origem = await api.colheitaMotoristasCanavieiros({ dataInicio: origemInicio, dataFim: origemFim });
       if (!origem.grupos.length) throw new Error("O período selecionado não possui motoristas para copiar.");
-      const salvos = await persistirPeriodo(dataInicio, dataFim, origem.grupos);
+      const salvos = await persistirPeriodo(dataInicio, dataFim, origem.grupos.map((grupo) => ({
+        ...grupo,
+        folguistas: grupo.folguistas.map((folguista) => ({ ...folguista, dataInicio: "" })),
+      })));
       savedJson.current = JSON.stringify(salvos);
       periodRef.current = { dataInicio, dataFim };
       setGrupos(salvos);
@@ -840,7 +845,9 @@ export function MotoristasCanavieirosSection({
       }, 0);
       const folga = valorFolguista(subtotalMotoristas, grupo.folguistaPercentual);
       acc.producao += grupo.equipamentos.reduce((sum, eq) => sum + (producaoPorEquip.get(eq.equipTag) ?? 0), 0);
-      acc.valor += subtotalMotoristas + folga;
+      acc.valor += subtotalMotoristas + (grupo.folguistas?.length ? grupo.folguistas : [emptyMotorista()]).reduce(
+        (total, folguista) => total + valorFolguistaNoPeriodo(folga, dataInicio, dataFim, folguista.dataInicio), 0,
+      );
       return acc;
     },
     { producao: 0, valor: 0 },
@@ -866,6 +873,7 @@ export function MotoristasCanavieirosSection({
         folguistas: (grupo.folguistas?.length ? grupo.folguistas : [emptyMotorista()]).map((folguista) => ({
           matricula: folguista.matricula,
           nome: folguista.nome,
+          dataInicio: folguista.dataInicio,
         })),
         equipamentos: grupo.equipamentos.map((eq) => ({
           equipTag: eq.equipTag,
@@ -1066,9 +1074,10 @@ export function MotoristasCanavieirosSection({
             }, 0);
             const folga = valorFolguista(subtotalMotoristas, grupo.folguistaPercentual);
             const folguistas = grupo.folguistas?.length ? grupo.folguistas : [emptyMotorista()];
-            const valorPorFolguista = folguistas.length ? folga / folguistas.length : 0;
+            const valorFolguistas = folguistas.reduce((total, folguista) =>
+              total + valorFolguistaNoPeriodo(folga, dataInicio, dataFim, folguista.dataInicio), 0);
             const producaoGrupo = grupo.equipamentos.reduce((sum, eq) => sum + (producaoPorEquip.get(eq.equipTag) ?? 0), 0);
-            const valorGrupo = subtotalMotoristas + folga;
+            const valorGrupo = subtotalMotoristas + valorFolguistas;
 
             return (
               <article className="motoristas-group-block" key={grupo.id}>
@@ -1125,6 +1134,7 @@ export function MotoristasCanavieirosSection({
                       <th>FROTA</th>
                       <th>MATRICULA</th>
                       <th>MOTORISTA</th>
+                      <th>INÍCIO FOLGUISTA</th>
                       <th>PRODUÇÃO (TON)</th>
                       <th>%</th>
                       <th>VALOR TOTAL</th>
@@ -1204,6 +1214,7 @@ export function MotoristasCanavieirosSection({
                                   }
                                 />
                               </td>
+                              <td></td>
                               <td className="num">{motoristaIndex === 0 ? fmt2(producao) : ""}</td>
                               <td className="num">
                                 {motoristaIndex === 0 ? (
@@ -1272,7 +1283,7 @@ export function MotoristasCanavieirosSection({
                             </tr>
                           ))}
                           <tr className="motoristas-add-row no-print" key={`${eq.id}-add`}>
-                            <td colSpan={7}>
+                            <td colSpan={8}>
                               <button
                                 className="btn"
                                 type="button"
@@ -1321,9 +1332,27 @@ export function MotoristasCanavieirosSection({
                             }
                           />
                         </td>
+                        <td>
+                          <input
+                            type="date"
+                            className="no-print"
+                            aria-label={`Data de início de ${folguista.nome || folguista.matricula || "folguista"}`}
+                            min={dataInicio}
+                            max={dataFim}
+                            value={folguista.dataInicio || ""}
+                            onChange={(e) => updateGrupo(grupo.id, (atual) => ({
+                              ...atual,
+                              folguistas: (atual.folguistas?.length ? atual.folguistas : folguistas).map((item) =>
+                                item.id === folguista.id ? { ...item, dataInicio: e.target.value } : item,
+                              ),
+                            }))}
+                          />
+                          <span className="no-print">{diasFolguista(dataInicio, dataFim, folguista.dataInicio)} dia(s)</span>
+                          <span className="print-only">{folguista.dataInicio ? new Date(`${folguista.dataInicio}T12:00:00`).toLocaleDateString("pt-BR") : "Período inteiro"}</span>
+                        </td>
                         <td className="num"></td>
                         <td className="num">{folguistaIndex === 0 ? fmtPct(grupo.folguistaPercentual) : ""}</td>
-                        <td className="num">{fmt2(valorPorFolguista)}</td>
+                        <td className="num">{fmt2(valorFolguistaNoPeriodo(folga, dataInicio, dataFim, folguista.dataInicio))}</td>
                         <td className="motoristas-row-actions no-print">
                           <button
                             className="btn"
@@ -1345,7 +1374,7 @@ export function MotoristasCanavieirosSection({
                       </tr>
                     ))}
                     <tr className="motoristas-total-row">
-                      <td colSpan={3}>TOTAL</td>
+                      <td colSpan={4}>TOTAL</td>
                       <td className="num">{fmt2(producaoGrupo)}</td>
                       <td></td>
                       <td className="num">{fmt2(valorGrupo)}</td>

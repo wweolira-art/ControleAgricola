@@ -14,6 +14,20 @@ export function valorFolguista(subtotalMotoristas: number, percentual: number) {
   return subtotalMotoristas * (percentual / (100 - percentual));
 }
 
+export function diasFolguista(dataInicio: string | null, dataFim: string | null, inicioFolguista?: string) {
+  if (!dataInicio || !dataFim) return 0;
+  const inicio = Date.parse(`${dataInicio}T00:00:00Z`);
+  const fim = Date.parse(`${dataFim}T00:00:00Z`);
+  const entrada = inicioFolguista ? Date.parse(`${inicioFolguista}T00:00:00Z`) : inicio;
+  if (![inicio, fim, entrada].every(Number.isFinite) || fim < inicio) return 0;
+  return Math.max(0, Math.floor((fim - Math.max(inicio, entrada)) / 86400000) + 1);
+}
+
+export function valorFolguistaNoPeriodo(totalFolguistas: number, dataInicio: string | null, dataFim: string | null, inicioFolguista?: string) {
+  const diasPeriodo = diasFolguista(dataInicio, dataFim);
+  return diasPeriodo ? totalFolguistas * diasFolguista(dataInicio, dataFim, inicioFolguista) / diasPeriodo : 0;
+}
+
 export type MotoristasExcelFazenda = {
   fazenda: string;
   producao: number;
@@ -31,6 +45,7 @@ export type MotoristasExcelEquipamento = {
 export type MotoristasExcelPessoa = {
   matricula: string;
   nome: string;
+  dataInicio?: string;
 };
 
 export type MotoristasExcelGrupoEquipamento = {
@@ -305,7 +320,7 @@ export function buildMotoristasCanavieirosWorkbook(input: MotoristasExcelInput):
     }, 0);
     const folga = valorFolguista(subtotalMotoristas, grupo.folguistaPercentual);
     const folguistas = grupo.folguistas.length ? grupo.folguistas : [{ matricula: "", nome: "" }];
-    const valorPorFolguista = folguistas.length ? folga / folguistas.length : 0;
+    const diasPeriodo = diasFolguista(input.dataInicio, input.dataFim);
     const folguistaValido = grupo.folguistaPercentual > 0 && grupo.folguistaPercentual < 100;
     let primeiraFolguista: number | null = null;
     for (const [index, folguista] of folguistas.entries()) {
@@ -316,20 +331,21 @@ export function buildMotoristasCanavieirosWorkbook(input: MotoristasExcelInput):
           ? `SUM(${r1c1(primeiraLinhaMotorista, 6)}:${r1c1(ultimaLinhaMotorista, 6)})`
           : formatXmlNumber(subtotalMotoristas);
       const percentualRef = primeiraFolguista == null ? r1c1(linha, 5) : r1c1(primeiraFolguista, 5);
-      const formula = folguistaValido ? `=${somaMotoristas}*${percentualRef}/(1-${percentualRef})/${folguistas.length}` : "=0";
+      const diasAtivos = diasFolguista(input.dataInicio, input.dataFim, folguista.dataInicio);
+      const formula = folguistaValido && diasPeriodo ? `=${somaMotoristas}*${percentualRef}/(1-${percentualRef})*${diasAtivos}/${diasPeriodo}` : "=0";
       rows[linha - 1] = placeRow([
         text(index === 0 ? "FOLGUISTA" : ""),
         text(folguista.matricula),
-        text(folguista.nome),
+        text(`${folguista.nome}${folguista.dataInicio ? ` (início ${formatPeriodo(folguista.dataInicio)})` : ""}`),
         empty(),
         index === 0 ? num(grupo.folguistaPercentual / 100, "pct") : empty(),
-        num(valorPorFolguista, "num", formula),
+        num(valorFolguistaNoPeriodo(folga, input.dataInicio, input.dataFim, folguista.dataInicio), "num", formula),
         empty(),
       ]);
     }
 
     const producaoGrupo = grupo.equipamentos.reduce((sum, eq) => sum + (Number.isFinite(eq.producao) ? eq.producao : 0), 0);
-    const valorGrupo = subtotalMotoristas + folga;
+    const valorGrupo = subtotalMotoristas + folguistas.reduce((total, folguista) => total + valorFolguistaNoPeriodo(folga, input.dataInicio, input.dataFim, folguista.dataInicio), 0);
     const totalRow = push([]);
     const producaoFormula =
       primeiraLinhaMotorista != null && ultimaLinhaMotorista != null

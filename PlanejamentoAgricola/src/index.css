@@ -5778,7 +5778,7 @@ html[data-theme="dark"] .indicadores-kpi-donut-value.is-baixa {
 }
 
 .motoristas-pay-table {
-  min-width: 860px;
+  min-width: 980px;
   margin-top: 10px;
 }
 
@@ -5865,13 +5865,23 @@ html[data-theme="dark"] .indicadores-kpi-donut-value.is-baixa {
 
 .motoristas-pay-table th:nth-child(4),
 .motoristas-pay-table th:nth-child(5),
-.motoristas-pay-table th:nth-child(6) {
+.motoristas-pay-table th:nth-child(6),
+.motoristas-pay-table th:nth-child(7) {
   width: 120px;
 }
 
-.motoristas-pay-table th:nth-child(7),
-.motoristas-pay-table td:nth-child(7) {
+.motoristas-pay-table th:nth-child(8),
+.motoristas-pay-table td:nth-child(8) {
   width: 96px;
+}
+
+.motoristas-pay-table td:nth-child(4) input[type="date"] {
+  width: 100%;
+  font-size: 0.76rem;
+}
+
+.motoristas-pay-table .print-only {
+  display: none;
 }
 
 .motoristas-producao-table .num,
@@ -6069,6 +6079,10 @@ html[data-theme="dark"] .indicadores-kpi-donut-value.is-baixa {
   .motoristas-pay-table select {
     appearance: none;
     color: #000 !important;
+  }
+
+  .motoristas-pay-table .print-only {
+    display: inline;
   }
 
   .motoristas-total-geral {
