@@ -16522,7 +16522,6 @@ html[data-theme="dark"] .gm-root .gm-metas-btn.active {
 .bio-view-tabs button { padding: 9px 15px; border: 1px solid var(--bio-line); border-radius: 7px; background: #fff; color: var(--bio-ink); font-weight: 700; cursor: pointer; }
 .bio-view-tabs button.is-active { background: #1d5f3b; border-color: #1d5f3b; color: #fff; }
 .bio-view-tabs button:focus-visible { outline: 3px solid #80bd98; outline-offset: 2px; }
-.bio-lancamentos-head { margin-top: 24px; }
 
 .bio-table-wrap {
   max-height: 520px;

@@ -1,6 +1,7 @@
 import { db } from "../db.js";
 import { oracleNumber, withOracle } from "../oracle.js";
 import { periodoBiometria } from "../../src/lib/periodo-biometria.js";
+import { resumirEspacamento, type EspacamentoBiometria } from "../../src/lib/biometria-espacamento.js";
 
 const BASE_URL =
   "https://g58645a2c384a96-bd1.adb.sa-saopaulo-1.oraclecloudapps.com/ords/admin";
@@ -29,6 +30,7 @@ type LancamentoRow = {
   valor: number | string | null;
   usuario?: string | null;
   qtd_colmos?: number | null;
+  tipo_linha?: string | null;
 };
 
 type AnaliseBiometricaBase = {
@@ -56,6 +58,7 @@ export type AnaliseBiometricaRegistro = AnaliseBiometricaBase & {
 export type AnaliseBiometricaPonto = AnaliseBiometricaBase & {
   ponto: string;
   pontoDescricao: string;
+  espacamento: EspacamentoBiometria;
 };
 
 export type AnaliseBiometricaData = {
@@ -241,10 +244,11 @@ function lancamentosLocais(inicio: string, fim: string): LancamentoRow[] {
   const colunas = new Set((db.prepare("PRAGMA table_info(analise_biometrica_lancamentos)").all() as Array<{ name: string }>).map((coluna) => coluna.name));
   const usuario = colunas.has("usuario") ? "usuario" : "NULL";
   const qtdColmos = colunas.has("qtd_colmos") ? "qtd_colmos" : "NULL";
+  const tipoLinha = colunas.has("tipo_linha") ? "tipo_linha" : "NULL";
   return db.prepare(`SELECT id, COALESCE(NULLIF(data_label, ''), collected_at) AS data,
       NULLIF(point_code, '') AS cod_ponto, item_code AS cod_item, farm_code AS cod_fazenda,
       field_code AS cod_talhao, NULLIF(variety, '') AS variedade, value AS valor,
-      ${usuario} AS usuario, ${qtdColmos} AS qtd_colmos
+      ${usuario} AS usuario, ${qtdColmos} AS qtd_colmos, ${tipoLinha} AS tipo_linha
     FROM analise_biometrica_lancamentos WHERE collected_at BETWEEN ? AND ? ORDER BY collected_at, id`).all(inicio, fim) as LancamentoRow[];
 }
 
@@ -431,6 +435,8 @@ export async function gerarAnaliseBiometrica(inicio?: string, fim?: string): Pro
     ponto: string;
     pontoDescricao: string;
     values: Record<string, number[]>;
+    tiposLinha: Array<string | null | undefined>;
+    tiposLinhaTch: Array<string | null | undefined>;
   };
 
   const drafts = new Map<string, Draft>();
@@ -481,8 +487,12 @@ export async function gerarAnaliseBiometrica(inicio?: string, fim?: string): Pro
         ponto,
         pontoDescricao: row.cod_ponto == null ? "Sem ponto" : `${row.cod_ponto}º ponto`,
         values: {},
+        tiposLinha: [],
+        tiposLinhaTch: [],
       };
     (pointDraft.values[metric] ??= []).push(valor);
+    pointDraft.tiposLinha.push(row.tipo_linha);
+    if (metric === "tch") pointDraft.tiposLinhaTch.push(row.tipo_linha);
     if (!pointDraft.variedade && row.variedade?.trim()) pointDraft.variedade = row.variedade.trim();
     pointDrafts.set(pointKey, pointDraft);
   }
@@ -521,6 +531,7 @@ export async function gerarAnaliseBiometrica(inicio?: string, fim?: string): Pro
       variedade: draft.variedade,
       ponto: draft.ponto,
       pontoDescricao: draft.pontoDescricao,
+      espacamento: resumirEspacamento(draft.tiposLinhaTch.length ? draft.tiposLinhaTch : draft.tiposLinha),
       tamanhoCana: avg(draft.values.tamanhoCana ?? []),
       canaPorMetro: avg(draft.values.canaPorMetro ?? []),
       tamanhoEntrenos: avg(draft.values.tamanhoEntrenos ?? []),

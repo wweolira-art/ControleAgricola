@@ -528,6 +528,7 @@ export interface AnaliseBiometricaRegistro extends AnaliseBiometricaBase {
 export interface AnaliseBiometricaPonto extends AnaliseBiometricaBase {
   ponto: string;
   pontoDescricao: string;
+  espacamento: "simples" | "dupla" | "divergente" | null;
 }
 
 export interface AnaliseBiometricaPontoUpdate {

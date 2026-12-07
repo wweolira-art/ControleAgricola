@@ -64,10 +64,6 @@ function fmtInt(n: number) {
   return n.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
 }
 
-function fmtLancamento(n: number | null | undefined) {
-  return n == null || !Number.isFinite(n) ? "—" : n.toLocaleString("pt-BR", { maximumFractionDigits: 20 });
-}
-
 function dateLabel(iso: string) {
   const [year, month, day] = iso.split("-");
   return year && month && day ? `${day}/${month}/${year}` : iso || "-";
@@ -472,19 +468,6 @@ export function IndicadoresAnaliseBiometrica() {
     });
     return rows;
   }, [data?.pontos, fazendasSelecionadas, talhao, variedade, inicio, fim, busca, sortKey, sortDir, imprimindo, campo, camposPorTalhao]);
-
-  const lancamentosFiltrados = useMemo(() => {
-    const needle = busca.trim().toLowerCase();
-    return (data?.lancamentos ?? []).filter((row) => {
-      if (fazendasSelecionadas.length && !fazendasSelecionadas.includes(row.fazenda)) return false;
-      if (campo && !camposPorTalhao.get(chaveBiometria(row.fazenda, ""))?.has(campo)) return false;
-      if (talhao && row.talhao !== talhao) return false;
-      if (variedade && row.variedade !== variedade) return false;
-      if (inicio && row.data < inicio) return false;
-      if (fim && row.data > fim) return false;
-      return !needle || [row.fazenda, row.fazendaLabel, row.talhao, row.ponto, row.variedade, row.data, dateLabel(row.data), row.descricao, row.item, row.usuario].some((value) => String(value ?? "").toLowerCase().includes(needle));
-    });
-  }, [data?.lancamentos, fazendasSelecionadas, campo, camposPorTalhao, talhao, variedade, inicio, fim, busca]);
 
   const selectedTalhao = useMemo(() => {
     if (!filtered.length) return null;
@@ -947,7 +930,7 @@ export function IndicadoresAnaliseBiometrica() {
             <div className="bio-table-head">
               <h3>Tabela detalhada — Relatório analítico</h3>
               <span>{fmtInt(sortedRows.length)} registro(s)</span>
-              <button type="button" className="btn no-print" onClick={() => imprimirRelatorio(true)} disabled={loading || (!sortedRows.length && !lancamentosFiltrados.length)}>Imprimir relatório analítico</button>
+              <button type="button" className="btn no-print" onClick={() => imprimirRelatorio(true)} disabled={loading || !sortedRows.length}>Imprimir relatório analítico</button>
             </div>
             <p className="bio-report-context">
               <strong>Período:</strong> {dateLabel(inicio)} a {dateLabel(fim)}
@@ -959,7 +942,7 @@ export function IndicadoresAnaliseBiometrica() {
             </p>
             <div className="table-wrap bio-table-wrap">
               <table className="data bio-table">
-                <thead><tr>{[["fazenda","Fazenda"],["talhao","Talhão"],["data","Data"],["ponto","Ponto"],["variedade","Variedade"],["tamanhoCana","Altura"],["canaPorMetro","População"],["tamanhoEntrenos","Entrenós (cm)"],["pesoPorCana","Peso/cana (kg)"],["diametro","Diâmetro (cm)"],["tch","TCH"]].map(([key,label]) => <th key={key} className={key === "fazenda" || key === "variedade" ? "left" : "num"} aria-sort={(imprimindo ? "fazenda" : sortKey) === key ? (imprimindo || sortDir === "asc" ? "ascending" : "descending") : "none"}><button type="button" onClick={() => order(key as SortKey)}>{label}{(imprimindo ? "fazenda" : sortKey) === key ? (imprimindo || sortDir === "asc" ? " ↑" : " ↓") : ""}</button></th>)}{podeEditar ? <th className="no-print">Ações</th> : null}</tr></thead>
+                <thead><tr>{[["fazenda","Fazenda"],["talhao","Talhão"],["data","Data"],["ponto","Ponto"],["variedade","Variedade"],["tamanhoCana","Altura"],["canaPorMetro","População"],["tamanhoEntrenos","Entrenós (cm)"],["pesoPorCana","Peso/cana (kg)"],["diametro","Diâmetro (cm)"],["tch","TCH"]].map(([key,label]) => <th key={key} className={key === "fazenda" || key === "variedade" ? "left" : "num"} aria-sort={(imprimindo ? "fazenda" : sortKey) === key ? (imprimindo || sortDir === "asc" ? "ascending" : "descending") : "none"}><button type="button" onClick={() => order(key as SortKey)}>{label}{(imprimindo ? "fazenda" : sortKey) === key ? (imprimindo || sortDir === "asc" ? " ↑" : " ↓") : ""}</button></th>)}<th>Espaçamento</th>{podeEditar ? <th className="no-print">Ações</th> : null}</tr></thead>
                 <tbody>
                   {sortedRows.map((row) => (
                     <tr key={row.id}>
@@ -974,21 +957,12 @@ export function IndicadoresAnaliseBiometrica() {
                       <td className="num">{fmt(row.pesoPorCana)}</td>
                       <td className="num">{fmt(row.diametro)}</td>
                       <td className="num"><strong>{fmt(row.tch)}</strong></td>
+                      <td>{row.espacamento === "simples" ? "Simples" : row.espacamento === "dupla" ? "Duplo" : row.espacamento === "divergente" ? "Divergente" : "Não informado"}</td>
                       {podeEditar ? <td className="bio-edit-cell no-print"><button type="button" className="bio-edit-btn" title="Editar ponto biométrico" aria-label={`Editar ponto ${row.pontoDescricao}`} disabled={deletingPointId === row.id} onClick={() => { setEditingPoint(row); setEditDraft(draftFromPoint(row)); }}>✎</button><button type="button" className="bio-delete-btn" title="Excluir ponto biométrico" aria-label={`Excluir ponto ${row.pontoDescricao}`} disabled={deletingPointId === row.id} onClick={() => void excluirPonto(row)}>{deletingPointId === row.id ? "…" : "×"}</button></td> : null}
                     </tr>
                   ))}
-                  {!sortedRows.length ? <tr><td colSpan={podeEditar ? 12 : 11}>Nenhum ponto de análise encontrado para os filtros selecionados.</td></tr> : null}
+                  {!sortedRows.length ? <tr><td colSpan={podeEditar ? 13 : 12}>Nenhum ponto de análise encontrado para os filtros selecionados.</td></tr> : null}
                 </tbody>
-              </table>
-            </div>
-            <div className="bio-table-head bio-lancamentos-head"><h3>Lançamentos individuais</h3><span>{fmtInt(lancamentosFiltrados.length)} lançamento(s)</span></div>
-            <p className="bio-report-context">Valores registrados para cada item, incluindo itens que não compõem os indicadores do painel.</p>
-            <div className="table-wrap bio-table-wrap">
-              <table className="data bio-table">
-                <thead><tr><th>Fazenda</th><th>Talhão</th><th>Data</th><th>Ponto</th><th>Variedade</th><th>Cód. item</th><th>Item</th><th>Valor</th><th>Qtd. colmos</th><th>Usuário</th></tr></thead>
-                <tbody>{lancamentosFiltrados.map((row) => <tr key={row.id}>
-                  <td>{row.fazendaLabel}</td><td>{row.talhao}</td><td>{dateLabel(row.data)}</td><td>{row.ponto || "—"}</td><td>{row.variedade || "—"}</td><td>{row.item}</td><td>{row.descricao}</td><td>{fmtLancamento(row.valor)}</td><td>{fmtLancamento(row.qtdColmos)}</td><td>{row.usuario || "—"}</td>
-                </tr>)}{!lancamentosFiltrados.length ? <tr><td colSpan={10}>Nenhum lançamento encontrado para os filtros selecionados.</td></tr> : null}</tbody>
               </table>
             </div>
           </section>
