@@ -26,7 +26,6 @@ type Linha = {
   valorEntrada: number;
   valorSaida: number;
   saldo: number;
-  pctSaida: number | null;
   materiais: MaterialEntradaSaidaItem[];
 };
 
@@ -55,16 +54,6 @@ function fmtQty(n: number | null | undefined) {
   return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 }).format(n);
 }
 
-function fmtPct(n: number | null | undefined) {
-  if (n == null || !Number.isFinite(n)) return "—";
-  return `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(n)}%`;
-}
-
-function pctSaida(entrada: number, saida: number) {
-  if (!(entrada > 0)) return null;
-  return Math.round((saida / entrada) * 1000) / 10;
-}
-
 function mergeItem(prev: MaterialEntradaSaidaItem, add: MaterialEntradaSaidaItem): MaterialEntradaSaidaItem {
   const qtdeEntrada = prev.qtdeEntrada + add.qtdeEntrada;
   const qtdeSaida = prev.qtdeSaida + add.qtdeSaida;
@@ -81,7 +70,7 @@ function mergeItem(prev: MaterialEntradaSaidaItem, add: MaterialEntradaSaidaItem
 }
 
 function agruparItens(itens: MaterialEntradaSaidaItem[], agrupar: Agrupar): Linha[] {
-  const grupos = new Map<string, { linha: Omit<Linha, "materiais" | "saldo" | "pctSaida">; mats: Map<string, MaterialEntradaSaidaItem> }>();
+  const grupos = new Map<string, { linha: Omit<Linha, "materiais" | "saldo">; mats: Map<string, MaterialEntradaSaidaItem> }>();
   for (const item of itens) {
     const key =
       agrupar === "objeto"
@@ -120,7 +109,6 @@ function agruparItens(itens: MaterialEntradaSaidaItem[], agrupar: Agrupar): Linh
     return {
       ...linha,
       saldo: linha.valorEntrada - linha.valorSaida,
-      pctSaida: pctSaida(linha.valorEntrada, linha.valorSaida),
       materiais,
     };
   });
@@ -314,7 +302,6 @@ export function MaterialsEntradaSaidaReport() {
                   <th className="num">Valor entrada</th>
                   <th className="num">Valor saída</th>
                   <th className="num">Saldo</th>
-                  <th className="num">% saída</th>
                 </tr>
               </thead>
               <tbody>
@@ -353,7 +340,6 @@ export function MaterialsEntradaSaidaReport() {
                         <td className={`num ${row.saldo < 0 ? "var-over" : row.saldo > 0 ? "var-under" : ""}`}>
                           {fmtMoney(row.saldo)}
                         </td>
-                        <td className="num">{fmtPct(row.pctSaida)}</td>
                       </tr>,
                     ];
                     if (mostrarMateriais) {
@@ -378,7 +364,6 @@ export function MaterialsEntradaSaidaReport() {
                             <td className={`num ${item.diferenca < 0 ? "var-over" : item.diferenca > 0 ? "var-under" : ""}`}>
                               {fmtMoney(item.diferenca)}
                             </td>
-                            <td className="num">—</td>
                           </tr>,
                         );
                       }
@@ -387,7 +372,7 @@ export function MaterialsEntradaSaidaReport() {
                   })
                 ) : (
                   <tr>
-                    <td className="left" colSpan={8}>
+                    <td className="left" colSpan={7}>
                       Nenhum movimento no período e tipo selecionados.
                     </td>
                   </tr>
@@ -411,9 +396,6 @@ export function MaterialsEntradaSaidaReport() {
                     </td>
                     <td className={`num ${data.totais.saldo < 0 ? "var-over" : data.totais.saldo > 0 ? "var-under" : ""}`}>
                       <strong>{fmtMoney(data.totais.saldo)}</strong>
-                    </td>
-                    <td className="num">
-                      <strong>{fmtPct(data.totais.pctSaida)}</strong>
                     </td>
                   </tr>
                 ) : null}

@@ -3296,9 +3296,18 @@ html[data-theme="dark"] .ctt-dashboard .ctt-table td { color: #10233e; border-co
   }
   .mat-es-report { page: entrada-saida-retrato; }
   .mat-es-report table.data.mat-es { width: 100%; table-layout: fixed; }
+  .mat-es-report table.data.mat-es th:nth-child(1) { width: 9%; }
+  .mat-es-report table.data.mat-es th:nth-child(2) { width: 42%; }
+  .mat-es-report table.data.mat-es th:nth-child(3),
+  .mat-es-report table.data.mat-es th:nth-child(4) { width: 8%; }
+  .mat-es-report table.data.mat-es th:nth-child(5),
+  .mat-es-report table.data.mat-es th:nth-child(6),
+  .mat-es-report table.data.mat-es th:nth-child(7) { width: 11%; }
   .mat-es-report table.data.mat-es th,
-  .mat-es-report table.data.mat-es td { padding: 3px 2px; font-size: 7px; white-space: normal; overflow-wrap: anywhere; }
-  .mat-es-report table.data.mat-es tr.mat-es-item td.left { padding-left: 8px; }
+  .mat-es-report table.data.mat-es td,
+  .mat-es-report table.data.mat-es tr.mat-es-item td { padding: 3px 2px; font-size: 7px; line-height: 1.25; white-space: normal; overflow-wrap: break-word; }
+  .mat-es-report table.data.mat-es td.num { white-space: nowrap; }
+  .mat-es-report table.data.mat-es tr.mat-es-item td.left { padding-left: 6px; }
   @page {
     size: A4 landscape;
     margin: 8mm;
