@@ -298,7 +298,7 @@ export function MaterialsEntradaSaidaReport() {
             </div>
             <div className="kpi">
               <span>Saldo (entrada − saída)</span>
-              <strong className={data.totais.saldo < 0 ? "var-over" : data.totais.saldo > 0 ? "var-under" : ""}>
+              <strong>
                 {fmtMoney(data.totais.saldo)}
               </strong>
             </div>
