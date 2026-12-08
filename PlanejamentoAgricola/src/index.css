@@ -719,6 +719,10 @@ table.data.mat-es tr.mat-es-group td {
   font-weight: 700;
   background: var(--head);
 }
+table.data.mat-es.mat-es-hide-items tr.mat-es-group td {
+  background: #fff !important;
+  color: #172b42 !important;
+}
 table.data.mat-es tr.mat-es-item td {
   font-size: 12px;
 }
