@@ -139,7 +139,7 @@ export async function relatorioMaterialEntradaSaida(filtros: {
            WHERE sc.cod_almoxarifado = 2
              AND sc.cod_objetocusto IN (${objetosSql})
              AND NVL(sc.situacao, ' ') <> 'C'
-             AND NVL(m.cod_familia, 0) <> 1
+             AND NVL(m.cod_familia, 0) NOT IN (1, 46, 47, 48, 49, 50, 51, 54, 61)
              AND ie.nroc IS NOT NULL
              AND EXTRACT(YEAR FROM NVL(ie.dataentrada_seq, sc.data)) >= EXTRACT(YEAR FROM SYSDATE) - 4
              AND (:dataInicio IS NULL OR TRUNC(NVL(ie.dataentrada_seq, sc.data)) >= TO_DATE(:dataInicio, 'YYYY-MM-DD'))
@@ -171,7 +171,7 @@ export async function relatorioMaterialEntradaSaida(filtros: {
             ) h ON 1 = 1
            WHERE r.dataretirada IS NOT NULL
              AND r.data_canc IS NULL
-             AND NVL(m.cod_familia, 0) <> 1
+             AND NVL(m.cod_familia, 0) NOT IN (1, 46, 47, 48, 49, 50, 51, 54, 61)
              AND EXTRACT(YEAR FROM r.dataretirada) >= EXTRACT(YEAR FROM SYSDATE) - 4
              AND (:dataInicio IS NULL OR TRUNC(r.dataretirada) >= TO_DATE(:dataInicio, 'YYYY-MM-DD'))
              AND (:dataFim IS NULL OR TRUNC(r.dataretirada) <= TO_DATE(:dataFim, 'YYYY-MM-DD'))
