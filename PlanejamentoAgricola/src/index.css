@@ -3290,6 +3290,15 @@ html[data-theme="dark"] .ctt-dashboard .ctt-table td { color: #10233e; border-co
 @media (max-width: 850px) { .ctt-grid { grid-template-columns: 1fr; }.ctt-grid-span { grid-column: auto; }.ctt-dashboard__hero { align-items: flex-start; flex-direction: column; }.ctt-chart { height: 230px; } }
 
 @media print {
+  @page entrada-saida-retrato {
+    size: A4 portrait;
+    margin: 8mm;
+  }
+  .mat-es-report { page: entrada-saida-retrato; }
+  .mat-es-report table.data.mat-es { width: 100%; table-layout: fixed; }
+  .mat-es-report table.data.mat-es th,
+  .mat-es-report table.data.mat-es td { padding: 3px 2px; font-size: 7px; white-space: normal; overflow-wrap: anywhere; }
+  .mat-es-report table.data.mat-es tr.mat-es-item td.left { padding-left: 8px; }
   @page {
     size: A4 landscape;
     margin: 8mm;
