@@ -3,6 +3,7 @@ export type MotoristaPeriodoConfig = {
   matricula: string;
   nome: string;
   dataInicio?: string;
+  dataFim?: string;
 };
 
 export type EquipamentoPeriodoConfig = {
@@ -42,7 +43,7 @@ function pessoa(value: unknown): MotoristaPeriodoConfig | null {
   const matricula = String(row.matricula ?? "").trim();
   const nome = String(row.nome ?? "").trim();
   if (!id && !matricula && !nome) return null;
-  return { id: id || uid("mot"), matricula, nome, ...(row.dataInicio ? { dataInicio: String(row.dataInicio) } : {}) };
+  return { id: id || uid("mot"), matricula, nome, ...(row.dataInicio ? { dataInicio: String(row.dataInicio) } : {}), ...(row.dataFim ? { dataFim: String(row.dataFim) } : {}) };
 }
 
 export function normalizarGruposPeriodo(value: unknown): GrupoMotoristaPeriodo[] {

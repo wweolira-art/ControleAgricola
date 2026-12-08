@@ -782,7 +782,7 @@ export function MotoristasCanavieirosSection({
       if (!origem.grupos.length) throw new Error("O período selecionado não possui motoristas para copiar.");
       const salvos = await persistirPeriodo(dataInicio, dataFim, origem.grupos.map((grupo) => ({
         ...grupo,
-        folguistas: grupo.folguistas.map((folguista) => ({ ...folguista, dataInicio: "" })),
+        folguistas: grupo.folguistas.map((folguista) => ({ ...folguista, dataInicio: "", dataFim: "" })),
       })));
       savedJson.current = JSON.stringify(salvos);
       periodRef.current = { dataInicio, dataFim };
@@ -821,6 +821,11 @@ export function MotoristasCanavieirosSection({
 
   const exportarExcel = () => {
     setExportError(null);
+    const periodoInvalido = grupos.flatMap((grupo) => grupo.folguistas).find((folguista) => folguista.dataInicio && folguista.dataFim && folguista.dataFim < folguista.dataInicio);
+    if (periodoInvalido) {
+      setExportError(`A data final de ${periodoInvalido.nome || periodoInvalido.matricula || "um folguista"} é anterior à data inicial.`);
+      return;
+    }
     const semReferencia = grupos.flatMap((grupo) => grupo.equipamentos)
       .filter((eq) => !caminhaoFinanceiro(eq.equipTag)).map((eq) => eq.equipTag || "sem identificação");
     if (semReferencia.length) {
@@ -848,6 +853,7 @@ export function MotoristasCanavieirosSection({
           matricula: folguista.matricula,
           nome: folguista.nome,
           dataInicio: folguista.dataInicio,
+          dataFim: folguista.dataFim,
         })),
         equipamentos: grupo.equipamentos.map((eq) => ({
           equipTag: eq.equipTag,
@@ -1115,7 +1121,7 @@ export function MotoristasCanavieirosSection({
                       <th>FROTA</th>
                       <th>MATRICULA</th>
                       <th>MOTORISTA</th>
-                      <th>INÍCIO FOLGUISTA</th>
+                      <th>PERÍODO FOLGUISTA</th>
                       <th>PRODUÇÃO (TON)</th>
                       <th>%</th>
                       <th>VALOR TOTAL</th>
@@ -1319,7 +1325,7 @@ export function MotoristasCanavieirosSection({
                             className="no-print"
                             aria-label={`Data de início de ${folguista.nome || folguista.matricula || "folguista"}`}
                             min={dataInicio}
-                            max={dataFim}
+                            max={folguista.dataFim || dataFim}
                             value={folguista.dataInicio || ""}
                             onChange={(e) => updateGrupo(grupo.id, (atual) => ({
                               ...atual,
@@ -1328,8 +1334,11 @@ export function MotoristasCanavieirosSection({
                               ),
                             }))}
                           />
-                          <span className="no-print">{diasFolguista(dataInicio, dataFim, folguista.dataInicio)} dia(s)</span>
-                          <span className="print-only">{folguista.dataInicio ? new Date(`${folguista.dataInicio}T12:00:00`).toLocaleDateString("pt-BR") : "Período inteiro"}</span>
+                          <input type="date" className="no-print" aria-label={`Data final de ${folguista.nome || folguista.matricula || "folguista"}`}
+                            min={folguista.dataInicio || dataInicio} max={dataFim} value={folguista.dataFim || ""}
+                            onChange={(e) => updateGrupo(grupo.id, (atual) => ({ ...atual, folguistas: (atual.folguistas?.length ? atual.folguistas : folguistas).map((item) => item.id === folguista.id ? { ...item, dataFim: e.target.value } : item) }))} />
+                          <span className="no-print">{diasFolguista(dataInicio, dataFim, folguista.dataInicio, folguista.dataFim)} dia(s)</span>
+                          <span className="print-only">{labelPeriodo(folguista.dataInicio || dataInicio, folguista.dataFim || dataFim)}</span>
                         </td>
                         <td className="num"></td>
                         <td className="num">{folguistaIndex === 0 ? fmtPct(grupo.folguistaPercentual) : ""}</td>

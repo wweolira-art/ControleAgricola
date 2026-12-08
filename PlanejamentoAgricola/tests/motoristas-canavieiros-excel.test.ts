@@ -21,7 +21,42 @@ test("folguistas recebem o valor diário pelos dias ativos no período", () => {
   assert.equal(diasFolguista(inicio, fim), 30);
   assert.equal(diasFolguista(inicio, fim, "2026-11-21"), 10);
   assert.equal(diasFolguista(inicio, fim, "2026-11-24"), 7);
+  assert.equal(diasFolguista(inicio, fim, "2026-11-01", "2026-11-20"), 20);
+  assert.equal(diasFolguista(inicio, fim, "2026-11-21", "2026-11-20"), 0);
   assert.deepEqual(ratearFolguistas(3630.28, inicio, fim, [{ dataInicio: "2026-11-21" }]), [3630.28]);
+});
+
+test("planilha reúne o folguista ao caminhão pela matrícula sem referência circular", () => {
+  const workbook = buildMotoristasCanavieirosWorkbook({
+    dataInicio: "2026-11-01", dataFim: "2026-11-30",
+    equipamentos: [{ equipTag: "3022", frota: "3022", toneladaColhida: 100, fazendas: [{ fazenda: "A", producao: 100, raio: 1, preco: 10 }] }],
+    grupos: [{ folguistaPercentual: 20, equipamentos: [{ equipTag: "3022", percentual: 40, producao: 100, totalFinanceiro: 1000, lookupTags: ["3022"], motoristas: [{ matricula: "3816", nome: "ROBERIO" }] }],
+      folguistas: [{ matricula: "3816", nome: "ROBERIO", dataInicio: "2026-11-01", dataFim: "2026-11-20" }, { matricula: "10", nome: "OUTRO" }] }],
+  });
+  const rows = parseXmlGrid(workbook.xml);
+  const motorista = rows.findIndex((row) => row.some((cell) => cell.value === "ROBERIO")) + 1;
+  assert.equal(rows.filter((row) => row.some((cell) => cell.value === "ROBERIO")).length, 1);
+  assert.equal(cents(evaluate(rows)(motorista, 6)), 440);
+  const outro = rows.findIndex((row) => row.some((cell) => cell.value === "OUTRO")) + 1;
+  assert.equal(cents(evaluate(rows)(outro, 6)), 60);
+  const total = rows.findIndex((row) => row.some((cell) => cell.value === "TOTAL GERAL")) + 1;
+  assert.equal(cents(evaluate(rows)(total, 6)), 500);
+});
+
+test("transfere o folguista entre grupos e conserva o total geral", () => {
+  const equipamento = (tag: string) => ({ equipTag: tag, frota: tag, toneladaColhida: 100, fazendas: [{ fazenda: `F${tag}`, producao: 100, raio: 1, preco: 10 }] });
+  const grupoEquipamento = (tag: string, matricula: string) => ({ equipTag: tag, percentual: 40, producao: 100, totalFinanceiro: 1000, lookupTags: [tag], motoristas: [{ matricula, nome: `M${matricula}` }] });
+  const workbook = buildMotoristasCanavieirosWorkbook({ dataInicio: "2026-11-01", dataFim: "2026-11-30", equipamentos: [equipamento("1"), equipamento("2")], grupos: [
+    { equipamentos: [grupoEquipamento("1", "3816")], folguistas: [], folguistaPercentual: 0 },
+    { equipamentos: [grupoEquipamento("2", "22")], folguistas: [{ matricula: "3816", nome: "M3816", dataFim: "2026-11-20" }], folguistaPercentual: 20 },
+  ] });
+  const rows = parseXmlGrid(workbook.xml);
+  const valueAt = evaluate(rows);
+  const motorista = rows.findIndex((row) => row.some((cell) => cell.value === "M3816")) + 1;
+  const total = rows.findIndex((row) => row.some((cell) => cell.value === "TOTAL GERAL")) + 1;
+  assert.equal(cents(valueAt(motorista, 6)), 500);
+  assert.equal(cents(valueAt(total, 6)), 900);
+  assert.equal(cents(Number(cellAt(rows, total, 6)?.value)), 900);
 });
 
 test("rateio pelos dias fecha o total dos folguistas", () => {
