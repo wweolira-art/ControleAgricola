@@ -4,7 +4,7 @@ import { groupContractAlerts, formatContractGroup, type ContractForAlert } from 
 import { splitContractAlertBatches } from "./contract-alert-batches.js";
 
 const contrato = (id: number, changes: Partial<ContractForAlert> = {}): ContractForAlert => ({
-  id, contratoJatoba: `J${id}`, codigoUnico: `E${id}`, empresa: "Empresa & Cia",
+  id, gef: "1234", contratoJatoba: `J${id}`, codigoUnico: `E${id}`, empresa: "Empresa & Cia",
   cpfCnpj: "123", nascimentoEmail: "email@exemplo.com", fazendaLocal: "Fazenda A", prioridade: "normal", ...changes,
 });
 
@@ -12,9 +12,22 @@ test("agrupa dados comuns sem perder a associação entre os contratos", () => {
   const groups = groupContractAlerts([contrato(1), contrato(2), contrato(3, { fazendaLocal: "Fazenda B" })]);
   assert.deepEqual(groups.map((group) => group.contratos.map((item) => item.id)), [[1, 2, 3]]);
   const text = formatContractGroup(groups[0]);
+  assert.match(text, /^<b>GEF:<\/b> 1234\n<b>CPF\/CNPJ:<\/b>/);
   assert.equal((text.match(/Empresa &amp; Cia/g) ?? []).length, 1);
   assert.match(text, /J1[\s\S]*E1[\s\S]*J2[\s\S]*E2/);
   assert.match(text, /J3[\s\S]*Fazenda B/);
+});
+
+test("exibe o GEF de cada contrato quando os valores são diferentes", () => {
+  const text = formatContractGroup(groupContractAlerts([contrato(1, { gef: "111" }), contrato(2, { gef: "222" })])[0]);
+  assert.match(text, /J1[^\n]*\n\s+GEF: 111/);
+  assert.match(text, /J2[^\n]*\n\s+GEF: 222/);
+});
+
+test("mostra fazenda e prioridade junto de cada contrato mesmo quando iguais", () => {
+  const text = formatContractGroup(groupContractAlerts([contrato(430), contrato(431)])[0]);
+  assert.match(text, /<b>Contratos:<\/b>\n• Jatobá: J430 \| Equatorial: E430\n  Fazenda\/Local: Fazenda A\n  Prioridade: normal\n• Jatobá: J431 \| Equatorial: E431\n  Fazenda\/Local: Fazenda A\n  Prioridade: normal/);
+  assert.equal((text.match(/<b>Empresa:<\/b>/g) ?? []).length, 1);
 });
 
 test("agrupa CPF formatado ou sem pontuação e preserva valores diferentes", () => {

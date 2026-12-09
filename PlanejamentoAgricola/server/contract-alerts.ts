@@ -20,7 +20,7 @@ export async function sendDueContractVerificationAlerts() {
 
   const today = contractToday();
   const [year, month, day] = today.split("-");
-  const all = db.prepare(`SELECT id, contrato_jatoba, empresa, codigo_unico, cpf_cnpj, nascimento_email, fazenda_local, prioridade, emissao
+  const all = db.prepare(`SELECT id, gef, contrato_jatoba, empresa, codigo_unico, cpf_cnpj, nascimento_email, fazenda_local, prioridade, emissao
                             FROM contract_controls`).all() as Array<Record<string, unknown>>;
   const lastSentForContract = db.prepare("SELECT sent_at FROM contract_verification_alerts WHERE contract_id = ? AND competencia = ?");
   const due: ContractForAlert[] = all
@@ -34,6 +34,7 @@ export async function sendDueContractVerificationAlerts() {
     })
     .map((row) => ({
       id: Number(row.id),
+      gef: String(row.gef ?? ""),
       contratoJatoba: String(row.contrato_jatoba ?? ""),
       empresa: String(row.empresa ?? ""),
       codigoUnico: String(row.codigo_unico ?? ""),

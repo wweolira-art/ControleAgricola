@@ -1,5 +1,6 @@
 export type ContractForAlert = {
   id: number;
+  gef: string;
   contratoJatoba: string;
   empresa: string;
   codigoUnico: string;
@@ -18,13 +19,14 @@ function escapeHtml(value: unknown) {
 export function formatContractGroup(group: ContractAlertGroup) {
   const first = group.contratos[0];
   const campos = [
-    ["Nascimento/E-mail", "nascimentoEmail"], ["Empresa", "empresa"],
+    ["GEF", "gef"], ["Nascimento/E-mail", "nascimentoEmail"], ["Empresa", "empresa"],
     ["Fazenda/Local", "fazendaLocal"], ["Prioridade", "prioridade"],
   ] as const;
-  const shared = new Set(campos.filter(([, key]) => group.contratos.every((contract) => contract[key].trim() === first[key].trim())).map(([, key]) => key));
-  const table = [`<b>CPF/CNPJ:</b> ${escapeHtml(first.cpfCnpj.trim() || "Não informado")}`];
+  const shared = new Set(campos.filter(([, key]) => key !== "fazendaLocal" && key !== "prioridade" && group.contratos.every((contract) => contract[key].trim() === first[key].trim())).map(([, key]) => key));
+  const gefComum = shared.has("gef") ? first.gef.trim() : "";
+  const table = [`<b>GEF:</b>${gefComum ? ` ${escapeHtml(gefComum)}` : ""}`, `<b>CPF/CNPJ:</b> ${escapeHtml(first.cpfCnpj.trim() || "Não informado")}`];
   for (const [label, key] of campos) {
-    if (shared.has(key) && first[key].trim()) table.push(`<b>${label}:</b> ${escapeHtml(first[key])}`);
+    if (key !== "gef" && shared.has(key) && first[key].trim()) table.push(`<b>${label}:</b> ${escapeHtml(first[key])}`);
   }
   table.push("\n<b>Contratos:</b>");
   for (const contract of group.contratos) {
