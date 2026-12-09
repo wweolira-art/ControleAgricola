@@ -2,17 +2,7 @@ import { db } from "./db.js";
 import { refreshContractEmissions } from "./contracts.js";
 import { contractToday, contractScheduledDate as scheduledDate, contractNeedsAlert } from "../src/lib/contract-alert-status.js";
 import { splitContractAlertBatches } from "./contract-alert-batches.js";
-
-type ContractForAlert = {
-  id: number;
-  contratoJatoba: string;
-  empresa: string;
-  codigoUnico: string;
-  nascimentoEmail: string;
-  cpfCnpj: string;
-  fazendaLocal: string;
-  prioridade: "alta" | "media" | "normal";
-};
+import { groupContractAlerts, formatContractGroup, type ContractForAlert } from "./contract-alert-grouping.js";
 
 const ALERT_INTERVAL_MS = 20 * 60 * 1000;
 
@@ -21,33 +11,6 @@ function telegramSettings() {
   const rawChatIds = process.env.TELEGRAM_CHAT_IDS ?? process.env.TELEGRAM_CHAT_ID ?? "";
   const chatIds = [...new Set(rawChatIds.split(/[,;\s]+/).map((value) => value.trim()).filter(Boolean))];
   return token && chatIds.length ? { token, chatIds } : null;
-}
-
-function escapeTelegramHtml(value: unknown) {
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
-function formatContract(contract: ContractForAlert) {
-  const prioridade = contract.prioridade === "alta" ? "🔴 Alta" : contract.prioridade === "media" ? "🟡 Média" : "🔵 Normal";
-  const rows = [
-    ["Prioridade", prioridade],
-    ["Contrato Jatobá", contract.contratoJatoba],
-    ["Empresa", contract.empresa],
-    ["Contrato Equatorial", contract.codigoUnico],
-    ["CPF/CNPJ", contract.cpfCnpj],
-    ["Nascimento/E-mail", contract.nascimentoEmail],
-    ["Fazenda/Local", contract.fazendaLocal],
-  ].filter(([, value]) => Boolean(String(value ?? "").trim()));
-  const width = 19;
-  const table = [
-    "CAMPO".padEnd(width) + " │ INFORMAÇÃO",
-    "─".repeat(width) + "─┼─" + "─".repeat(23),
-    ...rows.map(([label, value]) => `${label.padEnd(width)} │ ${escapeTelegramHtml(value)}`),
-  ];
-  return `<pre>${table.join("\n")}</pre>`;
 }
 
 export async function sendDueContractVerificationAlerts() {
@@ -60,7 +23,7 @@ export async function sendDueContractVerificationAlerts() {
   const all = db.prepare(`SELECT id, contrato_jatoba, empresa, codigo_unico, cpf_cnpj, nascimento_email, fazenda_local, prioridade, emissao
                             FROM contract_controls`).all() as Array<Record<string, unknown>>;
   const lastSentForContract = db.prepare("SELECT sent_at FROM contract_verification_alerts WHERE contract_id = ? AND competencia = ?");
-  const due = all
+  const due: ContractForAlert[] = all
     .filter((row) => {
       const date = scheduledDate(row.emissao);
       // O aviso começa no próprio dia da data de emissão configurada.
@@ -88,7 +51,7 @@ export async function sendDueContractVerificationAlerts() {
   ].join("\n");
   const save = db.prepare(`INSERT INTO contract_verification_alerts (contract_id, competencia, sent_at) VALUES (?, ?, ?)
                            ON CONFLICT(contract_id, competencia) DO UPDATE SET sent_at = excluded.sent_at`);
-  for (const batch of splitContractAlertBatches(due, header, formatContract)) {
+  for (const batch of splitContractAlertBatches(groupContractAlerts(due), header, formatContractGroup)) {
     for (const chatId of telegram.chatIds) {
       const response = await fetch(`https://api.telegram.org/bot${telegram.token}/sendMessage`, {
         method: "POST",
@@ -98,7 +61,7 @@ export async function sendDueContractVerificationAlerts() {
       if (!response.ok) throw new Error(`Telegram retornou ${response.status}: ${await response.text()}`);
     }
     const sentAt = new Date().toISOString();
-    db.transaction(() => batch.items.forEach((contract) => {
+    db.transaction(() => batch.items.flatMap((group) => group.contratos).forEach((contract) => {
       const date = scheduledDate(all.find((row) => Number(row.id) === contract.id)?.emissao);
       if (date) save.run(contract.id, date, sentAt);
     }))();
