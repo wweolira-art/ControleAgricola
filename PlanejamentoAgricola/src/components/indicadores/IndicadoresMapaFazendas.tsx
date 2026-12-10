@@ -188,15 +188,19 @@ function statusLabel(status: IndicadoresMapaAreaStatus | null | undefined) {
   return AREA_STATUS_META[status].label;
 }
 
+type MapaVisao = "insumos" | "entomologia" | "irrigacao" | "compactacao" | "aviacao";
+
 export function IndicadoresMapaFazendas({ initialSubPath }: { initialSubPath?: string[] } = {}) {
-  const [view, setView] = useState(initialSubPath?.[0] === "aplicacao-aerea" ? "aviacao" : "fazendas");
+  const [view, setView] = useState<MapaVisao>(initialSubPath?.[0] === "aplicacao-aerea" ? "aviacao" : initialSubPath?.[0] === "compactacao-solo" ? "compactacao" : "insumos");
   return <div><nav className="kind-toggle no-print" aria-label="Visões do mapa de fazendas">
-    <button type="button" className={`btn${view === "fazendas" ? " primary" : ""}`} onClick={() => setView("fazendas")}>Mapa fazendas</button>
-    <button type="button" className={`btn${view === "aviacao" ? " primary" : ""}`} onClick={() => setView("aviacao")}>Aplicação aérea</button>
-  </nav>{view === "aviacao" ? <MapaAviacao /> : <MapaFazendasPrincipal initialSubPath={initialSubPath} />}</div>;
+    {([
+      ["insumos", "Insumos"], ["entomologia", "Entomologia"], ["irrigacao", "Irrigação"],
+      ["compactacao", "Compactação do solo"], ["aviacao", "Aplicação aérea"],
+    ] as const).map(([id, label]) => <button key={id} type="button" className={`btn${view === id ? " primary" : ""}`} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}
+  </nav>{view === "aviacao" ? <MapaAviacao /> : <MapaFazendasPrincipal initialSubPath={initialSubPath} view={view} />}</div>;
 }
 
-function MapaFazendasPrincipal({ initialSubPath }: { initialSubPath?: string[] } = {}) {
+function MapaFazendasPrincipal({ initialSubPath, view }: { initialSubPath?: string[]; view: Exclude<MapaVisao, "aviacao"> }) {
   const openCompactacao = initialSubPath?.[0] === "compactacao-solo";
   const initialFrom = openCompactacao && /^\d{4}-\d{2}-\d{2}$/.test(initialSubPath?.[1] ?? "") ? initialSubPath![1] : undefined;
   const initialTo = openCompactacao && /^\d{4}-\d{2}-\d{2}$/.test(initialSubPath?.[2] ?? "") ? initialSubPath![2] : undefined;
@@ -207,10 +211,10 @@ function MapaFazendasPrincipal({ initialSubPath }: { initialSubPath?: string[] }
   const defaults = useMemo(() => safraDefaultRange(safra?.code), [safra?.code]);
   const [dataInicio, setDataInicio] = useState(initialFrom ?? defaults.from);
   const [dataFim, setDataFim] = useState(initialTo ?? defaults.to);
-  const [areasAplicadas, setAreasAplicadas] = useState(!openCompactacao);
-  const [entomologico, setEntomologico] = useState(false);
-  const [irrigacao, setIrrigacao] = useState(false);
-  const [compactacao, setCompactacao] = useState(openCompactacao);
+  const areasAplicadas = view === "insumos";
+  const entomologico = view === "entomologia";
+  const irrigacao = view === "irrigacao";
+  const compactacao = view === "compactacao";
   const [compactacaoData, setCompactacaoData] = useState<CompactacaoData | null>(null);
   const [compactacaoProfundidade, setCompactacaoProfundidade] = useState("");
   const [compactacaoFazenda, setCompactacaoFazenda] = useState(openCompactacao && initialSubPath?.[3] !== "todas" ? initialSubPath?.[3] ?? "" : "");
@@ -236,6 +240,15 @@ function MapaFazendasPrincipal({ initialSubPath }: { initialSubPath?: string[] }
   const [loadingNextActivity, setLoadingNextActivity] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const loadSeq = useRef(0);
+
+  useEffect(() => {
+    setAutoActivities(false);
+    setSideOpen(true);
+    setSelectedFeature(null);
+    setSelectedCod("all");
+    setFocusUid(null);
+    setFocusCodFazenda(null);
+  }, [view]);
 
   useEffect(() => {
     let disposed = false;
@@ -805,66 +818,8 @@ function MapaFazendasPrincipal({ initialSubPath }: { initialSubPath?: string[] }
           <div className="mapa-explorer-heading">
             <span>EXPLORAR</span>
             <h2>Mapa fazendas</h2>
-            <p>Selecione as camadas e explore os talhões.</p>
+            <p>Ajuste os filtros para explorar os talhões.</p>
           </div>
-          <label className="indicadores-mapa-toggle">
-            <input
-              type="checkbox"
-              checked={areasAplicadas}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                setAreasAplicadas(checked);
-                if (checked) {
-                  setCompactacao(false);
-                  setEntomologico(false);
-                  setIrrigacao(false);
-                }
-              }}
-            />
-            <span>Insumos</span>
-          </label>
-          <label className="indicadores-mapa-toggle">
-            <input
-              type="checkbox"
-              checked={entomologico}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                setEntomologico(checked);
-                if (checked) {
-                  setCompactacao(false);
-                  setAreasAplicadas(false);
-                  setIrrigacao(false);
-                }
-              }}
-            />
-            <span>Entomologia</span>
-          </label>
-          <label className="indicadores-mapa-toggle">
-            <input
-              type="checkbox"
-              checked={irrigacao}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                setIrrigacao(checked);
-                if (checked) {
-                  setCompactacao(false);
-                  setAreasAplicadas(false);
-                  setEntomologico(false);
-                }
-              }}
-            />
-            <span>Irrigação</span>
-          </label>
-          <label className="indicadores-mapa-toggle">
-            <input type="checkbox" checked={compactacao} onChange={(event) => {
-              setCompactacao(event.target.checked);
-              if (event.target.checked) {
-                setAreasAplicadas(false); setEntomologico(false); setIrrigacao(false);
-                setAutoActivities(false); setSideOpen(true); setSelectedFeature(null); setSelectedCod("all");
-              }
-            }} />
-            <span>Compactação do solo</span>
-          </label>
           <label className="indicadores-mapa-toggle">
             <input
               type="checkbox"
