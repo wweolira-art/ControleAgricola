@@ -18,6 +18,7 @@ import { ColheitaEntradaMaquina } from "./colheita/ColheitaEntradaMaquina";
 import { ColheitaHorasMaquina } from "./colheita/ColheitaHorasMaquina";
 import { ColheitaLiberacao } from "./colheita/ColheitaLiberacao";
 import { ColheitaPenetrometroImport } from "./colheita/ColheitaPenetrometroImport";
+import { ImportarAviacao } from "./colheita/ImportarAviacao";
 import { ColheitaResumoTransporte } from "./colheita/ColheitaResumoTransporte";
 import { safraDefaultRange } from "./colheita/colheita-utils";
 import { MotoristasCanavieirosSection } from "./indicadores/MotoristasCanavieirosSection";
@@ -34,6 +35,7 @@ export type GestaoColheitaTab =
   | "resumo-transporte"
   | "motoristas-canavieiros"
   | "import-penetrometro"
+  | "import-aviacao"
   | "import";
 
 const TABS: { id: GestaoColheitaTab; label: string }[] = [
@@ -48,6 +50,7 @@ const TABS: { id: GestaoColheitaTab; label: string }[] = [
   { id: "resumo-transporte", label: "Resumo transporte cana" },
   { id: "motoristas-canavieiros", label: "Motoristas canavieiros" },
   { id: "import-penetrometro", label: "Importação penetrômetro" },
+  { id: "import-aviacao", label: "Importar mapa de aviação" },
   { id: "import", label: "Importar planilha" },
 ];
 
@@ -67,6 +70,7 @@ export function GestaoColheitaNativePanel({ tab }: { tab: GestaoColheitaTab }) {
       {tab === "resumo-transporte" ? <ColheitaResumoTransporte /> : null}
       {tab === "motoristas-canavieiros" ? <MotoristasCanavieirosPanel /> : null}
       {tab === "import-penetrometro" ? <ColheitaPenetrometroImport /> : null}
+      {tab === "import-aviacao" ? <ImportarAviacao /> : null}
       {tab === "import" ? <EntradaCanaImport /> : null}
     </>
   );

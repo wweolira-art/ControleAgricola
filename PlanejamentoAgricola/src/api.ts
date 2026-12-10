@@ -4,6 +4,11 @@ import type { LubrificacaoDashboardData } from "./lib/lubrificacao";
 import type { PneuPreco, PneusData, PneusPrecosData, PneusView } from "./lib/pneus";
 import type { ConsumoOleoHidraulicoData } from "./lib/consumo-oleo-hidraulico";
 import type { GrupoMotoristaPeriodo } from "./lib/motoristas-canavieiros-periodos";
+import type { VooFeature, VooImportacao } from "./lib/aviacao-kml";
+
+export type VooAssociacao = { codFazenda: number; codTalhao: number; fazenda: string };
+export type VooAereo = { id: string; arquivo: string; data: string; importadoEm: string; features: Array<VooFeature & { properties: VooFeature["properties"] & { talhoes: VooAssociacao[] } }> };
+export type AviacaoMapaData = { voos: VooAereo[]; geojson: { type: "FeatureCollection"; features: MapaEditorFeature[] } };
 
 export type { ComparativoDisponibilidadeMensal, LubrificacaoDashboardData, ConsumoOleoHidraulicoData };
 const AUTH_STORAGE_KEY = "pa_auth_token";
@@ -2889,6 +2894,8 @@ export type ToolControlData = {
 };
 
 export const api = {
+  importarVooAereo: (body: VooImportacao) => send<{ id: string; data: string; inserido: boolean; aplicacoes: number; semTalhao: number; associacoes: VooAssociacao[] }>("/api/colheita/aviacao/importar", "POST", body),
+  mapaAviacao: (inicio: string, fim: string) => get<AviacaoMapaData>(`/api/indicadores/mapa-fazendas/aviacao?${new URLSearchParams({ inicio, fim })}`),
   getIrrigacaoParametrosEquipamentos: () => get<{ codigo: number; vazao: number; comprimento: number }[]>("/api/indicadores/irrigacao/equipamentos-parametros"),
   salvarIrrigacaoParametrosEquipamento: (codigo: number, body: { vazao: number; comprimento: number }) =>
     send<{ codigo: number; vazao: number; comprimento: number }>(`/api/indicadores/irrigacao/equipamentos-parametros/${codigo}`, "PUT", body),

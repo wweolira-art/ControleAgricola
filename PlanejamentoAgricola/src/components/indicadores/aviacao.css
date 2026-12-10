@@ -1,0 +1,23 @@
+.aviacao-import { padding: 24px; }
+.aviacao-import h3 { margin: 0 0 8px; }
+.aviacao-import p { color: var(--muted); }
+.aviacao-import-actions, .aviacao-toolbar { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; }
+.aviacao-import-actions label, .aviacao-toolbar label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
+.aviacao-result { padding: 14px; margin-top: 14px; border: 1px solid var(--line); border-radius: 8px; }
+.aviacao-result p { margin: 6px 0 0; }
+.aviacao-error { color: #b91c1c; padding: 10px; background: #fff0ef; border-radius: 6px; }
+.aviacao-map-panel { padding: 16px; background: #f6faff; color: #143354; border-radius: 10px; }
+.aviacao-toolbar { padding: 4px 2px 14px; }
+.aviacao-toolbar > div { margin-right: auto; }
+.aviacao-toolbar h3 { margin: 0; }
+.aviacao-toolbar p { margin: 4px 0 0; color: #56708b; font-size: 13px; }
+.aviacao-toolbar input, .aviacao-toolbar select { padding: 8px; border: 1px solid #bfd0e1; border-radius: 6px; color: #143354; background: #fff; }
+.aviacao-legend { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; padding: 10px 12px; background: #eaf2fa; border-radius: 6px 6px 0 0; font-size: 12px; }
+.aviacao-legend span { display: inline-flex; gap: 6px; align-items: center; }
+.aviacao-legend i { width: 14px; height: 10px; display: inline-block; border-radius: 2px; }
+.aviacao-key-farm { background: #e43638; }.aviacao-key-spray { background: #e6d31c; }.aviacao-key-flight { background: #fff; border: 1px solid #aab8c8; }
+.aviacao-map { height: min(72vh, 850px); min-height: 440px; border-radius: 0 0 8px 8px; z-index: 0; }
+.aviacao-empty { padding: 12px; color: #405b78; }
+.aviacao-voos { margin-top: 12px; color: #254b70; font-size: 13px; }
+.aviacao-voos summary { cursor: pointer; font-weight: 700; }
+.aviacao-voos li { margin: 6px 0; }

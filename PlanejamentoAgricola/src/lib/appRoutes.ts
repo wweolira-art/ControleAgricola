@@ -19,6 +19,7 @@ const GESTAO_COLHEITA_TABS = [
   { id: "liberacao-colheita", label: "Liberação de colheita" },
   { id: "resumo-transporte", label: "Resumo transporte cana" },
   { id: "import-penetrometro", label: "Importação penetrômetro" },
+  { id: "import-aviacao", label: "Importar mapa de aviação" },
   { id: "import", label: "Importar planilha" },
 ] as const;
 

@@ -130,6 +130,10 @@ function resolveEditPermission(req: Request): string | string[] | null | undefin
   if (path === "/api/entrada-cana-caminhao/ops") return gestaoColheitaProducaoOperadorPermissions();
   if (path === "/api/resumo-transporte-cana/rateio-produtos") return gestaoColheitaResumoTransportePermissions();
   if (path.startsWith("/api/colheita/penetrometro")) return penetrometroEditPermissions();
+  if (path === "/api/colheita/aviacao/importar") {
+    const group = db.prepare("SELECT id FROM external_site_groups WHERE native_key = ? LIMIT 1").get("gestao-colheita") as { id?: number } | undefined;
+    return group?.id == null ? "nativeTab:gestao-colheita:import-aviacao" : ["nativeTab:gestao-colheita:import-aviacao", siteGroupPermissionKey(group.id)];
+  }
   if (path.startsWith("/api/indicadores/controle-ferramentas")) return ferramentaEditPermissions();
   if (path.startsWith("/api/indicadores/controle-multas")) {
     const group = db.prepare("SELECT id FROM external_site_groups WHERE native_key = ? LIMIT 1").get("indicadores") as { id?: number } | undefined;

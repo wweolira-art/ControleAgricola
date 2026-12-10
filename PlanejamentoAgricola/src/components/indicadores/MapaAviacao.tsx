@@ -1,0 +1,82 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import L from "leaflet";
+import type { GeoJsonObject } from "geojson";
+import { api, type AviacaoMapaData } from "../../api";
+import "./aviacao.css";
+
+export function MapaAviacao() {
+  const [inicio, setInicio] = useState("");
+  const [fim, setFim] = useState("");
+  const [fazenda, setFazenda] = useState("");
+  const [data, setData] = useState<AviacaoMapaData | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const canvas = useRef<HTMLDivElement>(null);
+  const map = useRef<L.Map | null>(null);
+  const layers = useRef<L.LayerGroup | null>(null);
+  async function carregar() {
+    setLoading(true); setError("");
+    try { if (inicio && fim && inicio > fim) throw new Error("A data inicial deve ser anterior à data final."); setData(await api.mapaAviacao(inicio, fim)); }
+    catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { void carregar(); }, []);
+  const fazendas = useMemo(() => {
+    const values = new Map<number, string>();
+    for (const voo of data?.voos ?? []) for (const feature of voo.features) for (const t of feature.properties.talhoes ?? []) values.set(t.codFazenda, t.fazenda || `Fazenda ${t.codFazenda}`);
+    return [...values].sort((a,b) => a[1].localeCompare(b[1], "pt-BR"));
+  }, [data]);
+  useEffect(() => {
+    if (!canvas.current) return;
+    const instance = L.map(canvas.current).setView([-9.8, -36.05], 11);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Esri · OpenStreetMap" }).addTo(instance);
+    map.current = instance;
+    return () => { instance.remove(); map.current = null; };
+  }, []);
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance || !data) return;
+    layers.current?.remove();
+    const group = L.layerGroup().addTo(instance); layers.current = group;
+    const selected = fazenda ? Number(fazenda) : null;
+    const farms = { ...data.geojson, features: data.geojson.features.filter((f) => {
+      const p = f.properties; const code = Number(p.Cod_fazend ?? p.cod_fazend ?? p.cod_fazenda);
+      return Number.isFinite(code) && code > 0 && (!selected || code === selected);
+    }) };
+    const base = L.geoJSON(farms as GeoJsonObject, { style: { color: "#30080a", weight: 1, fillColor: "#e43638", fillOpacity: 0.58 } }).addTo(group);
+    const bounds = L.latLngBounds([]);
+    for (const voo of data.voos) {
+      const applies = voo.features.filter((f) => f.properties.tipo === "aplicacao" && (!selected || f.properties.talhoes.some((t) => t.codFazenda === selected)));
+      const flight = selected && !applies.length ? [] : voo.features.filter((f) => f.properties.tipo === "trajeto");
+      for (const f of [...applies, ...flight]) {
+        const layer = L.geoJSON(f as GeoJsonObject, { style: f.properties.tipo === "trajeto" ? { color: "#fff", weight: 1.5, opacity: 0.9 } : { color: "#f4df27", weight: 1, fillColor: "#e6d31c", fillOpacity: 0.8 } }).addTo(group);
+        if (f.properties.tipo === "aplicacao") {
+          const div = document.createElement("div");
+          div.textContent = `${voo.data.split("-").reverse().join("/")} · ${f.properties.nome} · ${f.properties.talhoes.length ? f.properties.talhoes.map((t) => `${t.fazenda || "Fazenda"} (${t.codFazenda}) — talhão ${t.codTalhao}`).join(", ") : "Talhão não identificado"}`;
+          layer.bindPopup(div);
+        }
+        const b = layer.getBounds(); if (b.isValid()) bounds.extend(b);
+      }
+    }
+    if (!bounds.isValid() && base.getBounds().isValid()) bounds.extend(base.getBounds());
+    if (bounds.isValid()) instance.fitBounds(bounds, { padding: [24, 24], maxZoom: 16 });
+    setTimeout(() => instance.invalidateSize(), 100);
+    return () => { group.remove(); layers.current = null; };
+  }, [data, fazenda]);
+  const count = data?.voos.reduce((sum, voo) => sum + voo.features.filter((f) => f.properties.tipo === "aplicacao" && (!fazenda || f.properties.talhoes.some((t) => t.codFazenda === Number(fazenda)))).length, 0) ?? 0;
+  return <section className="aviacao-map-panel">
+    <div className="aviacao-toolbar"><div><h3>Aplicação aérea</h3><p>Voos e faixas aplicadas sobre os talhões cadastrados.</p></div>
+      <label>De<input type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} /></label><label>Até<input type="date" value={fim} onChange={(e) => setFim(e.target.value)} /></label>
+      <label>Fazenda<select value={fazenda} onChange={(e) => setFazenda(e.target.value)}><option value="">Todas</option>{fazendas.map(([codigo,nome]) => <option key={codigo} value={codigo}>{nome} ({codigo})</option>)}</select></label>
+      <button className="btn primary" disabled={loading} onClick={() => void carregar()}>{loading ? "Consultando…" : "Consultar"}</button></div>
+    {error ? <p className="aviacao-error" role="alert">{error}</p> : null}
+    <div className="aviacao-legend"><span><i className="aviacao-key-farm" />Talhões</span><span><i className="aviacao-key-spray" />Aplicação</span><span><i className="aviacao-key-flight" />Trajeto</span><strong>{data?.voos.length ?? 0} voo(s) · {count} faixa(s)</strong></div>
+    <div ref={canvas} className="aviacao-map" aria-label="Mapa de aplicação aérea" />
+    {data && !data.voos.length ? <p className="aviacao-empty">Nenhum voo importado no período. Importe arquivos em Gestão de colheita.</p> : null}
+    {data?.voos.length ? <details className="aviacao-voos"><summary>Voos importados no período</summary><ul>{data.voos.map((voo) => {
+      const aplicacoes = voo.features.filter((f) => f.properties.tipo === "aplicacao");
+      const semTalhao = aplicacoes.filter((f) => !f.properties.talhoes.length).length;
+      return <li key={voo.id}><strong>{voo.data.split("-").reverse().join("/")}</strong> — {voo.arquivo} · {aplicacoes.length} faixas{semTalhao ? ` · ${semTalhao} sem talhão identificado` : ""}</li>;
+    })}</ul></details> : null}
+  </section>;
+}

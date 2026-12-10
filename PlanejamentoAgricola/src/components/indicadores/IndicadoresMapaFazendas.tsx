@@ -13,6 +13,7 @@ import { filterApplicationFarms } from "../../lib/mapaApplicationFarms";
 import { percentualTocosDanificados } from "../../lib/mapaEntomologia";
 import { COMPACTACAO_PROFUNDIDADES, type CompactacaoData } from "../../lib/compactacaoSolo";
 import { MapaCompactacaoSolo, type CompactacaoMapControls } from "./MapaCompactacaoSolo";
+import { MapaAviacao } from "./MapaAviacao";
 
 type FeatureProps = {
   uid?: string;
@@ -188,6 +189,14 @@ function statusLabel(status: IndicadoresMapaAreaStatus | null | undefined) {
 }
 
 export function IndicadoresMapaFazendas({ initialSubPath }: { initialSubPath?: string[] } = {}) {
+  const [view, setView] = useState(initialSubPath?.[0] === "aplicacao-aerea" ? "aviacao" : "fazendas");
+  return <div><nav className="kind-toggle no-print" aria-label="Visões do mapa de fazendas">
+    <button type="button" className={`btn${view === "fazendas" ? " primary" : ""}`} onClick={() => setView("fazendas")}>Mapa fazendas</button>
+    <button type="button" className={`btn${view === "aviacao" ? " primary" : ""}`} onClick={() => setView("aviacao")}>Aplicação aérea</button>
+  </nav>{view === "aviacao" ? <MapaAviacao /> : <MapaFazendasPrincipal initialSubPath={initialSubPath} />}</div>;
+}
+
+function MapaFazendasPrincipal({ initialSubPath }: { initialSubPath?: string[] } = {}) {
   const openCompactacao = initialSubPath?.[0] === "compactacao-solo";
   const initialFrom = openCompactacao && /^\d{4}-\d{2}-\d{2}$/.test(initialSubPath?.[1] ?? "") ? initialSubPath![1] : undefined;
   const initialTo = openCompactacao && /^\d{4}-\d{2}-\d{2}$/.test(initialSubPath?.[2] ?? "") ? initialSubPath![2] : undefined;
