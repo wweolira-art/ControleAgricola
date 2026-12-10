@@ -2,7 +2,8 @@ import JSZip from "jszip";
 
 export type VooGeometry = { type: "Polygon"; coordinates: number[][][] } | { type: "LineString"; coordinates: number[][] };
 export type VooFeature = { type: "Feature"; properties: { nome: string; tipo: "aplicacao" | "trajeto" }; geometry: VooGeometry };
-export type VooImportacao = { nomeArquivo: string; data: string; dataOriginal?: string; servico?: string; features: VooFeature[] };
+export type DadoTalhaoVoo = { codFazenda: number; codTalhao: number; data: string; servico: string };
+export type VooImportacao = { nomeArquivo: string; data: string; dataOriginal?: string; talhoes?: DadoTalhaoVoo[]; features: VooFeature[] };
 
 function coordenadas(texto: string): number[][] {
   return texto.trim().split(/\s+/).filter(Boolean).map((part) => part.split(",").slice(0, 2).map(Number)).filter((p) => p.length === 2 && p.every(Number.isFinite) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90);

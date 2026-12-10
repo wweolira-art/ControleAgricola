@@ -52,7 +52,7 @@ export function MapaAviacao() {
         const layer = L.geoJSON(f as GeoJsonObject, { style: f.properties.tipo === "trajeto" ? { color: "#fff", weight: 1.5, opacity: 0.9 } : { color: "#f4df27", weight: 1, fillColor: "#e6d31c", fillOpacity: 0.8 } }).addTo(group);
         if (f.properties.tipo === "aplicacao") {
           const div = document.createElement("div");
-          div.textContent = `${voo.data.split("-").reverse().join("/")} · ${voo.servico || "Serviço não informado"} · ${f.properties.nome} · ${f.properties.talhoes.length ? f.properties.talhoes.map((t) => `${t.fazenda || "Fazenda"} (${t.codFazenda}) — talhão ${t.codTalhao}`).join(", ") : "Talhão não identificado"}`;
+          div.textContent = `${f.properties.nome} · ${f.properties.talhoes.length ? f.properties.talhoes.filter((t) => !selected || t.codFazenda === selected).map((t) => `${t.fazenda || "Fazenda"} (${t.codFazenda}) — talhão ${t.codTalhao}: ${t.data.split("-").reverse().join("/")} · ${t.servico || "Serviço não informado"}`).join("; ") : `Talhão não identificado · data do voo: ${voo.data.split("-").reverse().join("/")}`}`;
           layer.bindPopup(div);
         }
         const b = layer.getBounds(); if (b.isValid()) bounds.extend(b);
@@ -76,7 +76,7 @@ export function MapaAviacao() {
     {data?.voos.length ? <details className="aviacao-voos"><summary>Voos importados no período</summary><ul>{data.voos.map((voo) => {
       const aplicacoes = voo.features.filter((f) => f.properties.tipo === "aplicacao");
       const semTalhao = aplicacoes.filter((f) => !f.properties.talhoes.length).length;
-      return <li key={voo.id}><strong>{voo.data.split("-").reverse().join("/")}</strong> — {voo.arquivo} · {voo.servico || "Serviço não informado"} · {aplicacoes.length} faixas{semTalhao ? ` · ${semTalhao} sem talhão identificado` : ""}</li>;
+      return <li key={voo.id}><strong>{voo.arquivo}</strong> · {aplicacoes.length} faixas{semTalhao ? ` · ${semTalhao} sem talhão identificado` : ""}<ul>{voo.talhoes.filter((t) => !fazenda || t.codFazenda === Number(fazenda)).map((t) => <li key={`${t.codFazenda}-${t.codTalhao}`}>{t.fazenda || "Fazenda"} ({t.codFazenda}) — talhão {t.codTalhao} · {t.data.split("-").reverse().join("/")} · {t.servico || "Serviço não informado"}</li>)}</ul></li>;
     })}</ul></details> : null}
   </section>;
 }

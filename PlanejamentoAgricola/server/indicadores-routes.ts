@@ -41,7 +41,7 @@ import { gerarIndicadoresMapaFazendas } from "./indicadores/mapa-fazendas.js";
 import { withOracle, oracleNumber, oracleText } from "./oracle.js";
 import { importMapKmlFeatures, readMapEditor, saveMapFeature } from "./indicadores/mapa-fazendas-editor.js";
 import { carregarCompactacaoSolo } from "./indicadores/compactacao-solo.js";
-import { atualizarVoo, importarVoo, listarVoos, listarVoosParaEdicao } from "./indicadores/aviacao.js";
+import { atualizarVoo, importarVoo, listarVoos, listarVoosParaEdicao, previsualizarVoo } from "./indicadores/aviacao.js";
 import { readBearerToken, verifySessionToken } from "./auth.js";
 import { canConfigureFarmMap, canEditBiometria } from "./permissions.js";
 import {
@@ -246,6 +246,10 @@ export function registerIndicadoresRoutes(app: Express) {
   app.post("/api/colheita/aviacao/importar", (req, res) => {
     if (!verifySessionToken(readBearerToken(req.headers.authorization))) { res.status(401).json({ error: "Sessão inválida." }); return; }
     try { res.json(importarVoo(req.body, db)); } catch (e) { sendError(res, e); }
+  });
+  app.post("/api/colheita/aviacao/preview", (req, res) => {
+    if (!verifySessionToken(readBearerToken(req.headers.authorization))) { res.status(401).json({ error: "Sessão inválida." }); return; }
+    try { res.json(previsualizarVoo(req.body)); } catch (e) { sendError(res, e); }
   });
   app.get("/api/colheita/aviacao/voos", (req, res) => {
     if (!verifySessionToken(readBearerToken(req.headers.authorization))) { res.status(401).json({ error: "Sessão inválida." }); return; }
