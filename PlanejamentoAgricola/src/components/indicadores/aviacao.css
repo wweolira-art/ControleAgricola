@@ -3,6 +3,11 @@
 .aviacao-import p { color: var(--muted); }
 .aviacao-import-actions, .aviacao-toolbar { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; }
 .aviacao-import-actions label, .aviacao-toolbar label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
+.aviacao-edit-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 14px 0; }
+.aviacao-edit-fields strong { flex: 1 1 200px; align-self: center; overflow-wrap: anywhere; }
+.aviacao-edit-fields label { display: grid; gap: 5px; font-size: 13px; font-weight: 700; }
+.aviacao-edit-fields input { min-width: 190px; padding: 8px; border: 1px solid #bfd0e1; border-radius: 6px; color: #143354; background: #fff; }
+.aviacao-saved { margin-top: 28px; }
 .aviacao-result { padding: 14px; margin-top: 14px; border: 1px solid var(--line); border-radius: 8px; }
 .aviacao-result p { margin: 6px 0 0; }
 .aviacao-error { color: #b91c1c; padding: 10px; background: #fff0ef; border-radius: 6px; }

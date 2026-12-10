@@ -2,7 +2,7 @@ import JSZip from "jszip";
 
 export type VooGeometry = { type: "Polygon"; coordinates: number[][][] } | { type: "LineString"; coordinates: number[][] };
 export type VooFeature = { type: "Feature"; properties: { nome: string; tipo: "aplicacao" | "trajeto" }; geometry: VooGeometry };
-export type VooImportacao = { nomeArquivo: string; data: string; features: VooFeature[] };
+export type VooImportacao = { nomeArquivo: string; data: string; dataOriginal?: string; servico?: string; features: VooFeature[] };
 
 function coordenadas(texto: string): number[][] {
   return texto.trim().split(/\s+/).filter(Boolean).map((part) => part.split(",").slice(0, 2).map(Number)).filter((p) => p.length === 2 && p.every(Number.isFinite) && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90);
@@ -32,7 +32,7 @@ export function extrairVooKml(kml: string, nomeArquivo: string): VooImportacao {
     }
   }
   if (!features.some((f) => f.properties.tipo === "aplicacao")) throw new Error("O arquivo não contém polígonos de aplicação.");
-  return { nomeArquivo, data, features };
+  return { nomeArquivo, data, dataOriginal: data, features };
 }
 
 export async function lerArquivoVoo(file: File): Promise<VooImportacao> {

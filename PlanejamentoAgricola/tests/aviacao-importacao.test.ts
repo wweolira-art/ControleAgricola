@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
-import { importarVoo, listarVoos } from "../server/indicadores/aviacao.ts";
+import { atualizarVoo, importarVoo, listarVoos, listarVoosParaEdicao } from "../server/indicadores/aviacao.ts";
 import type { VooImportacao } from "../src/lib/aviacao-kml.ts";
 
 test("grava voo, identifica talhão, evita repetição e filtra por data", () => {
@@ -26,6 +26,25 @@ test("grava voo, identifica talhão, evita repetição e filtra por data", () =>
     assert.equal(lista.voos.length, 1);
     assert.equal(lista.voos[0].features.length, 2);
     assert.equal(listarVoos("2026-10-01", "2026-10-31", db, arquivo).voos.length, 0);
+    atualizarVoo(result.id, { data: "2026-10-02", servico: " Aplicação de adubo " }, db);
+    assert.equal(listarVoosParaEdicao(db)[0].servico, "Aplicação de adubo");
+    assert.equal(listarVoos("2026-09-01", "2026-09-30", db, arquivo).voos.length, 0);
+    assert.equal(listarVoos("2026-10-01", "2026-10-31", db, arquivo).voos[0].servico, "Aplicação de adubo");
+    assert.equal(importarVoo({ ...voo, data: "2026-10-02", dataOriginal: "2026-09-23" }, db, arquivo).inserido, false);
+    assert.throws(() => atualizarVoo(result.id, { data: "2026-02-30", servico: "X" }, db), /Data/);
+    assert.equal(listarVoosParaEdicao(db)[0].data, "2026-10-02");
     assert.throws(() => importarVoo({ ...voo, data: "2026-02-30" }, db, arquivo), /Data/);
   } finally { db.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("adiciona serviço aos voos já existentes sem alterar seus dados", () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec(`CREATE TABLE aviacao_voos (id TEXT PRIMARY KEY, arquivo TEXT NOT NULL, data_voo TEXT NOT NULL, importado_em TEXT NOT NULL, dados_json TEXT NOT NULL);
+      INSERT INTO aviacao_voos VALUES ('antigo', 'voo.kmz', '2026-09-23', '2026-09-24', '[]');`);
+    const rows = listarVoosParaEdicao(db);
+    assert.equal(rows[0].arquivo, "voo.kmz");
+    assert.equal(rows[0].servico, "");
+    assert.equal(rows[0].data, "2026-09-23");
+  } finally { db.close(); }
 });

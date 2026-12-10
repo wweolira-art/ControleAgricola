@@ -7,7 +7,8 @@ import type { GrupoMotoristaPeriodo } from "./lib/motoristas-canavieiros-periodo
 import type { VooFeature, VooImportacao } from "./lib/aviacao-kml";
 
 export type VooAssociacao = { codFazenda: number; codTalhao: number; fazenda: string };
-export type VooAereo = { id: string; arquivo: string; data: string; importadoEm: string; features: Array<VooFeature & { properties: VooFeature["properties"] & { talhoes: VooAssociacao[] } }> };
+export type VooAereo = { id: string; arquivo: string; data: string; servico: string; importadoEm: string; features: Array<VooFeature & { properties: VooFeature["properties"] & { talhoes: VooAssociacao[] } }> };
+export type VooResumo = Pick<VooAereo, "id" | "arquivo" | "data" | "servico" | "importadoEm">;
 export type AviacaoMapaData = { voos: VooAereo[]; geojson: { type: "FeatureCollection"; features: MapaEditorFeature[] } };
 
 export type { ComparativoDisponibilidadeMensal, LubrificacaoDashboardData, ConsumoOleoHidraulicoData };
@@ -2895,6 +2896,8 @@ export type ToolControlData = {
 
 export const api = {
   importarVooAereo: (body: VooImportacao) => send<{ id: string; data: string; inserido: boolean; aplicacoes: number; semTalhao: number; associacoes: VooAssociacao[] }>("/api/colheita/aviacao/importar", "POST", body),
+  listarVoosAereos: () => get<VooResumo[]>("/api/colheita/aviacao/voos"),
+  atualizarVooAereo: (id: string, dados: { data: string; servico: string }) => send<{ id: string; data: string; servico: string }>(`/api/colheita/aviacao/voos/${encodeURIComponent(id)}`, "PUT", dados),
   mapaAviacao: (inicio: string, fim: string) => get<AviacaoMapaData>(`/api/indicadores/mapa-fazendas/aviacao?${new URLSearchParams({ inicio, fim })}`),
   getIrrigacaoParametrosEquipamentos: () => get<{ codigo: number; vazao: number; comprimento: number }[]>("/api/indicadores/irrigacao/equipamentos-parametros"),
   salvarIrrigacaoParametrosEquipamento: (codigo: number, body: { vazao: number; comprimento: number }) =>
