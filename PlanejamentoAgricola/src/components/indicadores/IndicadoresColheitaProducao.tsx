@@ -9,6 +9,7 @@ import {
 } from "../../api";
 import { useApp } from "../../store";
 import { safraDefaultRange } from "../colheita/colheita-utils";
+import { periodoBiometria } from "../../lib/periodo-biometria";
 import { ConsumoCombustivelSection } from "./ConsumoCombustivelSection";
 import { FrotaDisponibilidadeDashboard } from "./FrotaDisponibilidadeDashboard";
 import { QualidadeColheitaSection } from "./QualidadeColheitaSection";
@@ -102,13 +103,21 @@ export function IndicadoresColheitaProducao({
   const [dataInicio, setDataInicio] = useState(defaults.from);
   const [dataFim, setDataFim] = useState(defaults.to);
 
-  useEffect(() => {
-    setDataInicio(defaults.from);
-    setDataFim(defaults.to);
-  }, [defaults.from, defaults.to]);
   const initialSubAba = useMemo(() => subAbaFromPath(initialSubPath), [initialSubPath]);
   const initialDesempenhoView = useMemo(() => desempenhoViewFromPath(initialSubPath), [initialSubPath]);
   const [subAba, setSubAba] = useState<ColheitaSubAba>(initialSubAba ?? "desempenho-producao");
+  useEffect(() => {
+    if (subAba === "qualidade-colheita") return;
+    setDataInicio(defaults.from);
+    setDataFim(defaults.to);
+  }, [defaults.from, defaults.to]);
+
+  useEffect(() => {
+    if (subAba !== "qualidade-colheita") return;
+    const periodo = periodoBiometria();
+    setDataInicio(periodo.inicio);
+    setDataFim(periodo.fim);
+  }, [subAba]);
   const [frotaData, setFrotaData] = useState<IndicadoresColheitaProducaoData | null>(null);
   const [periodData, setPeriodData] = useState<IndicadoresColheitaProducaoData | null>(null);
   const [relatorioDiarioData, setRelatorioDiarioData] = useState<RelatorioDiarioProducaoData | null>(null);
