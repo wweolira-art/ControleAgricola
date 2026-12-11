@@ -2,6 +2,8 @@ import { oracleNumber, oracleText, withOracle } from "../oracle.js";
 import { listarEntradaCanaCaminhao } from "./entrada-cana-caminhao-list.js";
 import { listarEntradaCanaMaquinaList } from "./entrada-cana-maquina-list.js";
 import { ORDS_MAX_ROWS, postOrdsItem, putOrdsItem, scanOrdsCollection, selfHrefFromItem, toNumber, invalidateOrdsPageCache } from "./ords-common.js";
+import { db } from "../db.js";
+import { randomUUID } from "node:crypto";
 
 const DEFAULT_ORDS_URL =
   "https://g58645a2c384a96-bd1.adb.sa-saopaulo-1.oraclecloudapps.com/ords/admin/fazendausina/";
@@ -16,6 +18,33 @@ export interface FazendaUsinaRow {
   codSistema: number | null;
   raio: number | null;
   selfHref?: string | null;
+}
+
+type FazendaUsinaLocal = {
+  chave: string;
+  descricao_usina: string;
+  cod_sistema: number | null;
+  raio: number | null;
+  self_href: string | null;
+};
+
+function mapLocal(row: FazendaUsinaLocal): FazendaUsinaRow {
+  return {
+    descricaoUsina: row.descricao_usina,
+    codSistema: row.cod_sistema,
+    raio: row.raio,
+    selfHref: row.self_href,
+  };
+}
+
+function salvarLocal(row: FazendaUsinaRow, chave: string, origem: "ords" | "local") {
+  if (!row.descricaoUsina) return;
+  db.prepare(`INSERT INTO fazenda_usina_local (chave, descricao_usina, cod_sistema, raio, self_href, origem, atualizado_em)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(chave) DO UPDATE SET descricao_usina=excluded.descricao_usina,
+      cod_sistema=excluded.cod_sistema, raio=excluded.raio, self_href=excluded.self_href,
+      origem=excluded.origem, atualizado_em=excluded.atualizado_em`)
+    .run(chave, row.descricaoUsina, row.codSistema, row.raio, row.selfHref ?? null, origem, new Date().toISOString());
 }
 
 function mapItem(item: Record<string, unknown>): FazendaUsinaRow | null {
@@ -41,30 +70,32 @@ function matchBusca(row: FazendaUsinaRow, busca: string | null) {
   return blob.includes(q);
 }
 
-async function coletarMapeamentos(filtros: { busca?: string | null; limit?: number | null } = {}) {
+async function buscarHrefRemoto(descricaoUsina: string, codSistema: number | null, raio: number | null) {
+  const collected = await scanOrdsCollection(baseUrl(), {
+    match: (item) => String(item.descricaousina ?? "").trim().toLowerCase() === descricaoUsina.toLowerCase(),
+    map: (item) => mapItem(item) as Record<string, unknown>,
+  });
+  const rows = collected.dados as unknown as FazendaUsinaRow[];
+  return rows.find((row) => row.codSistema === codSistema && row.raio === raio)?.selfHref
+    ?? rows.find((row) => row.codSistema === codSistema)?.selfHref
+    ?? rows[0]?.selfHref ?? null;
+}
+
+function coletarMapeamentos(filtros: { busca?: string | null; limit?: number | null } = {}) {
   const busca = filtros.busca?.trim() || null;
   const userLimit = toNumber(filtros.limit);
   const maxRows = userLimit != null && userLimit > 0 ? Math.min(userLimit, ORDS_MAX_ROWS) : undefined;
 
-  const collected = await scanOrdsCollection(baseUrl(), {
-    maxRows,
-    match: (item) => {
-      const row = mapItem(item);
-      return Boolean(row && matchBusca(row, busca));
-    },
-    map: (item) => mapItem(item) as Record<string, unknown>,
-  });
-
-  const dados = (collected.dados as unknown as FazendaUsinaRow[]).sort((a, b) =>
-    String(a.descricaoUsina || "").localeCompare(String(b.descricaoUsina || ""), "pt-BR"),
-  );
-
-  return { dados, pages: collected.pages, hasMore: collected.hasMore, maxRows: collected.maxRows, busca };
+  const todos = (db.prepare("SELECT chave, descricao_usina, cod_sistema, raio, self_href FROM fazenda_usina_local ORDER BY descricao_usina COLLATE NOCASE, chave").all() as FazendaUsinaLocal[])
+    .map(mapLocal).filter((row) => matchBusca(row, busca));
+  const dados = maxRows != null ? todos.slice(0, maxRows) : todos;
+  return { dados, pages: 0, hasMore: todos.length > dados.length, maxRows: maxRows ?? ORDS_MAX_ROWS, busca };
 }
 
-export async function listarFazendaUsina(filtros: { busca?: string | null; limit?: number | null } = {}) {
-  const collected = await coletarMapeamentos(filtros);
+export function listarFazendaUsina(filtros: { busca?: string | null; limit?: number | null } = {}) {
+  const collected = coletarMapeamentos(filtros);
   return {
+    fonte: "local" as const,
     filtros: { busca: collected.busca, limit: collected.maxRows },
     resumo: {
       totalLinhas: collected.dados.length,
@@ -74,6 +105,31 @@ export async function listarFazendaUsina(filtros: { busca?: string | null; limit
     },
     dados: collected.dados,
   };
+}
+
+/** Sincronização explícita da ORDS. Falhas ou leitura parcial preservam a cópia SQLite. */
+export async function sincronizarFazendaUsinaLocal() {
+  const collected = await scanOrdsCollection(baseUrl(), {
+    match: (item) => Boolean(mapItem(item)),
+    map: (item) => mapItem(item) as Record<string, unknown>,
+  });
+  if (collected.hasMore) throw new Error("A ORDS retornou fazendas parciais; a cópia local foi mantida.");
+  const rows = (collected.dados as unknown as FazendaUsinaRow[]).filter((row) => Boolean(row.descricaoUsina));
+  if (!rows.length) throw new Error("A ORDS não retornou fazendas válidas; a cópia local foi mantida.");
+  db.transaction(() => {
+    // Todos os cadastros são enviados à ORDS; a sincronização completa
+    // substitui a cópia local para refletir também edições feitas fora da tela.
+    db.prepare("DELETE FROM fazenda_usina_local").run();
+    const now = new Date().toISOString();
+    const insert = db.prepare(`INSERT OR IGNORE INTO fazenda_usina_local
+      (chave, descricao_usina, cod_sistema, raio, self_href, origem, atualizado_em)
+      VALUES (?, ?, ?, ?, ?, 'ords', ?)`);
+    for (const row of rows) {
+      const chave = row.selfHref ?? `ords:${row.descricaoUsina}`;
+      insert.run(chave, row.descricaoUsina, row.codSistema, row.raio, row.selfHref ?? null, now);
+    }
+  })();
+  return { importados: rows.length, paginasOrds: collected.pages };
 }
 
 export async function listarFazendasSistema(filtros: { busca?: string | null } = {}) {
@@ -218,11 +274,23 @@ export async function salvarFazendaUsina(params: {
     raio: raio ?? existente?.raio ?? null,
   };
 
-  const acao = existente?.selfHref ? "atualizar" : "criar";
-  const resultado = existente?.selfHref
-    ? await putOrdsItem(existente.selfHref, body)
+  const hrefExistente = existente?.selfHref
+    ?? (existente ? await buscarHrefRemoto(descricaoUsina, existente.codSistema, existente.raio) : null);
+  const acao = hrefExistente ? "atualizar" : "criar";
+  const resultado = hrefExistente
+    ? await putOrdsItem(hrefExistente, body)
     : await postOrdsItem(baseUrl(), body);
+  const resultRow = resultado && typeof resultado === "object" ? mapItem(resultado as Record<string, unknown>) : null;
   invalidateOrdsPageCache(baseUrl());
+  const href = resultRow?.selfHref ?? hrefExistente
+    ?? await buscarHrefRemoto(descricaoUsina, limpar ? null : codSistema, body.raio);
+  const chaveAnterior = existente?.selfHref ? existente.selfHref
+    : (db.prepare("SELECT chave FROM fazenda_usina_local WHERE LOWER(descricao_usina) = LOWER(?) AND cod_sistema IS ? AND raio IS ? LIMIT 1")
+      .get(descricaoUsina, existente?.codSistema ?? null, existente?.raio ?? null) as { chave: string } | undefined)?.chave;
+  db.transaction(() => {
+    if (chaveAnterior && href && chaveAnterior !== href) db.prepare("DELETE FROM fazenda_usina_local WHERE chave = ?").run(chaveAnterior);
+    salvarLocal({ descricaoUsina, codSistema: limpar ? null : codSistema, raio: body.raio, selfHref: href }, href ?? chaveAnterior ?? `local:${randomUUID()}`, "local");
+  })();
 
   return {
     filtros: { descricaoUsina, codSistema, raio, limpar },

@@ -425,6 +425,17 @@ CREATE TABLE IF NOT EXISTS preco_raio_local (
 );
 CREATE INDEX IF NOT EXISTS preco_raio_local_raio_idx ON preco_raio_local(raio, data_inicio);
 
+CREATE TABLE IF NOT EXISTS fazenda_usina_local (
+  chave TEXT PRIMARY KEY,
+  descricao_usina TEXT NOT NULL,
+  cod_sistema INTEGER,
+  raio REAL,
+  self_href TEXT,
+  origem TEXT NOT NULL DEFAULT 'ords' CHECK (origem IN ('ords', 'local')),
+  atualizado_em TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS fazenda_usina_local_descricao_idx ON fazenda_usina_local(descricao_usina COLLATE NOCASE);
+
 CREATE TABLE IF NOT EXISTS horas_maquina_local (
   id INTEGER PRIMARY KEY,
   cod_equipamento INTEGER,
