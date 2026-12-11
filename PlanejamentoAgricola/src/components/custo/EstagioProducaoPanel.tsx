@@ -1,3 +1,4 @@
+import { ConsultaButton } from "../ConsultaButton";
 import { PeriodosEstagio } from "./PeriodosEstagio";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type CustoMatrizSubprocessoData, type ParametrosTecnicos } from "../../api";
@@ -473,9 +474,9 @@ export function EstagioProducaoPanel({ anomesFrom, anomesTo, safraLabel, safraId
             </div>
           </div>
           <div className="actions">
-            <button type="submit" className="btn primary" disabled={loading}>
+            <ConsultaButton type="submit" className="btn primary" loading={loading}>
               {loading ? "Consultando…" : "Consultar"}
-            </button>
+            </ConsultaButton>
           </div>
         </form>
         <ConsultaProgressBar active={loading} label="Consultando estágio de produção…" className="consulta-progress--compact" />

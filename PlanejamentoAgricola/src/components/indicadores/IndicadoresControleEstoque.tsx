@@ -1,3 +1,4 @@
+import { ConsultaButton } from "../ConsultaButton";
 import { useReportAutoRefresh } from "./useReportAutoRefresh";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { api, type ControleEstoqueData, type ControleEstoqueItem } from "../../api";
@@ -199,9 +200,9 @@ export function IndicadoresControleEstoque() {
         </label>
       </form>
       <div className="modal-actions no-print" style={{ padding: "0 16px 16px" }}>
-        <button className="btn primary" disabled={loading} onClick={() => void load()}>
+        <ConsultaButton className="btn primary" loading={loading} onClick={() => void load()}>
           {loading ? "Consultando…" : "Consultar estoque"}
-        </button>
+        </ConsultaButton>
       </div>
       <ConsultaProgressBar active={loading} label="Consultando material.estoque…" className="consulta-progress--compact" />
       {err ? (

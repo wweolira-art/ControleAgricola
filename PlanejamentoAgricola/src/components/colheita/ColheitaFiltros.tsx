@@ -1,3 +1,4 @@
+import { ConsultaButton } from "../ConsultaButton";
 import { useEffect, useMemo, useState } from "react";
 import { ConsultaProgressBar } from "../ConsultaProgressBar";
 import { useApp } from "../../store";
@@ -111,9 +112,9 @@ export function ColheitaFiltros({
         {children}
       </div>
       <div className="modal-actions" style={{ padding: "0 16px 16px" }}>
-        <button className="btn primary" disabled={loading} onClick={onConsultar}>
+        <ConsultaButton className="btn primary" loading={loading} onClick={onConsultar}>
           {loading ? "Consultando…" : "Consultar"}
-        </button>
+        </ConsultaButton>
       </div>
       <ConsultaProgressBar active={!!loading} className="consulta-progress--compact" />
     </section>

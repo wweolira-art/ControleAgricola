@@ -1,3 +1,4 @@
+import { ConsultaButton } from "../ConsultaButton";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { api } from "../../api";
 import { calcularProducaoEquipamento, periodosProducaoEquipamento, type ProducaoEquipamentoDia } from "../../lib/producao-equipamento-periodo";
@@ -41,7 +42,7 @@ export function ProducaoEquipamentoPeriodo() {
     finally { setGerandoImagem(false); }
   };
   return <section className="panel producao-periodo-visual">
-    <h3>Produção por equipamento <span className="panel-h3-actions"><button type="button" className="btn no-print" disabled={loading} onClick={() => void consultar()}>{loading ? "Consultando…" : "Atualizar"}</button>{" "}
+    <h3>Produção por equipamento <span className="panel-h3-actions"><ConsultaButton type="button" className="btn no-print" loading={loading} onClick={() => void consultar()}>{loading ? "Consultando…" : "Atualizar"}</ConsultaButton>{" "}
       <button type="button" className="btn copy-visual-btn no-print" disabled={!carregado || !rows.length || gerandoImagem} onClick={() => void gerarImagem()} title="Baixar imagem completa com logotipo" aria-label="Baixar imagem completa com logotipo"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.4" fill="none" stroke="currentColor" strokeWidth="1.6"/><path d="M11 5V3.4A1.4 1.4 0 0 0 9.6 2H3.4A1.4 1.4 0 0 0 2 3.4v6.2A1.4 1.4 0 0 0 3.4 11H5" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg></button></span></h3>
     <p className="lead">Produção em toneladas. Dia: {dataBr(periodo.ontem)}; semana: {dataBr(periodo.semanaInicio)} a {dataBr(periodo.hoje)}; mês: {dataBr(periodo.mesInicio)} a {dataBr(periodo.hoje)}; safra: {dataBr(periodo.safraInicio)} a {dataBr(periodo.hoje)}.</p>
     <p className="lead">Os valores são apresentados por categoria, pois a mesma cana pode aparecer em colhedoras, tratores e caminhões.</p>

@@ -1,3 +1,4 @@
+import { ConsultaButton } from "../ConsultaButton";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
 import { useApp } from "../../store";
@@ -84,7 +85,7 @@ export function IndicadoresCompactacaoSolo({ onOpenMap }: { onOpenMap?: (filters
       <label>Fim<input type="date" value={fim} onChange={(e) => setFim(e.target.value)} /></label>
       <label>Campo<select value={campo} onChange={(e) => { setCampo(e.target.value); setFazenda(""); }}><option value="">Todos</option>{fieldOptions.map((name) => <option key={name} value={name || "__sem_campo__"}>{name || "Sem campo"}</option>)}</select></label>
       <label>Fazenda<select value={fazenda} onChange={(e) => setFazenda(e.target.value)}><option value="">Todas</option>{farmOptions.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
-      <button type="button" className="btn primary" disabled={loading} onClick={() => void load()}>{loading ? "Consultando…" : "Consultar"}</button>
+      <ConsultaButton type="button" className="btn primary" loading={loading} onClick={() => void load()}>{loading ? "Consultando…" : "Consultar"}</ConsultaButton>
       <span className="compactacao-report-kpi">{points.length} pontos · {fmt(total.total)} kPa médio</span>
     </div>
     <ConsultaProgressBar active={loading} label="Consultando compactação do solo…" />

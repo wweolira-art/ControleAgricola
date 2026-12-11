@@ -17838,3 +17838,4 @@ html[data-theme="dark"] .gm-root .gm-metas-btn.active {
   .tool-control-page .tool-table-wrap { overflow:visible; }
   .tool-control-page .tool-table { min-width:0; }
 }
+.consulta-button-cancel, .consulta-button-cancel:hover { background: #b91c1c !important; border-color: #991b1b !important; color: #fff !important; }

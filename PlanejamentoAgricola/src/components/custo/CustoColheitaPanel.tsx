@@ -317,9 +317,9 @@ export function CustoColheitaPanel({
         Anomes final
         <input value={fim} onChange={(event) => setFim(event.target.value)} inputMode="numeric" placeholder="Ex.: 202608" />
       </label>
-      <button type="submit" className="btn primary" disabled={carregando}>
+      <ConsultaButton type="submit" className="btn primary" loading={carregando}>
         {carregando ? "Consultando…" : "Consultar"}
-      </button>
+      </ConsultaButton>
       <button type="button" className="btn" onClick={atualizarOracleAgora} disabled={carregando}>
         Atualizar do Oracle
       </button>
@@ -474,3 +474,4 @@ export function CustoColheitaPanel({
     </div>
   );
 }
+import { ConsultaButton } from "../ConsultaButton";

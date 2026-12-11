@@ -1,3 +1,4 @@
+import { ConsultaButton } from "../ConsultaButton";
 import { useCallback, useMemo, useState } from "react";
 import { ConsultaProgressBar } from "../ConsultaProgressBar";
 import { api, type IndicadoresDisponibilidadeEquipamentosData } from "../../api";
@@ -168,9 +169,9 @@ export function IndicadoresDisponibilidadeEquipamentos() {
             />
           </label>
           <label style={{ alignSelf: "end" }}>
-            <button type="submit" className="btn primary" disabled={loading}>
+            <ConsultaButton type="submit" className="btn primary" loading={loading}>
               {loading ? "Consultando…" : "Consultar"}
-            </button>
+            </ConsultaButton>
           </label>
           <label style={{ alignSelf: "end" }}>
             <button type="button" className="btn" disabled={savingMeta} onClick={() => void saveMeta()}>

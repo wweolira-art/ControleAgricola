@@ -1,3 +1,4 @@
+import { ConsultaButton } from "../ConsultaButton";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ConsultaProgressBar } from "../ConsultaProgressBar";
 import {
@@ -508,9 +509,9 @@ export function IndicadoresCombustivel() {
             Data fim
             <input type="date" value={dataFim} onChange={(e) => setDataFim(e.target.value)} />
           </label>
-          <button type="submit" className="btn primary combustivel-consultar-btn" disabled={loading}>
+          <ConsultaButton type="submit" className="btn primary combustivel-consultar-btn" loading={loading}>
             {loading ? "Consultando…" : "Consultar"}
-          </button>
+          </ConsultaButton>
         </form>
 
         {err ? (

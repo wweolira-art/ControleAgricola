@@ -1,3 +1,4 @@
+import { ConsultaButton } from "../ConsultaButton";
 import { FiltroSuspenso } from "./FiltroSuspenso";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, type CustoDashboardData, type CustoDimensoesData } from "../../api";
@@ -442,9 +443,9 @@ export function ConsultaRateio({ anomesFrom, anomesTo, safraLabel }: Props) {
             </p>
           )}
           <div className="actions">
-            <button type="submit" className="btn primary" disabled={loading}>
+            <ConsultaButton type="submit" className="btn primary" loading={loading}>
               {loading ? "Consultando…" : "Consultar"}
-            </button>
+            </ConsultaButton>
           </div>
         </form>
         <ConsultaProgressBar active={loading} label="Consultando rateio…" className="consulta-progress--compact" />

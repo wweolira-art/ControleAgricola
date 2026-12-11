@@ -1,3 +1,4 @@
+import { ConsultaButton } from "../ConsultaButton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import type { GeoJsonObject } from "geojson";
@@ -68,7 +69,7 @@ export function MapaAviacao() {
     <div className="aviacao-toolbar"><div><h3>Aplicação aérea</h3><p>Voos e faixas aplicadas sobre os talhões cadastrados.</p></div>
       <label>De<input type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} /></label><label>Até<input type="date" value={fim} onChange={(e) => setFim(e.target.value)} /></label>
       <label>Fazenda<select value={fazenda} onChange={(e) => setFazenda(e.target.value)}><option value="">Todas</option>{fazendas.map(([codigo,nome]) => <option key={codigo} value={codigo}>{nome} ({codigo})</option>)}</select></label>
-      <button className="btn primary" disabled={loading} onClick={() => void carregar()}>{loading ? "Consultando…" : "Consultar"}</button></div>
+      <ConsultaButton className="btn primary" loading={loading} onClick={() => void carregar()}>{loading ? "Consultando…" : "Consultar"}</ConsultaButton></div>
     {error ? <p className="aviacao-error" role="alert">{error}</p> : null}
     <div className="aviacao-legend"><span><i className="aviacao-key-farm" />Talhões</span><span><i className="aviacao-key-spray" />Aplicação</span><span><i className="aviacao-key-flight" />Trajeto</span><strong>{data?.voos.length ?? 0} voo(s) · {count} faixa(s)</strong></div>
     <div ref={canvas} className="aviacao-map" aria-label="Mapa de aplicação aérea" />

@@ -79,7 +79,7 @@ export function IndicadoresRendimentoAgricola() {
       <label>Fim<input type="date" required min={inicio} value={fim} onChange={(e) => setFim(e.target.value)} /></label>
       <label>Objeto de custo<select value={objeto} onChange={(e) => setObjeto(e.target.value)}><option value="">Todos</option>{opcoesSelect(opcoes?.objetosCusto)}</select></label>
       <label>Operação<select value={operacao} onChange={(e) => setOperacao(e.target.value)}><option value="">Todas</option>{opcoesSelect(opcoes?.operacoes)}</select></label>
-      <button type="submit" className="btn primary" disabled={loading || loadingOpcoes}>{loading ? "Consultando…" : "Consultar"}</button>
+      <ConsultaButton type="submit" className="btn primary" loading={loading} disabled={loadingOpcoes}>{loading ? "Consultando…" : "Consultar"}</ConsultaButton>
     </form>
     <ConsultaProgressBar active={loading} className="consulta-progress--compact" />
     {erro && <p className="ra-erro" role="alert">{erro}</p>}
@@ -111,3 +111,4 @@ export function IndicadoresRendimentoAgricola() {
     <p className="ra-nota">A consulta segue a regra de Combustível: considera o período pela data do abastecimento e identifica a última operação apontada desde o abastecimento anterior. A área e as horas são do intervalo entre abastecimentos. Quando há várias operações no intervalo, os totais ficam vinculados à última operação identificada. O objeto vem desse apontamento ou do histórico vigente do equipamento. Realizado: área ÷ horas, litros ÷ horas e litros ÷ área, somente para equipamentos por horímetro. “—” indica ausência de meta, de horas ou de área para calcular.</p>
   </section>;
 }
+import { ConsultaButton } from "../ConsultaButton";

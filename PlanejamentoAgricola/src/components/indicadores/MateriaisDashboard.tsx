@@ -1,3 +1,4 @@
+import { ConsultaButton } from "../ConsultaButton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, type DashboardMateriaisData } from "../../api";
@@ -308,9 +309,9 @@ export function MateriaisDashboard() {
             emptyHint={opcoesLoading ? "Carregando opções…" : opcoesFalha ? "Não foi possível carregar." : "Sem opções no período."}
           />
           <div className="gm-dash-actions">
-            <button type="button" className="btn primary" disabled={loading} onClick={consultar}>
+            <ConsultaButton type="button" className="btn primary" loading={loading} onClick={consultar}>
               {loading ? "Consultando…" : "Consultar"}
-            </button>
+            </ConsultaButton>
           </div>
         </aside>
 

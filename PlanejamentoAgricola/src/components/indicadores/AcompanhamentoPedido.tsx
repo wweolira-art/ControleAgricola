@@ -1,3 +1,4 @@
+import { ConsultaButton } from "../ConsultaButton";
 import { useEffect, useRef, useState } from "react";
 import { api, type AcompanhamentoPedidoData, type DashboardMateriaisData } from "../../api";
 import { ConsultaProgressBar } from "../ConsultaProgressBar";
@@ -277,7 +278,7 @@ export function AcompanhamentoPedido() {
           {opcoesLoading ? <small className="acompanhamento-opcoes-status">Carregando fornecedores e grupos operacionais…</small> : null}
           <div className="gm-dash-actions">
             <button type="button" className="btn" disabled={opcoesLoading} onClick={() => carregarOpcoes(filtro.dataInicio, filtro.dataFim)}>{opcoesLoading ? "Atualizando…" : "Atualizar filtros"}</button>
-            <button type="button" className="btn primary" disabled={loading} onClick={consultar}>{loading ? "Consultando…" : "Consultar"}</button>
+            <ConsultaButton type="button" className="btn primary" loading={loading} onClick={consultar}>{loading ? "Consultando…" : "Consultar"}</ConsultaButton>
             <button type="button" className="btn" disabled={loading || exporting || !data?.pedidos.length} onClick={() => void exportarExcel()}>{exporting ? "Gerando Excel…" : "Gerar Excel"}</button>
           </div>
         </aside>

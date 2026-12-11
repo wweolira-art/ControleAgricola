@@ -1,3 +1,4 @@
+import { ConsultaButton } from "../ConsultaButton";
 import {
   BarController,
   BarElement,
@@ -1342,10 +1343,10 @@ export function IndicadoresGestaoManutencao() {
             </div>
           </div>
           <div className="gm-filter-actions no-print">
-            <button
+            <ConsultaButton
               type="button"
               className="btn primary"
-              disabled={loading}
+              loading={loading}
               onClick={() => {
                 void load({
                   dataInicio: dataInicio || undefined,
@@ -1361,7 +1362,7 @@ export function IndicadoresGestaoManutencao() {
               }}
             >
               {loading ? "Consultando…" : "Consultar"}
-            </button>
+            </ConsultaButton>
           </div>
         </aside>
 
@@ -1756,10 +1757,10 @@ export function IndicadoresGestaoManutencao() {
                   ))}
                 </select>
               </label>
-              <button
+              <ConsultaButton
                 type="button"
                 className="btn primary"
-                disabled={loading}
+                loading={loading}
                 onClick={() =>
                   void load({
                     dataInicio: dataInicio || undefined,
@@ -1775,7 +1776,7 @@ export function IndicadoresGestaoManutencao() {
                 }
               >
                 {loading ? "Consultando…" : "Consultar custo"}
-              </button>
+              </ConsultaButton>
             </div>
 
             <div className="gm-cost-kpis">

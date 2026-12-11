@@ -1,3 +1,4 @@
+import { ConsultaButton } from "./ConsultaButton";
 import { useReportAutoRefresh } from "./indicadores/useReportAutoRefresh";
 import { useMemo, useState } from "react";
 import { api, type MaterialEntradaSaidaItem, type MaterialEntradaSaidaRelatorio } from "../api";
@@ -262,9 +263,9 @@ export function MaterialsEntradaSaidaReport() {
         {tipos.length ? `${tipos.length} tipo(s) selecionado(s).` : "Nenhum tipo marcado: consulta todos."}
       </p>
       <div className="modal-actions no-print" style={{ padding: "0 16px 16px" }}>
-        <button className="btn primary" disabled={loading} onClick={() => void consultar()}>
+        <ConsultaButton className="btn primary" loading={loading} onClick={() => void consultar()}>
           {loading ? "Consultando…" : "Consultar relatório"}
-        </button>
+        </ConsultaButton>
       </div>
       <ConsultaProgressBar active={loading} label="Consultando entrada e saída de materiais…" className="consulta-progress--compact" />
       {err ? (

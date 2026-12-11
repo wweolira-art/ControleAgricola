@@ -1,3 +1,4 @@
+import { ConsultaButton } from "../ConsultaButton";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   api,
@@ -342,9 +343,9 @@ export function IndicadoresGestaoMateriais({ familia }: { familia?: number } = {
           />
         </label>
         <div className="gm-filter-actions">
-          <button type="button" className="btn primary" disabled={loading} onClick={() => void load()}>
+          <ConsultaButton type="button" className="btn primary" loading={loading} onClick={() => void load()}>
             {loading ? "Consultando…" : "Consultar"}
-          </button>
+          </ConsultaButton>
         </div>
       </div>
       <ConsultaProgressBar active={loading} label="Consultando gestão de materiais…" className="consulta-progress--compact" />

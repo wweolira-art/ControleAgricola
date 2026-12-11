@@ -1,3 +1,4 @@
+import { ConsultaButton } from "./ConsultaButton";
 import { FiltroSuspenso } from "./custo/FiltroSuspenso";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type CustoDashboardAtividade, type CustoDashboardData, type CustoDimensoesData, type CustoMatrizSubprocessoData } from "../api";
@@ -405,9 +406,9 @@ export function CustoDashboard({ anomesFrom, anomesTo, safraLabel, safraId }: Pr
           </label>
 </FiltroSuspenso>
           <div className="actions">
-            <button type="submit" className="btn primary" disabled={loading}>
+            <ConsultaButton type="submit" className="btn primary" loading={loading}>
               {loading ? "Consultando…" : "Consultar"}
-            </button>
+            </ConsultaButton>
           </div>
         </form>
         <ConsultaProgressBar

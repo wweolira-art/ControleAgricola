@@ -1,3 +1,4 @@
+import { ConsultaButton } from "../ConsultaButton";
 import { useMemo, useState } from "react";
 import { api, type ColheitaMaquinaRow } from "../../api";
 import { formatQty } from "../../lib/format";
@@ -58,9 +59,9 @@ export function ColheitaEntradaMaquina() {
           </label>
         </div>
         <div className="modal-actions" style={{ padding: "0 16px 16px" }}>
-          <button className="btn primary" disabled={loading} onClick={() => void load()}>
+          <ConsultaButton className="btn primary" loading={loading} onClick={() => void load()}>
             {loading ? "Consultando…" : "Consultar"}
-          </button>
+          </ConsultaButton>
         </div>
         <ConsultaProgressBar active={loading} className="consulta-progress--compact" />
       </section>

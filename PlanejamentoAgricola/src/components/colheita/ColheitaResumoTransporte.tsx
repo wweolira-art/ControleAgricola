@@ -1,3 +1,4 @@
+import { ConsultaButton } from "../ConsultaButton";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import ExcelJS from "exceljs";
 import { api, type PremiseOption, type ResumoTransporteCanaData, type ResumoTransporteModo, type ResumoTransporteRateioProduto, type TransporteFrentista } from "../../api";
@@ -486,9 +487,9 @@ function ResumoTransporteRelatorio({ ativo }: { ativo: boolean }) {
           />
         ) : null}
         <div className="modal-actions" style={{ padding: "0 16px 16px" }}>
-          <button className="btn primary" disabled={loading} onClick={() => void consultar()}>
+          <ConsultaButton className="btn primary" loading={loading} onClick={() => void consultar()}>
             {loading ? "Consultando…" : "Consultar"}
-          </button>
+          </ConsultaButton>
         </div>
         <ConsultaProgressBar active={loading} label="Consultando resumo de transporte…" className="consulta-progress--compact" />
       </section>

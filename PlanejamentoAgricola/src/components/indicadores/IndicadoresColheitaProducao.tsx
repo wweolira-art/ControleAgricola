@@ -431,9 +431,9 @@ export function IndicadoresColheitaProducao({
               disabled={loadingPeriod}
             />
           ) : null}
-          <button
+          <ConsultaButton
             className="btn primary"
-            disabled={loadingPeriod || loadingDesempenho || loadingHoras || loadingOleo || loadingParadas}
+            loading={loadingPeriod || loadingDesempenho || loadingHoras || loadingOleo || loadingParadas}
             onClick={() => {
               if (subAba === "powerpoint") return;
               if (subAba === "horas-motor-elevador") {
@@ -457,7 +457,7 @@ export function IndicadoresColheitaProducao({
             }}
           >
             {loadingPeriod || loadingDesempenho || loadingHoras || loadingOleo || loadingParadas ? "Consultando…" : "Consultar"}
-          </button>
+          </ConsultaButton>
         </div>
         <ConsultaProgressBar
           active={loadingPeriod || loadingDesempenho || loadingQualidade || loadingHoras || loadingOleo || loadingParadas}
@@ -572,3 +572,4 @@ export function IndicadoresColheitaProducao({
     </>
   );
 }
+import { ConsultaButton } from "../ConsultaButton";

@@ -44,7 +44,7 @@ export function IndicadoresAnaliseGeralFazendas() {
       <p>Última biometria da safra até esta data. Insumos e irrigação acompanham o ciclo de cada talhão, inclusive em safras anteriores.</p>
       <label>Fazenda<input type="search" value={busca} onChange={(event) => setBusca(event.target.value)} placeholder="Buscar por descrição ou código" /></label>
       <label className="agf-check"><input type="checkbox" checked={comDados} onChange={(event) => setComDados(event.target.checked)} />Somente fazendas com dados</label>
-      <button className="btn primary" type="submit" disabled={loading || (!periodos.tch.fim || periodos.tch.fim < defaults.from || periodos.tch.fim > defaults.to)}>{loading ? "Consultando…" : "Consultar"}</button>
+      <ConsultaButton className="btn primary" type="submit" loading={loading} disabled={!periodos.tch.fim || periodos.tch.fim < defaults.from || periodos.tch.fim > defaults.to}>{loading ? "Consultando…" : "Consultar"}</ConsultaButton>
     </form>
     <ConsultaProgressBar active={loading} className="consulta-progress--compact" />
     {error ? <p role="alert" className="agf-erro">{error}</p> : null}
@@ -72,3 +72,4 @@ export function IndicadoresAnaliseGeralFazendas() {
     </> : !loading && !error ? <p>Defina a data de referência e clique em Consultar.</p> : null}
   </section>;
 }
+import { ConsultaButton } from "../ConsultaButton";

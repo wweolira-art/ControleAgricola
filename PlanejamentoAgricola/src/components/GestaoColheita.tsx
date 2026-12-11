@@ -1,3 +1,4 @@
+import { ConsultaButton } from "./ConsultaButton";
 import { useMemo, useState } from "react";
 import {
   api,
@@ -150,9 +151,9 @@ function MotoristasCanavieirosPanel() {
             Até
             <input type="date" value={dataFim} onChange={(e) => setDataFim(e.target.value)} />
           </label>
-          <button className="btn primary" type="button" disabled={loading} onClick={() => void consultar()}>
+          <ConsultaButton className="btn primary" type="button" loading={loading} onClick={() => void consultar()}>
             {loading ? "Consultando…" : "Consultar"}
-          </button>
+          </ConsultaButton>
         </div>
       </section>
       {err ? (

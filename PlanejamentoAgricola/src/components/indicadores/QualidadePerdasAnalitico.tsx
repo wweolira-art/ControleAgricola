@@ -1,3 +1,4 @@
+import { ConsultaButton } from "../ConsultaButton";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   api,
@@ -217,9 +218,9 @@ export function QualidadePerdasAnalitico({
           onChange={setEquipSelected}
           disabled={loading}
         />
-        <button type="button" className="btn primary" disabled={loading} onClick={() => void load()}>
+        <ConsultaButton type="button" className="btn primary" loading={loading} onClick={() => void load()}>
           {loading ? "Consultando…" : "Atualizar relatório"}
-        </button>
+        </ConsultaButton>
         <PrintButton />
       </div>
 

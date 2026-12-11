@@ -1,3 +1,4 @@
+import { ConsultaButton } from "../ConsultaButton";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   api,
@@ -573,9 +574,9 @@ export function IndicadoresIrrigacao({
             </>
           ) : null}
           <div className="irrig-header-actions">
-            <button type="button" className="btn primary" onClick={() => void load()} disabled={loading}>
+            <ConsultaButton type="button" className="btn primary" onClick={() => void load()} loading={loading}>
               {loading ? "Consultando…" : "Consultar"}
-            </button>
+            </ConsultaButton>
             <PrintButton />
           </div>
         </div> : null}

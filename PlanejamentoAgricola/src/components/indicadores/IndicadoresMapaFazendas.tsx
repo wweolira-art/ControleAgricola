@@ -1,3 +1,4 @@
+import { ConsultaButton } from "../ConsultaButton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GeoJsonObject } from "geojson";
 import { ConsultaProgressBar } from "../ConsultaProgressBar";
@@ -948,9 +949,9 @@ function MapaFazendasPrincipal({ initialSubPath, view }: { initialSubPath?: stri
               ))}
             </select>
           </label>}
-          <button className="btn primary indicadores-mapa-btn" disabled={loading} onClick={() => void load()}>
+          <ConsultaButton className="btn primary indicadores-mapa-btn" loading={loading} onClick={() => void load()}>
             {loading ? "Consultando…" : "Consultar"}
-          </button>
+          </ConsultaButton>
           <div className="indicadores-mapa-toolbar-end">
             {data && !compactacao ? (
               <div className="indicadores-mapa-chips">
