@@ -31,6 +31,19 @@ export type IrrigacaoParadaMotivo = {
   horas: number;
 };
 
+export type IrrigacaoApontamentoDetalhe = {
+  origem: string;
+  tipo: string;
+  numero: string;
+  data: string;
+  horaInicio: string | null;
+  horaFim: string | null;
+  areaIrrigada: number;
+  mmHa: number | null;
+  fazenda: number | null;
+  talhao: number | null;
+};
+
 export type IrrigacaoParadaEquip = {
   codEquipamento: number;
   horas: number;
@@ -216,6 +229,75 @@ const OS_PERIOD_FILTER = `
 `;
 
 export type IrrigacaoOpcoes = IndicadoresIrrigacaoData["opcoes"];
+
+export async function listarApontamentosIrrigacao(filtros: {
+  dataInicio: string;
+  dataFim: string;
+  codEquipamento: number;
+  codFazenda?: number | null;
+  campo?: string | null;
+}): Promise<IrrigacaoApontamentoDetalhe[]> {
+  const { dataInicio, dataFim, codEquipamento, codFazenda, campo } = filtros;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dataInicio) || !/^\d{4}-\d{2}-\d{2}$/.test(dataFim)
+      || dataInicio > dataFim || !Number.isSafeInteger(codEquipamento) || codEquipamento <= 0) {
+    throw new Error("Período ou equipamento inválido para consultar os apontamentos.");
+  }
+  const campoMap = loadCampoPorTalhao();
+  return withOracle(async (conn) => {
+    const zonaCampo = new Map<string, string>();
+    if (campo) {
+      const zonas = await conn.execute(`SELECT cod_zona, cod_fazenda, descricao FROM agricola.zona`);
+      for (const raw of (zonas.rows ?? []) as Record<string, unknown>[]) {
+        const codZona = oracleNumber(raw, "cod_zona", "COD_ZONA");
+        const codFaz = oracleNumber(raw, "cod_fazenda", "COD_FAZENDA");
+        const descricao = oracleText(raw, "descricao", "DESCRICAO");
+        if (codZona != null && codFaz != null && descricao) zonaCampo.set(`${codFaz}-${codZona}`, descricao);
+      }
+    }
+    const result = await conn.execute(
+      `SELECT v.origem, v.ano, v.numero, v.item, v.sequencia,
+              NVL(v.desc_tipoirrigacao_simp, v.tipooperacao) AS tipo,
+              TO_CHAR(TRUNC(v.data), 'YYYY-MM-DD') AS data,
+              v.hora_inicio, v.hora_termino,
+              v.cod_fazenda, v.cod_talhao, v.zona,
+              TRIM(v.desc_regiaoagricola) AS campo_regiao,
+              v.area, v.lamina_aplicada
+         FROM agricola.vw_apontamentoirrigacao v
+        WHERE v.data >= TO_DATE(:dataInicio, 'YYYY-MM-DD')
+          AND v.data < TO_DATE(:dataFim, 'YYYY-MM-DD') + 1
+          AND v.cod_equipamento = :codEquipamento
+          AND (:codFazenda IS NULL OR v.cod_fazenda = :codFazenda)
+        ORDER BY v.data DESC, v.ano DESC, v.numero DESC, v.item, v.sequencia, v.cod_fazenda, v.cod_talhao`,
+      { dataInicio, dataFim, codEquipamento, codFazenda: codFazenda ?? null },
+    );
+    return ((result.rows ?? []) as Record<string, unknown>[])
+      .filter((raw) => !campo || resolveCampo(
+        oracleNumber(raw, "cod_fazenda", "COD_FAZENDA"),
+        oracleNumber(raw, "cod_talhao", "COD_TALHAO"),
+        oracleNumber(raw, "zona", "ZONA"),
+        oracleText(raw, "campo_regiao", "CAMPO_REGIAO"),
+        campoMap,
+        zonaCampo,
+      ) === campo)
+      .map((raw) => {
+        const ano = oracleNumber(raw, "ano", "ANO");
+        const numero = oracleNumber(raw, "numero", "NUMERO");
+        const item = oracleNumber(raw, "item", "ITEM");
+        return {
+          origem: oracleText(raw, "origem", "ORIGEM"),
+          tipo: oracleText(raw, "tipo", "TIPO") || "Não informado",
+          numero: [ano, numero].filter((n) => n != null).join("/") + (item != null ? ` · item ${item}` : ""),
+          data: oracleText(raw, "data", "DATA"),
+          horaInicio: oracleText(raw, "hora_inicio", "HORA_INICIO") || null,
+          horaFim: oracleText(raw, "hora_termino", "HORA_TERMINO") || null,
+          areaIrrigada: round4(oracleNumber(raw, "area", "AREA") ?? 0),
+          mmHa: oracleNumber(raw, "lamina_aplicada", "LAMINA_APLICADA"),
+          fazenda: oracleNumber(raw, "cod_fazenda", "COD_FAZENDA"),
+          talhao: oracleNumber(raw, "cod_talhao", "COD_TALHAO"),
+        };
+      });
+  });
+}
 
 function resolveCampo(
   codFaz: number | null,

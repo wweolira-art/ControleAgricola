@@ -691,6 +691,32 @@ export interface IrrigacaoEquipLinha {
   velocidadeRealizada: number | null;
 }
 
+export interface IrrigacaoApontamentoDetalhe {
+  origem: string;
+  tipo: string;
+  numero: string;
+  data: string;
+  horaInicio: string | null;
+  horaFim: string | null;
+  areaIrrigada: number;
+  mmHa: number | null;
+  fazenda: number | null;
+  talhao: number | null;
+}
+
+export interface IrrigacaoHorarioDia {
+  codEquipamento: number;
+  data: string;
+  situacao: "Sem apontamento no dia" | "Intervalo de horário faltando" | "Apontado todo o dia";
+  minutosTrabalhados: number;
+  minutosParados: number;
+  minutosFaltantes: number;
+  minutosSobrepostos: number;
+  intervalosFaltantes: string[];
+  intervalosSobrepostos: string[];
+  apontamentosSemHorario: number;
+}
+
 export interface IndicadoresIrrigacaoData {
   filtros: {
     dataInicio: string;
@@ -4037,6 +4063,26 @@ export const api = {
     send<{ ok: boolean; excluidos: number }>("/api/indicadores/analise-biometrica/ponto", "DELETE", body),
   indicadoresIrrigacaoOpcoes: () =>
     get<IndicadoresIrrigacaoData["opcoes"]>("/api/indicadores/irrigacao/opcoes"),
+  indicadoresIrrigacaoHorarios: (params: { dataInicio: string; dataFim: string; codEquipamentos: number[] }) =>
+    get<IrrigacaoHorarioDia[]>(`/api/indicadores/irrigacao/horarios?${new URLSearchParams({
+      dataInicio: params.dataInicio, dataFim: params.dataFim, codEquipamentos: params.codEquipamentos.join(","),
+    })}`),
+  indicadoresIrrigacaoApontamentos: (params: {
+    dataInicio: string;
+    dataFim: string;
+    codEquipamento: number;
+    codFazenda?: number | null;
+    campo?: string | null;
+  }) => {
+    const q = new URLSearchParams({
+      dataInicio: params.dataInicio,
+      dataFim: params.dataFim,
+      codEquipamento: String(params.codEquipamento),
+    });
+    if (params.codFazenda != null) q.set("codFazenda", String(params.codFazenda));
+    if (params.campo) q.set("campo", params.campo);
+    return get<IrrigacaoApontamentoDetalhe[]>(`/api/indicadores/irrigacao/apontamentos?${q}`);
+  },
   indicadoresIrrigacao: (params?: {
     dataInicio?: string;
     dataFim?: string;
