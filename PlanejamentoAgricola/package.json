@@ -16,6 +16,7 @@
     "sync:preco-raio": "tsx scripts/sincronizar-preco-raio.ts",
     "sync:horas-maquina": "tsx scripts/sincronizar-horas-maquina.ts",
     "sync:fazenda-usina": "tsx scripts/sincronizar-fazenda-usina.ts",
+    "sync:parada-colheita": "tsx scripts/sincronizar-parada-colheita.ts",
     "sync:entrada-cana-maquina": "tsx scripts/sincronizar-entrada-cana-maquina.ts",
     "import:compactacao-ords": "tsx scripts/importar-compactacao-ords.ts",
     "preview": "vite preview",

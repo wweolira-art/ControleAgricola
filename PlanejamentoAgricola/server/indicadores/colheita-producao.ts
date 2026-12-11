@@ -12,9 +12,16 @@ import {
   postOrdsItem,
   putOrdsItem,
   scanOrdsCollection,
-  selfHrefFromItem,
+  invalidateOrdsPageCache,
   toNumber,
 } from "../colheita/ords-common.js";
+import {
+  buscarParadaColheitaOrds,
+  deletarParadaColheitaOrdsLocal,
+  listarParadasColheitaOrdsLocal,
+  mapParadaColheitaOrds,
+  salvarParadaColheitaOrdsLocal,
+} from "./parada-colheita-store.js";
 import { db } from "../db.js";
 import {
   enrichQualidadeImpureza,
@@ -128,7 +135,7 @@ function colheitaDiariaOrdsUrl() {
   return (process.env.ORDS_COLHEITA_DIARIA_URL?.trim() || DEFAULT_COLHEITA_DIARIA_ORDS_URL).replace(/\/?$/, "/");
 }
 
-function paradaColheitaOrdsUrl() {
+export function paradaColheitaOrdsUrl() {
   return (process.env.ORDS_PARADA_COLHEITA_URL?.trim() || DEFAULT_PARADA_COLHEITA_ORDS_URL).replace(/\/?$/, "/");
 }
 
@@ -1395,11 +1402,23 @@ export function deletarParadaColheitaLocal(id: number) {
 export async function salvarParadaColheitaApi(input: ParadaColheitaLocalInput) {
   const row = normalizeParadaLocalInput(input);
   if (row.apiHref) {
-    await putOrdsItem(assertParadaApiHref(row.apiHref), paradaPayload(row));
+    const href = assertParadaApiHref(row.apiHref);
+    await putOrdsItem(href, paradaPayload(row));
+    salvarParadaColheitaOrdsLocal({
+      chave: href, apiHref: href, apiId: row.apiId, motivo: row.motivo,
+      observacao: row.observacao, inicio: row.inicio, fim: row.fim,
+      maquina: row.maquina, codEquipamento: row.codEquipamento,
+    });
     if (row.apiId) db.prepare(`DELETE FROM paradas_colheita_local WHERE api_id = ?`).run(row.apiId);
     return { ok: true, origem: "api", ...row, horas: money(horasEntreDatas(new Date(row.inicio), new Date(row.fim))) };
   }
   const created = await postOrdsItem(paradaColheitaOrdsUrl(), paradaPayload(row));
+  invalidateOrdsPageCache(paradaColheitaOrdsUrl());
+  const createdRow = created && typeof created === "object"
+    ? mapParadaColheitaOrds(created as Record<string, unknown>) : null;
+  const remoto = createdRow?.apiHref ? createdRow
+    : await buscarParadaColheitaOrds(paradaColheitaOrdsUrl(), row);
+  if (remoto) salvarParadaColheitaOrdsLocal(remoto);
   return {
     ok: true,
     origem: "api",
@@ -1412,54 +1431,26 @@ export async function salvarParadaColheitaApi(input: ParadaColheitaLocalInput) {
 export async function deletarParadaColheitaApi(input: { apiHref?: unknown }) {
   const href = assertParadaApiHref(String(input.apiHref ?? "").trim() || null);
   await deleteOrdsItem(href);
+  deletarParadaColheitaOrdsLocal(href);
   return { ok: true };
 }
 
 export async function gerarParadasColheita(dataInicio: string, dataFim: string): Promise<ParadasColheitaData> {
   const tempoPatioMedioPorDia = await loadTempoPatioMedioPorDia(dataInicio, dataFim);
-  const collected = await scanOrdsCollection(paradaColheitaOrdsUrl(), {
-    maxRows: 20_000,
-    match: (item) => {
-      const inicio = parseOrdsDateTime(item.datahorainicial ?? item.data_hora_inicial);
-      const fim = parseOrdsDateTime(item.datahorafinal ?? item.data_hora_final);
-      if (!inicio || !fim) return false;
-      return horasSobrepostasPeriodo(inicio, fim, dataInicio, dataFim) > 0;
-    },
-    map: (item) => {
-      const inicio = parseOrdsDateTime(item.datahorainicial ?? item.data_hora_inicial);
-      const fim = parseOrdsDateTime(item.datahorafinal ?? item.data_hora_final);
-      const motivo = String(item.motivoparada ?? item.motivo_parada ?? "").trim();
-      const observacao = String(
-        item.observacao ?? item.observação ?? item.observacoes ?? item.observações ?? item.obs ?? item.observation ?? "",
-      ).trim();
-      if (!inicio || !fim || !motivo) return null;
-      const horas = horasSobrepostasPeriodo(inicio, fim, dataInicio, dataFim);
-      if (!(horas > 0)) return null;
-      const rawId = item.id;
-      const id =
-        rawId == null || String(rawId).trim() === ""
-          ? null
-          : typeof rawId === "number" || typeof rawId === "string"
-            ? rawId
-            : String(rawId);
-      return {
-        id,
-        motivo,
-        observacao: observacao || null,
-        inicio: inicio.toISOString(),
-        fim: fim.toISOString(),
-        horas,
-        maquina: toNumber(item.maquina ?? item.equipamento ?? item.frota),
-        codEquipamento: toNumber(item.codequipamento ?? item.cod_equipamento ?? item.cod_eqpto),
-        apiHref: selfHrefFromItem(item),
-      };
-    },
-  });
+  const espelho = listarParadasColheitaOrdsLocal(dataInicio, dataFim);
 
   const eventosLocais = loadParadasLocais(dataInicio, dataFim);
   const apiIdsComOverride = new Set(eventosLocais.map((row) => row.apiId).filter((id): id is string => Boolean(id)));
-  const eventosApi = (collected.dados as ParadaColheitaEvento[])
-    .map((row) => ({ ...row, apiId: row.id == null ? null : String(row.id), origem: "api" as const, localId: null }))
+  const eventosApi = espelho
+    .map((row) => ({
+      id: row.apiId, apiId: row.apiId, apiHref: row.apiHref,
+      motivo: row.motivo, observacao: row.observacao,
+      inicio: row.inicio, fim: row.fim,
+      horas: horasSobrepostasPeriodo(new Date(row.inicio), new Date(row.fim), dataInicio, dataFim),
+      maquina: row.maquina, codEquipamento: row.codEquipamento,
+      origem: "api" as const, localId: null,
+    }))
+    .filter((row) => row.horas > 0)
     .filter((row) => !row.apiId || !apiIdsComOverride.has(row.apiId));
   const eventos = [...eventosApi, ...eventosLocais]
     .flatMap((row) => splitEventoParadaPorDia(row, dataInicio, dataFim))

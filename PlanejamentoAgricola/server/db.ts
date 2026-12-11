@@ -193,6 +193,21 @@ CREATE TABLE IF NOT EXISTS paradas_colheita_local (
   updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS paradas_colheita_ords_local (
+  chave TEXT PRIMARY KEY,
+  api_id TEXT,
+  api_href TEXT,
+  motivo TEXT NOT NULL,
+  observacao TEXT,
+  inicio TEXT NOT NULL,
+  fim TEXT NOT NULL,
+  maquina REAL,
+  cod_equipamento REAL,
+  atualizado_em TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS paradas_colheita_ords_periodo_idx
+  ON paradas_colheita_ords_local(inicio, fim);
+
 CREATE TABLE IF NOT EXISTS lubrificacao_programacao (
   cod_equipamento INTEGER PRIMARY KEY,
   dias_semana TEXT NOT NULL,
