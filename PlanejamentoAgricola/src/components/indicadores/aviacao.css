@@ -10,6 +10,14 @@
 .aviacao-saved { margin-top: 28px; }
 .aviacao-result { padding: 14px; margin-top: 14px; border: 1px solid var(--line); border-radius: 8px; }
 .aviacao-result p { margin: 6px 0 0; }
+.aviacao-table-wrap { overflow-x: auto; margin: 14px 0; border: 1px solid #cbd9e8; border-radius: 8px; }
+.aviacao-import .aviacao-table { width: 100%; border-collapse: collapse; min-width: 700px; }
+.aviacao-import .aviacao-table th, .aviacao-import .aviacao-table td { padding: 10px 12px; border-bottom: 1px solid #dce6f0; text-align: left; vertical-align: top; }
+.aviacao-import .aviacao-table th { background: #e9f1fa; color: #183e63; white-space: nowrap; }
+.aviacao-import .aviacao-table td { background: #fff; color: #193550; }
+.aviacao-import .aviacao-table tr:last-child td { border-bottom: 0; }
+.aviacao-import .aviacao-table input { min-width: 150px; max-width: 250px; width: 100%; padding: 7px; border: 1px solid #bfd0e1; border-radius: 6px; background: #fff; color: #143354; }
+.aviacao-table-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .aviacao-error { color: #b91c1c; padding: 10px; background: #fff0ef; border-radius: 6px; }
 .aviacao-map-panel { padding: 16px; background: #f6faff; color: #143354; border-radius: 10px; }
 .aviacao-toolbar { padding: 4px 2px 14px; }

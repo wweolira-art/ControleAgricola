@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { api, type VooAssociacao, type VooResumo, type VooTalhao } from "../../api";
 import { lerArquivoVoo, type VooImportacao } from "../../lib/aviacao-kml";
+import "../indicadores/aviacao.css";
 
 type Preparado = { voo: VooImportacao; talhoes: VooTalhao[]; semTalhao: number };
 type Resultado = { arquivo: string; data: string; inserido: boolean; aplicacoes: number; semTalhao: number; associacoes: VooAssociacao[] };
@@ -8,11 +9,14 @@ type Edicao = { id: string; data: string; talhoes: VooTalhao[] };
 const dataBr = (data: string) => data.split("-").reverse().join("/");
 function Talhoes({ items, busy, mudar }: { items: VooTalhao[]; busy: boolean; mudar: (index: number, campo: "data" | "servico", valor: string) => void }) {
   if (!items.length) return <p>Nenhum talhão identificado para este voo.</p>;
-  return <div className="aviacao-talhoes">{items.map((t, i) => <div className="aviacao-edit-fields aviacao-talhao" key={`${t.codFazenda}-${t.codTalhao}`}>
-    <strong>{t.fazenda || "Fazenda"} ({t.codFazenda}) — talhão {t.codTalhao}</strong>
-    <label>Data da aplicação<input type="date" value={t.data} disabled={busy} onChange={(e) => mudar(i, "data", e.target.value)} /></label>
-    <label>Serviço<input type="text" maxLength={200} value={t.servico} placeholder="Informe o serviço" disabled={busy} onChange={(e) => mudar(i, "servico", e.target.value)} /></label>
-  </div>)}</div>;
+  return <div className="aviacao-table-wrap"><table className="aviacao-table">
+    <thead><tr><th>Fazenda</th><th>Código</th><th>Talhão</th><th>Data da aplicação</th><th>Serviço</th></tr></thead>
+    <tbody>{items.map((t, i) => <tr key={`${t.codFazenda}-${t.codTalhao}`}>
+      <td>{t.fazenda || "Fazenda"}</td><td>{t.codFazenda}</td><td>{t.codTalhao}</td>
+      <td><input aria-label={`Data da aplicação da fazenda ${t.codFazenda}, talhão ${t.codTalhao}`} type="date" value={t.data} disabled={busy} onChange={(e) => mudar(i, "data", e.target.value)} /></td>
+      <td><input aria-label={`Serviço da fazenda ${t.codFazenda}, talhão ${t.codTalhao}`} type="text" maxLength={200} value={t.servico} placeholder="Informe o serviço" disabled={busy} onChange={(e) => mudar(i, "servico", e.target.value)} /></td>
+    </tr>)}</tbody>
+  </table></div>;
 }
 export function ImportarAviacao() {
   const [arquivos, setArquivos] = useState<Preparado[]>([]);
@@ -72,13 +76,20 @@ export function ImportarAviacao() {
     {mensagem ? <p role="status">{mensagem}</p> : null}
     {resultados.map((r, index) => <article key={`${r.arquivo}-${index}`} className="aviacao-result"><strong>{r.arquivo}</strong><p>{r.inserido ? "Importado" : "Voo já importado; edite os dados na lista abaixo"} · {dataBr(r.data)} · {r.aplicacoes} faixas · {r.associacoes.length} talhões identificados{r.semTalhao ? ` · ${r.semTalhao} faixas sem talhão identificado` : ""}</p></article>)}
     <div className="aviacao-saved"><h3>Voos importados</h3>
-      {!voos.length ? <p>Nenhum voo importado.</p> : voos.map((voo) => <article key={voo.id} className="aviacao-result">
-        <strong>{voo.arquivo}</strong><p>Data de referência do voo: {dataBr(voo.data)}</p>
-        {voo.servicoLegado ? <p>Serviço informado anteriormente para o voo: {voo.servicoLegado}. Confira os serviços por talhão.</p> : null}
-        {edicao?.id === voo.id ? <><Talhoes items={edicao.talhoes} busy={busy} mudar={(i, campo, valor) => setEdicao({ ...edicao, talhoes: edicao.talhoes.map((t, j) => i === j ? { ...t, [campo]: valor } : t) })} />
-          <button type="button" className="btn primary" disabled={busy || edicao.talhoes.some((t) => !t.data)} onClick={() => void salvar()}>Salvar</button> <button type="button" className="btn" disabled={busy} onClick={() => setEdicao(null)}>Cancelar</button></>
-          : <><ul>{voo.talhoes.map((t) => <li key={`${t.codFazenda}-${t.codTalhao}`}>{t.fazenda || "Fazenda"} ({t.codFazenda}) — talhão {t.codTalhao} · {dataBr(t.data)} · {t.servico || "Serviço não informado"}</li>)}</ul><button type="button" className="btn" disabled={busy || !voo.talhoes.length} onClick={() => { setEdicao({ id: voo.id, data: voo.data, talhoes: voo.talhoes.map((t) => ({ ...t })) }); setMensagem(""); }}>Editar talhões</button></>}
-      </article>)}
+      {!voos.length ? <p>Nenhum voo importado.</p> : <div className="aviacao-table-wrap"><table className="aviacao-table">
+        <thead><tr><th>Arquivo</th><th>Data do voo</th><th>Fazenda</th><th>Código</th><th>Talhão</th><th>Data da aplicação</th><th>Serviço</th><th>Ações</th></tr></thead>
+        <tbody>{voos.map((voo) => {
+          const editando = edicao?.id === voo.id;
+          const talhoes = editando ? edicao.talhoes : voo.talhoes;
+          return <Fragment key={voo.id}>{(talhoes.length ? talhoes : [null]).map((t, i) => <tr key={t ? `${t.codFazenda}-${t.codTalhao}` : "sem-talhao"}>
+            {i === 0 ? <><td rowSpan={Math.max(talhoes.length, 1)}><strong>{voo.arquivo}</strong>{voo.servicoLegado ? <p>Serviço anterior do voo: {voo.servicoLegado}. Confira por talhão.</p> : null}</td><td rowSpan={Math.max(talhoes.length, 1)}>{dataBr(voo.data)}</td></> : null}
+            {t ? <><td>{t.fazenda || "Fazenda"}</td><td>{t.codFazenda}</td><td>{t.codTalhao}</td>
+              <td>{editando ? <input aria-label={`Data da aplicação da fazenda ${t.codFazenda}, talhão ${t.codTalhao}`} type="date" value={t.data} disabled={busy} onChange={(e) => setEdicao({ ...edicao, talhoes: edicao.talhoes.map((item, j) => j === i ? { ...item, data: e.target.value } : item) })} /> : dataBr(t.data)}</td>
+              <td>{editando ? <input aria-label={`Serviço da fazenda ${t.codFazenda}, talhão ${t.codTalhao}`} value={t.servico} maxLength={200} disabled={busy} onChange={(e) => setEdicao({ ...edicao, talhoes: edicao.talhoes.map((item, j) => j === i ? { ...item, servico: e.target.value } : item) })} /> : t.servico || "Não informado"}</td></> : <td colSpan={5}>Nenhum talhão identificado.</td>}
+            {i === 0 ? <td rowSpan={Math.max(talhoes.length, 1)}>{editando ? <div className="aviacao-table-actions"><button type="button" className="btn primary" disabled={busy || edicao.talhoes.some((item) => !item.data)} onClick={() => void salvar()}>Salvar</button><button type="button" className="btn" disabled={busy} onClick={() => setEdicao(null)}>Cancelar</button></div> : <button type="button" className="btn" disabled={busy || !voo.talhoes.length} onClick={() => { setEdicao({ id: voo.id, data: voo.data, talhoes: voo.talhoes.map((item) => ({ ...item })) }); setMensagem(""); }}>Editar talhões</button>}</td> : null}
+          </tr>)}</Fragment>;
+        })}</tbody>
+      </table></div>}
     </div>
   </section>;
 }
