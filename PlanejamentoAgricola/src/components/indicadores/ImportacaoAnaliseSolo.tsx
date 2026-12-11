@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {authStorage} from '../../api';
+import {beginQuery} from '../../lib/query-cancellation';
 import {useCanEditItems} from '../../lib/editAccess';
 import {useApp} from '../../store';
 import type {SoilFile,SoilLocation,SoilRow} from '../../lib/analise-solo';
@@ -11,8 +12,11 @@ type Report={pdf:string;conclusao:string;recebimento:string;emissao:string};
 type FileView=SoilFile&{report:Report|null};
 type Preview={fingerprint:string;plan:CompusoftPlan;files:Omit<SoilFile,'base64'>[];settings:ExportSettings};
 async function request<T>(path:string,body?:unknown):Promise<T>{
-  const token=authStorage.getToken();const res=await fetch('/api/analise-solo'+path,{method:body?'POST':'GET',headers:{...(token?{Authorization:`Bearer ${token}`} : {}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+  const query=body?null:beginQuery();
+  try {
+  const token=authStorage.getToken();const res=await fetch('/api/analise-solo'+path,{method:body?'POST':'GET',headers:{...(token?{Authorization:`Bearer ${token}`} : {}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:query?.signal});
   const data=await res.json();if(!res.ok)throw new Error(data.error||'Não foi possível concluir a operação.');return data;
+  } catch(error) {if(query?.signal.aborted)throw new Error('Consulta cancelada.');throw error;} finally {query?.finish();}
 }
 function encode(file:File):Promise<string>{return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=()=>reject(new Error('Falha ao ler '+file.name));r.readAsDataURL(file);});}
 function save(blob:Blob,name:string){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}

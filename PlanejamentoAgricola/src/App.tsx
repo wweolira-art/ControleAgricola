@@ -1,4 +1,5 @@
-import { Component, useEffect, useMemo, type ReactNode } from "react";
+import { Component, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { activeQueryCount, cancelQueries, subscribeQueries } from "./lib/query-cancellation";
 import { ExternalSitesAdmin } from "./components/ExternalSitesAdmin";
 import { SiteGroupLoader } from "./components/SiteGroupPage";
 import { SafraSelect } from "./components/SafraSelect";
@@ -64,6 +65,7 @@ function appScreenTitle(
 }
 
 export function App() {
+  const activeQueries = useSyncExternalStore(subscribeQueries, activeQueryCount, () => 0);
   const {
     ready,
     error,
@@ -199,6 +201,7 @@ export function App() {
             {subtitle ? <p>{subtitle}</p> : null}
           </div>
           <div className="topbar-actions">
+            {activeQueries > 0 ? <button type="button" className="btn" onClick={cancelQueries} title="Cancelar as consultas de leitura em andamento">Cancelar consulta</button> : null}
             {current?.kind === "cost_center" && canEditCurrent ? (
               <label className="check-label verified-toggle">
                 <span className="check-row">

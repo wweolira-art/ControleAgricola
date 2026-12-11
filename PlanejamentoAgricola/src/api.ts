@@ -5,6 +5,7 @@ import type { PneuPreco, PneusData, PneusPrecosData, PneusView } from "./lib/pne
 import type { ConsumoOleoHidraulicoData } from "./lib/consumo-oleo-hidraulico";
 import type { GrupoMotoristaPeriodo } from "./lib/motoristas-canavieiros-periodos";
 import type { DadoTalhaoVoo, VooFeature, VooImportacao } from "./lib/aviacao-kml";
+import { beginQuery } from "./lib/query-cancellation";
 
 export type VooAssociacao = { codFazenda: number; codTalhao: number; fazenda: string };
 export type VooTalhao = VooAssociacao & DadoTalhaoVoo;
@@ -58,9 +59,15 @@ const fail = async (res: Response): Promise<never> => {
 
 const get = async <T>(url: string): Promise<T> => {
   const token = authStorage.getToken();
-  const res = await fetch(url, { headers: authHeaders(undefined, token), cache: "no-store", redirect: "manual" });
-  if (!res.ok) await fail(res);
-  return res.json() as Promise<T>;
+  const query = beginQuery();
+  try {
+    const res = await fetch(url, { headers: authHeaders(undefined, token), cache: "no-store", redirect: "manual", signal: query.signal });
+    if (!res.ok) await fail(res);
+    return await res.json() as T;
+  } catch (error) {
+    if (query.signal.aborted) throw new Error("Consulta cancelada.");
+    throw error;
+  } finally { query.finish(); }
 };
 
 const send = async <T>(url: string, method: string, body?: unknown): Promise<T> => {
