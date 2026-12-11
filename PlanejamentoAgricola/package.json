@@ -13,6 +13,7 @@
     "build": "vite build",
     "sync:biometria": "tsx scripts/sincronizar-analise-biometrica.ts",
     "sync:entrada-cana-caminhao": "tsx scripts/sincronizar-entrada-cana-caminhao.ts",
+    "sync:preco-raio": "tsx scripts/sincronizar-preco-raio.ts",
     "sync:entrada-cana-maquina": "tsx scripts/sincronizar-entrada-cana-maquina.ts",
     "import:compactacao-ords": "tsx scripts/importar-compactacao-ords.ts",
     "preview": "vite preview",

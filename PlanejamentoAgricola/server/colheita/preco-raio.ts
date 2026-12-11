@@ -1,12 +1,11 @@
 import {
   ORDS_MAX_ROWS,
-  invalidateOrdsPageCache,
-  postOrdsItem,
-  putOrdsItem,
   scanOrdsCollection,
   selfHrefFromItem,
   toNumber,
 } from "./ords-common.js";
+import { randomUUID } from "node:crypto";
+import { db } from "../db.js";
 
 const DEFAULT_ORDS_URL =
   "https://g58645a2c384a96-bd1.adb.sa-saopaulo-1.oraclecloudapps.com/ords/admin/precoraio/";
@@ -23,6 +22,25 @@ export interface PrecoRaioRow {
   dataInicio: string | null;
   dataFinal: string | null;
   selfHref?: string | null;
+}
+
+type PrecoRaioLocal = {
+  chave: string;
+  raio: number;
+  preco: number | null;
+  data_inicio: string;
+  data_final: string | null;
+};
+
+function rowLocal(row: PrecoRaioLocal): PrecoRaioRow {
+  return {
+    raio: row.raio,
+    preco: row.preco,
+    producao: row.preco,
+    dataInicio: row.data_inicio,
+    dataFinal: row.data_final,
+    selfHref: row.chave,
+  };
 }
 
 function numberValue(value: unknown) {
@@ -54,7 +72,7 @@ function ativoNaData(row: PrecoRaioRow, referencia: string | null) {
   return true;
 }
 
-export async function listarPrecoRaio(filtros: {
+export function listarPrecoRaio(filtros: {
   limit?: number | string | null;
   dataInicio?: string | null;
   dataFim?: string | null;
@@ -62,12 +80,8 @@ export async function listarPrecoRaio(filtros: {
 } = {}) {
   const userLimit = toNumber(filtros.limit);
   const maxRows = userLimit != null && userLimit > 0 ? Math.min(userLimit, ORDS_MAX_ROWS) : undefined;
-  const collected = await scanOrdsCollection(baseUrl(), {
-    maxRows,
-    match: (item) => Boolean(mapItem(item)),
-    map: (item) => mapItem(item) as Record<string, unknown>,
-  });
-  const todos = (collected.dados as unknown as PrecoRaioRow[])
+  const todos = (db.prepare("SELECT chave, raio, preco, data_inicio, data_final FROM preco_raio_local ORDER BY raio, data_inicio DESC, chave").all() as PrecoRaioLocal[])
+    .map(rowLocal)
     // Mantém preços nulos na lista para que registros criados sem valor possam
     // ser corrigidos pela tela de administração.
     .filter((row) => row.raio != null)
@@ -80,22 +94,46 @@ export async function listarPrecoRaio(filtros: {
   for (const row of ativos) {
     if (!vigentePorRaio.has(row.raio)) vigentePorRaio.set(row.raio, row);
   }
-  const dados = filtros.todos
+  const dadosSemLimite = filtros.todos
     ? todos
     : [...vigentePorRaio.values()].sort((a, b) => (a.raio ?? 0) - (b.raio ?? 0));
+  const dados = maxRows != null ? dadosSemLimite.slice(0, maxRows) : dadosSemLimite;
 
   return {
-    filtros: { limit: collected.maxRows, dataInicio: filtros.dataInicio ?? null, dataFim: filtros.dataFim ?? null, referencia },
+    fonte: "local" as const,
+    filtros: { limit: maxRows ?? ORDS_MAX_ROWS, dataInicio: filtros.dataInicio ?? null, dataFim: filtros.dataFim ?? null, referencia },
     resumo: {
       totalLinhas: dados.length,
-      paginasOrds: collected.pages,
-      truncado: collected.hasMore,
+      paginasOrds: 0,
+      truncado: dadosSemLimite.length > dados.length,
     },
     dados,
   };
 }
 
-export async function salvarPrecoRaio(params: {
+/** Importação explícita da coleção completa; nenhuma gravação ocorre se a leitura for parcial. */
+export async function sincronizarPrecoRaioLocal() {
+  const collected = await scanOrdsCollection(baseUrl(), {
+    match: (item) => Boolean(mapItem(item)),
+    map: (item) => mapItem(item) as Record<string, unknown>,
+  });
+  if (collected.hasMore) throw new Error("A coleção ORDS retornou dados parciais; a cópia SQLite foi mantida.");
+  const rows = (collected.dados as unknown as PrecoRaioRow[]).filter((row) => row.raio != null && dataValida(row.dataInicio));
+  if (!rows.length) throw new Error("A coleção ORDS não retornou preços válidos; a cópia SQLite foi mantida.");
+  const insert = db.prepare(`INSERT INTO preco_raio_local (chave, raio, preco, data_inicio, data_final, origem, atualizado_em)
+    VALUES (?, ?, ?, ?, ?, 'ords', ?)
+    ON CONFLICT(chave) DO NOTHING`);
+  const now = new Date().toISOString();
+  db.transaction(() => {
+    db.prepare("DELETE FROM preco_raio_local WHERE origem = 'ords'").run();
+    for (const row of rows) {
+      insert.run(row.selfHref || `ords:${row.raio}:${row.dataInicio}:${row.dataFinal ?? ""}`, row.raio, row.preco, row.dataInicio, row.dataFinal, now);
+    }
+  })();
+  return { importados: rows.length, paginasOrds: collected.pages };
+}
+
+export function salvarPrecoRaio(params: {
   raio?: number | string | null;
   preco?: number | string | null;
   dataInicio?: string | null;
@@ -112,12 +150,15 @@ export async function salvarPrecoRaio(params: {
   if (dataFinal && !dataValida(dataFinal)) throw Object.assign(new Error("Informe a data final no formato AAAA-MM-DD."), { status: 400 });
   if (dataFinal && dataFinal < dataInicio) throw Object.assign(new Error("A data final não pode ser anterior à inicial."), { status: 400 });
 
-  // A coleção ORDS precoraio grava o valor na coluna PRECO. "producao" é
-  // aceito apenas como leitura de compatibilidade com registros legados.
-  const body = { raio, preco, datainicio: dataInicio, datafinal: dataFinal };
-  const resultado = params.selfHref?.trim()
-    ? await putOrdsItem(params.selfHref, body)
-    : await postOrdsItem(baseUrl(), body);
-  invalidateOrdsPageCache(baseUrl());
-  return { resumo: { acao: params.selfHref?.trim() ? "atualizar" : "criar", raio, preco, dataInicio, dataFinal }, dados: resultado };
+  const chaveExistente = params.selfHref?.trim() || null;
+  if (chaveExistente && !db.prepare("SELECT 1 FROM preco_raio_local WHERE chave = ?").get(chaveExistente)) {
+    throw Object.assign(new Error("Preço por raio não encontrado na cópia local. Atualize a lista."), { status: 404 });
+  }
+  const chave = chaveExistente ?? `local:${randomUUID()}`;
+  db.prepare(`INSERT INTO preco_raio_local (chave, raio, preco, data_inicio, data_final, origem, atualizado_em)
+    VALUES (?, ?, ?, ?, ?, 'local', ?)
+    ON CONFLICT(chave) DO UPDATE SET raio = excluded.raio, preco = excluded.preco,
+      data_inicio = excluded.data_inicio, data_final = excluded.data_final, origem = 'local', atualizado_em = excluded.atualizado_em`)
+    .run(chave, raio, preco, dataInicio, dataFinal, new Date().toISOString());
+  return { resumo: { acao: chaveExistente ? "atualizar" : "criar", raio, preco, dataInicio, dataFinal }, dados: { selfHref: chave } };
 }

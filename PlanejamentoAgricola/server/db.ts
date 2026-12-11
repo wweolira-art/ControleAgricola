@@ -414,6 +414,17 @@ CREATE TABLE IF NOT EXISTS entrada_cana_caminhao_local (
 CREATE INDEX IF NOT EXISTS entrada_cana_caminhao_local_data_idx ON entrada_cana_caminhao_local(data_iso);
 CREATE INDEX IF NOT EXISTS entrada_cana_caminhao_local_caminhao_idx ON entrada_cana_caminhao_local(caminhao);
 
+CREATE TABLE IF NOT EXISTS preco_raio_local (
+  chave TEXT PRIMARY KEY,
+  raio REAL NOT NULL,
+  preco REAL,
+  data_inicio TEXT NOT NULL,
+  data_final TEXT,
+  origem TEXT NOT NULL CHECK (origem IN ('ords', 'local')),
+  atualizado_em TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS preco_raio_local_raio_idx ON preco_raio_local(raio, data_inicio);
+
 CREATE TABLE IF NOT EXISTS entrada_cana_maquina_local (
   chave TEXT PRIMARY KEY,
   data_iso TEXT,
@@ -439,6 +450,21 @@ CREATE TABLE IF NOT EXISTS estimativa_detalhada_energia (
 CREATE INDEX IF NOT EXISTS estimativa_detalhada_energia_safra_idx
   ON estimativa_detalhada_energia(safra_id, ordem, id);
 `);
+
+// A ORDS possui preço histórico nulo; preserva esse registro para edição local.
+if ((db.pragma("table_info(preco_raio_local)") as Array<{ name: string; notnull: number }>).some((col) => col.name === "preco" && col.notnull)) {
+  db.transaction(() => {
+    db.exec(`CREATE TABLE preco_raio_local_nova (
+      chave TEXT PRIMARY KEY, raio REAL NOT NULL, preco REAL, data_inicio TEXT NOT NULL,
+      data_final TEXT, origem TEXT NOT NULL CHECK (origem IN ('ords', 'local')),
+      atualizado_em TEXT NOT NULL
+    );
+    INSERT INTO preco_raio_local_nova SELECT chave, raio, preco, data_inicio, data_final, origem, atualizado_em FROM preco_raio_local;
+    DROP TABLE preco_raio_local;
+    ALTER TABLE preco_raio_local_nova RENAME TO preco_raio_local;
+    CREATE INDEX preco_raio_local_raio_idx ON preco_raio_local(raio, data_inicio);`);
+  })();
+}
 
 export function linkLineCatalogs() {
   db.exec(`
