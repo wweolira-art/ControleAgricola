@@ -425,6 +425,22 @@ CREATE TABLE IF NOT EXISTS preco_raio_local (
 );
 CREATE INDEX IF NOT EXISTS preco_raio_local_raio_idx ON preco_raio_local(raio, data_inicio);
 
+CREATE TABLE IF NOT EXISTS horas_maquina_local (
+  id INTEGER PRIMARY KEY,
+  cod_equipamento INTEGER,
+  data TEXT,
+  data_iso TEXT,
+  hora_motor REAL,
+  horas_elevador REAL,
+  horas_motor_rodadas REAL,
+  horas_elevador_rodadas REAL,
+  turno TEXT,
+  origem TEXT NOT NULL DEFAULT 'ords' CHECK (origem IN ('ords', 'local')),
+  atualizado_em TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS horas_maquina_local_data_idx ON horas_maquina_local(data_iso);
+CREATE INDEX IF NOT EXISTS horas_maquina_local_equip_idx ON horas_maquina_local(cod_equipamento, data_iso);
+
 CREATE TABLE IF NOT EXISTS entrada_cana_maquina_local (
   chave TEXT PRIMARY KEY,
   data_iso TEXT,

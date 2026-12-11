@@ -1,6 +1,6 @@
 import { oracleNumber, oracleText, withOracle } from "../oracle.js";
-import { diaUtcFromIso, parsePeriodoOpcional, scanOrdsCollection, toNumber } from "./ords-common.js";
-import { matchPeriodoDia } from "./periodo-colheita.js";
+import { parsePeriodoOpcional, toNumber } from "./ords-common.js";
+import { listarHorasMaquinaLocais, type HorasMaquinaLocalRow } from "./horas-maquina-store.js";
 
 const DEFAULT_ORDS_URL =
   "https://g58645a2c384a96-bd1.adb.sa-saopaulo-1.oraclecloudapps.com/ords/admin/horasmotorelevador/";
@@ -45,21 +45,16 @@ export interface HorasMaquinaRow {
   tipoDescricao?: string | null;
 }
 
-export function mapHorasMaquinaItem(item: Record<string, unknown>): HorasMaquinaRow | null {
-  if (!item || typeof item !== "object") return null;
+export function mapHorasMaquinaLocal(row: HorasMaquinaLocalRow): HorasMaquinaRow {
   return {
-    id: toNumber(item.id),
-    codEquipamento: toNumber(item.cod_equipamento),
-    data: item.data != null ? String(item.data) : null,
-    horaMotor: toNumber(item.hora_motor),
-    horasElevador: toNumber(item.horas_elevador),
-    horasMotorRodadas: Object.prototype.hasOwnProperty.call(item, "horas_motor_rodadas")
-      ? toNumber(item.horas_motor_rodadas)
-      : undefined,
-    horasElevadorRodadas: Object.prototype.hasOwnProperty.call(item, "horas_elevador_rodadas")
-      ? toNumber(item.horas_elevador_rodadas)
-      : undefined,
-    turno: item.turno != null ? String(item.turno).trim() : null,
+    id: row.id,
+    codEquipamento: row.cod_equipamento,
+    data: row.data,
+    horaMotor: row.hora_motor,
+    horasElevador: row.horas_elevador,
+    horasMotorRodadas: row.horas_motor_rodadas,
+    horasElevadorRodadas: row.horas_elevador_rodadas,
+    turno: row.turno,
   };
 }
 
@@ -71,10 +66,6 @@ function matchBusca(row: HorasMaquinaRow, busca: string | null) {
     .join(" ")
     .toLowerCase();
   return blob.includes(q);
-}
-
-function matchPeriodo(row: HorasMaquinaRow, dataInicio: string | null, dataFim: string | null) {
-  return matchPeriodoDia(diaUtcFromIso(row.data), dataInicio, dataFim);
 }
 
 async function loadTiposPorEquipamento(codigos: number[]) {
@@ -141,21 +132,9 @@ export async function listarHorasMaquina(filtros: {
   const userLimit = toNumber(filtros.limit);
   const maxRows = userLimit != null && userLimit > 0 ? userLimit : Number.MAX_SAFE_INTEGER;
 
-  const collected = await scanOrdsCollection(horasMaquinaOrdsUrl(), {
-    maxRows,
-    pageConcurrency: 3,
-    match: (item) => {
-      const row = mapHorasMaquinaItem(item);
-      if (!row) return false;
-      if (equipamento && String(row.codEquipamento) !== String(equipamento)) return false;
-      if (!matchPeriodo(row, dataInicio, dataFim)) return false;
-      if (!matchBusca(row, busca)) return false;
-      return true;
-    },
-    map: (item) => mapHorasMaquinaItem(item) as Record<string, unknown>,
-  });
-
-  let dados = collected.dados as unknown as HorasMaquinaRow[];
+  let dados = listarHorasMaquinaLocais({ dataInicio, dataFim, equipamento })
+    .map(mapHorasMaquinaLocal)
+    .filter((row) => matchBusca(row, busca));
 
   const codigos = dados
     .map((r) => r.codEquipamento)
@@ -196,6 +175,9 @@ export async function listarHorasMaquina(filtros: {
     return (a.codEquipamento || 0) - (b.codEquipamento || 0);
   });
 
+  const totalFiltrado = dados.length;
+  dados = dados.slice(0, maxRows);
+
   const equipamentos = new Set(dados.map((r) => r.codEquipamento).filter((v) => v != null));
 
   return {
@@ -206,13 +188,13 @@ export async function listarHorasMaquina(filtros: {
       equipamento,
       codTipoEquipamento: codTipoFiltro,
       tipos,
-      limit: collected.maxRows,
+      limit: maxRows,
     },
     resumo: {
       totalLinhas: dados.length,
-      paginasOrds: collected.pages,
+      paginasOrds: 0,
       qtdEquipamentos: equipamentos.size,
-      truncado: collected.hasMore,
+      truncado: totalFiltrado > dados.length,
     },
     dados,
   };

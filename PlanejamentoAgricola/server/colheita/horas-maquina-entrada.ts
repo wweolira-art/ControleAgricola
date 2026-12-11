@@ -5,16 +5,16 @@ import {
   parsePeriodoObrigatorio,
   postOrdsItem,
   putOrdsItem,
-  scanOrdsCollection,
   toNumber,
 } from "./ords-common.js";
 import { montarPayloadHoras, type LeituraAnterior } from "./horas-envio-payload.js";
 import {
   horasMaquinaOrdsUrl,
   listarHorasMaquina,
-  mapHorasMaquinaItem,
+  mapHorasMaquinaLocal,
   type HorasMaquinaRow,
 } from "./horas-maquina.js";
+import { excluirHorasMaquinaLocal, listarHorasMaquinaAntesLocal, salvarHorasMaquinaLocal } from "./horas-maquina-store.js";
 function turnoNorm(turno: unknown) {
   return String(turno || "").trim().toUpperCase();
 }
@@ -76,19 +76,19 @@ export async function enviarHorasRegistro(input: {
   }
   if (alvoId != null) {
     const result = (await putOrdsItem(`${horasMaquinaOrdsUrl()}${alvoId}`, payload)) as Record<string, unknown> | null;
-    // A listagem do COA usa cache curto de páginas ORDS. Sem invalidá-lo, a
-    // consulta após "Salvar alterações" mostrava a versão anterior e passava
-    // a impressão de que o PUT não havia modificado o lançamento.
+    salvarHorasMaquinaLocal({ ...payload, id: toNumber(result?.id) ?? alvoId });
     invalidateOrdsPageCache(horasMaquinaOrdsUrl());
     return { ...(result ?? {}), id: toNumber(result?.id) ?? alvoId, _acao: "update" as const };
   }
   const result = (await postOrdsItem(horasMaquinaOrdsUrl(), payload)) as Record<string, unknown> | null;
+  salvarHorasMaquinaLocal({ ...payload, id: toNumber(result?.id) });
   invalidateOrdsPageCache(horasMaquinaOrdsUrl());
   return { ...(result ?? {}), id: toNumber(result?.id), _acao: "create" as const };
 }
 
 export async function excluirHorasRegistro(apiId: number) {
   await deleteOrdsItem(`${horasMaquinaOrdsUrl()}${apiId}`);
+  excluirHorasMaquinaLocal(apiId);
   invalidateOrdsPageCache(horasMaquinaOrdsUrl());
 }
 
@@ -127,18 +127,14 @@ export async function ultimasHorasAntes(data: string, turno: string, equipamento
   const dia = data.slice(0, 10);
   const atual = chaveApontamento(dia, turno);
   const pendentes = new Set(equipamentos.filter((n) => Number.isFinite(n)));
-  const collected = await scanOrdsCollection(horasMaquinaOrdsUrl(), {
-    maxRows: 20000,
-    match: (item) => {
-      const row = mapHorasMaquinaItem(item);
-      if (!row?.codEquipamento || !pendentes.has(row.codEquipamento)) return false;
+  const candidatos = listarHorasMaquinaAntesLocal(dia, [...pendentes])
+    .map(mapHorasMaquinaLocal)
+    .filter((row) => {
       const chave = chaveApontamento(diaUtcFromIso(row.data), row.turno);
       return chave[0] < atual[0] || (chave[0] === atual[0] && chave[1] < atual[1]);
-    },
-    map: (item) => mapHorasMaquinaItem(item) as Record<string, unknown>,
-  });
+    });
   const melhor = new Map<string, HorasMaquinaRow>();
-  for (const raw of collected.dados as unknown as HorasMaquinaRow[]) {
+  for (const raw of candidatos) {
     if (raw.codEquipamento == null) continue;
     const key = codKey(raw.codEquipamento);
     const prev = melhor.get(key);
