@@ -1,5 +1,10 @@
 import type { ContractPendingPaymentReportRow } from "../api";
 
+export function pendingPaymentsThroughMonth(rows: ContractPendingPaymentReportRow[], month: string): ContractPendingPaymentReportRow[] {
+  return rows.filter((payment) => payment.vencimento && /^\d{4}-\d{2}-\d{2}$/.test(payment.vencimento) && payment.vencimento.slice(0, 7) <= month)
+    .sort((a, b) => (a.vencimento ?? "").localeCompare(b.vencimento ?? "") || a.contratoJatoba.localeCompare(b.contratoJatoba, "pt-BR", { numeric: true }));
+}
+
 function escapeHtml(value: string | number | null): string {
   return String(value ?? "—").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
 }

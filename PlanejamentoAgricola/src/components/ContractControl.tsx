@@ -1,8 +1,8 @@
 import { Fragment, type FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { api, type ContractInput, type ContractRecord, type ContractPendingPayment } from "../api";
+import { api, type ContractInput, type ContractRecord, type ContractPendingPayment, type ContractPendingPaymentReportRow } from "../api";
 import { ReadOnlyFieldset, useCanEditItems } from "../lib/editAccess";
 import { contractNeedsAlert, contractToday } from "../lib/contract-alert-status";
-import { contractPaymentsPrintHtml } from "../lib/contract-payments-print";
+import { contractPaymentsPrintHtml, pendingPaymentsThroughMonth } from "../lib/contract-payments-print";
 
 const empty = (): ContractInput => ({
   contratoJatoba: "", empresa: "", grupo: "", classificacao: "", gef: "", codigoContratada: "", prioridade: "normal", codigoUnico: "", uc: "", ultimaCompetencia: "",
@@ -44,6 +44,15 @@ export function ContractControl() {
   const [printing, setPrinting] = useState(false);
   const pendingDialog = useRef<HTMLDialogElement>(null);
   const pendingRequest = useRef(0);
+  const reportDialog = useRef<HTMLDialogElement>(null);
+  const reportRequest = useRef(0);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportRows, setReportRows] = useState<ContractPendingPaymentReportRow[]>([]);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [reportIds, setReportIds] = useState<number[]>([]);
+  const [reportMonth, setReportMonth] = useState("");
+  useEffect(() => { if (reportOpen && !reportDialog.current?.open) reportDialog.current?.showModal(); }, [reportOpen]);
   useEffect(() => {
     if (pendingContract && !pendingDialog.current?.open) pendingDialog.current?.showModal();
   }, [pendingContract]);
@@ -154,6 +163,28 @@ export function ContractControl() {
     } finally { setPrinting(false); }
   }
 
+  async function showPaymentsReport(ids: number[]) {
+    const request = ++reportRequest.current;
+    const month = contractToday().slice(0, 7);
+    setReportIds(ids); setReportMonth(month); setReportOpen(true);
+    setReportRows([]); setReportError(null); setReportLoading(true);
+    try {
+      const payments = await api.contractPendingPaymentsReport(ids, "all");
+      if (request === reportRequest.current) setReportRows(pendingPaymentsThroughMonth(payments, month));
+    } catch (e) {
+      if (request === reportRequest.current) setReportError(e instanceof Error ? e.message : "Não foi possível consultar os pagamentos pendentes.");
+    } finally { if (request === reportRequest.current) setReportLoading(false); }
+  }
+
+  function printReport() {
+    const preview = window.open("", "_blank");
+    if (!preview) { setReportError("Permita a abertura de janelas para imprimir os pagamentos."); return; }
+    preview.opener = null;
+    preview.document.open();
+    preview.document.write(contractPaymentsPrintHtml(reportRows, new Date(), `Vencimentos até o fim de ${reportMonth.replace(/^(\d{4})-(\d{2})$/, "$2/$1")}`));
+    preview.document.close(); preview.focus(); preview.print();
+  }
+
   async function exportData() {
     setError(null); setMessage("");
     try {
@@ -217,7 +248,7 @@ export function ContractControl() {
               <option value="latest">Último vencimento</option>
             </select>
           </label>
-          <button type="button" className="btn" disabled={loading || printing || !visible.length} title="Imprimir as parcelas pendentes dos contratos exibidos, respeitando os filtros" onClick={() => void printPendingPayments(visible)}>{printing ? "Preparando impressão…" : "Imprimir pagamentos pendentes"}</button>
+          <button type="button" className="btn" disabled={loading || printing || !visible.length} title="Consultar pagamentos pendentes dos contratos exibidos" onClick={() => void showPaymentsReport(visible.map((contract) => contract.id))}>Imprimir pagamentos pendentes</button>
           <button type="button" className="btn" onClick={() => void exportData()}>Exportar contratos</button>
           <button type="button" className="btn" disabled={!canEdit || saving} onClick={() => importInputRef.current?.click()}>Importar contratos</button>
           <input ref={importInputRef} className="contract-import-input" type="file" accept="application/json,.json" onChange={(event) => {
@@ -262,6 +293,21 @@ export function ContractControl() {
         </tr>)}</tbody>
       </table></div> : null}
     </section>
+    <dialog ref={reportDialog} className="contract-pending-dialog contract-report-dialog" aria-labelledby="contract-report-title"
+      onClose={() => { reportRequest.current++; setReportOpen(false); }}
+      onClick={(event) => { if (event.target === event.currentTarget) reportDialog.current?.close(); }}>
+      <div className="contract-pending-content">
+        <div className="contract-pending-head"><h3 id="contract-report-title">Pagamentos pendentes</h3>
+          <button type="button" className="btn" disabled={reportLoading || !reportRows.length} onClick={printReport}>Imprimir</button>
+          <button type="button" className="btn" onClick={() => reportDialog.current?.close()} autoFocus>Fechar</button>
+        </div>
+        <p>Vencimentos até o fim de {reportMonth.replace(/^(\d{4})-(\d{2})$/, "$2/$1")}, incluindo datas futuras dentro deste mês. Contratos conforme os filtros da tela; todas as parcelas pendentes.</p>
+        {reportLoading ? <p role="status">Consultando pagamentos no ERP…</p> : reportError ? <div role="alert"><p>{reportError}</p><button type="button" className="btn" onClick={() => void showPaymentsReport(reportIds)}>Tentar novamente</button></div> : reportRows.length ? <><p>{reportRows.length} parcela(s) encontrada(s).</p><div className="contract-pending-table-wrap">
+          <table><thead><tr><th>Contrato Jatobá</th><th>Empresa</th><th>Vencimento</th><th>Parcela</th><th>Valor</th><th>G.E.F.</th><th>Local</th></tr></thead>
+          <tbody>{reportRows.map((row, index) => <tr key={index}><td>{row.contratoJatoba}</td><td>{row.empresa || "—"}</td><td>{row.vencimento?.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1")}</td><td>{row.parcela}</td><td>{row.valorTotal == null ? "—" : row.valorTotal.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td><td>{row.gef || "—"}</td><td>{row.local || "—"}</td></tr>)}</tbody></table>
+        </div></> : <p>Nenhuma parcela pendente com vencimento no período encontrado. Parcelas sem data de vencimento não são incluídas.</p>}
+      </div>
+    </dialog>
     <dialog ref={pendingDialog} className="contract-pending-dialog" aria-labelledby="contract-pending-title"
       onCancel={(event) => event.stopPropagation()}
       onClose={() => { pendingRequest.current++; setPendingContract(null); }}
