@@ -43,6 +43,7 @@ import {
 } from "../../src/lib/horas-operacao.js";
 import { addIsoDays, calcularCapacidadeColhedoras, decomporNaoAtingimentoMeta } from "../../src/lib/capacidade-colhedoras.js";
 import { COD_MATERIAIS_OLEO_HIDRAULICO } from "../../src/lib/consumo-oleo-hidraulico.js";
+import { equipamentosCttComTag } from "./ctt-tags.js";
 
 const TIPO_COLHEDORA = 81;
 const TIPOS_TRANSBORDO = new Set([90, 93]);
@@ -2108,6 +2109,22 @@ export async function gerarIndicadoresColheitaProducao(filtros: {
     tagCaminhaoPorEquip,
     () => true,
   ).filter((item) => caminhoesComTagNoPeriodo.has(item.cod));
+
+  if (vistaCtt && dataInicio && dataFim) {
+    const listas = { colhedora: ctxColhedoraList, trator: ctxTratorList, caminhao: ctxCaminhaoList };
+    for (const { cod, categoria } of equipamentosCttComTag(equipamentoTags, vigenciasTipo, dataInicio, dataFim)) {
+      const lista = listas[categoria];
+      if (lista.some((item) => item.cod === cod || item.codMetricas === cod || item.codMetricasList?.includes(cod))) continue;
+      const oracle = equipOracle.get(cod);
+      if (!oracle) continue;
+      lista.push({
+        cod, codMetricas: cod, categoria, parado: parados.has(cod),
+        frenteKey: oracle.codFrente != null ? String(oracle.codFrente) : "sem-frente",
+        frenteLabel: oracle.frenteDescricao?.trim() || (oracle.codFrente != null ? `Frente ${oracle.codFrente}` : "Sem frente"),
+        tag: String(cod), ton: 0,
+      });
+    }
+  }
 
   // Série usada para comparar os períodos de produção sem repetir consultas da safra.
   const producaoDiariaPorCategoria = new Map<string, { data: string; categoria: "colhedora" | "trator" | "caminhao"; codEquipamento: number; equipTag: string; toneladas: number }>();
