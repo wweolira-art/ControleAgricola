@@ -51,7 +51,8 @@ import {
   listarOpcoesDashboardMateriais,
 } from "./indicadores/dashboard-materiais.js";
 import { gerarGestaoMateriais, listarGestaoMateriaisOpcoes, listarPendenciasMaterial } from "./indicadores/gestao-materiais.js";
-import { carregarOpcoesIrrigacao, gerarIndicadoresIrrigacao } from "./indicadores/irrigacao.js";
+import { carregarOpcoesIrrigacao, gerarIndicadoresIrrigacao, listarApontamentosIrrigacao } from "./indicadores/irrigacao.js";
+import { relatorioHorariosIrrigacao } from "./indicadores/irrigacao-horarios.js";
 import { gerarIrrigacaoDashboard } from "./indicadores/irrigacao-dashboard.js";
 import {
   gerarComponentesManutencaoProgramada,
@@ -694,6 +695,33 @@ export function registerIndicadoresRoutes(app: Express) {
     } catch (e) {
       sendError(res, e);
     }
+  });
+
+  app.get("/api/indicadores/irrigacao/apontamentos", async (req, res) => {
+    try {
+      const codEquipamento = Number(queryStr(req, "codEquipamento"));
+      const codFazendaRaw = queryStr(req, "codFazenda");
+      const codFazenda = codFazendaRaw ? Number(codFazendaRaw) : null;
+      if (codFazendaRaw && (!Number.isSafeInteger(codFazenda) || (codFazenda ?? 0) <= 0)) {
+        return res.status(400).json({ error: "Fazenda inválida." });
+      }
+      res.json(await listarApontamentosIrrigacao({
+        dataInicio: queryStr(req, "dataInicio") || "",
+        dataFim: queryStr(req, "dataFim") || "",
+        codEquipamento,
+        codFazenda,
+        campo: queryStr(req, "campo"),
+      }));
+    } catch (e) { sendError(res, e); }
+  });
+
+  app.get("/api/indicadores/irrigacao/horarios", async (req, res) => {
+    try {
+      const codigos = (queryStr(req, "codEquipamentos") || "").split(",").map((item) => Number(item.trim()));
+      res.json(await relatorioHorariosIrrigacao(
+        queryStr(req, "dataInicio") || "", queryStr(req, "dataFim") || "", codigos,
+      ));
+    } catch (e) { sendError(res, e); }
   });
 
   app.get("/api/indicadores/irrigacao", async (req, res) => {

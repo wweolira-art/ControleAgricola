@@ -390,6 +390,136 @@
   overflow: auto;
 }
 
+.irrig-detail-button {
+  border: 1px solid var(--irrig-blue);
+  border-radius: 5px;
+  padding: 4px 8px;
+  color: var(--irrig-blue);
+  background: #eef5ff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.irrig-panel-heading {
+  position: relative;
+}
+
+.irrig-panel-heading .irrig-detail-button {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #fff;
+}
+
+.irrig-panel-heading .irrig-detail-button:disabled { opacity: .55; cursor: default; }
+.irrig-hours-dialog { width: min(1450px, 100%); max-height: 90vh; }
+.irrig-hours-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.irrig-hours-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+.irrig-hours-summary { margin: 0 0 12px; font-weight: 700; }
+.irrig-hours-filter { display: inline-flex; align-items: center; gap: 7px; margin: 0 0 12px; font-weight: 700; cursor: pointer; }
+.irrig-hours-note { margin: 10px 0 0; font-size: .8rem; }
+.irrig-hours-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #147d3f;
+  font-weight: 800;
+}
+.irrig-hours-missing { display: inline-flex; align-items: center; gap: 5px; color: #9f1c24; font-weight: 700; }
+.irrig-hours-missing span { font-size: 13px; line-height: 1; }
+.irrig-hours-pending { display: inline-flex; align-items: center; gap: 5px; color: #8a6000; font-weight: 700; }
+.irrig-hours-pending span { font-size: 13px; line-height: 1; }
+.irrig-hours-shifts { display: grid; grid-template-columns: repeat(2, minmax(105px, 1fr)); gap: 6px; }
+.irrig-hours-shift { display: block; padding: 4px 8px; border: 1px solid #c6d7e8; border-radius: 3px; background: #f2f7fc; text-align: center; white-space: nowrap; }
+.irrig-hours-ok span {
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #147d3f;
+  color: #fff;
+  font-size: 12px;
+}
+.irrig-dashboard table.data.irrig-table .irrig-hours-day th {
+  background: #dce9f7 !important;
+  color: var(--irrig-blue) !important;
+  text-align: left;
+  font-weight: 800;
+}
+
+@media (max-width: 760px) {
+  .irrig-panel-heading .irrig-detail-button { position: static; transform: none; margin: 6px; }
+}
+
+.irrig-detail-button:hover,
+.irrig-detail-button:focus-visible {
+  background: var(--irrig-blue);
+  color: #fff;
+}
+
+.irrig-detail-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(8, 23, 47, 0.66);
+}
+
+.irrig-detail-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(1100px, 100%);
+  max-height: min(82vh, 780px);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.25);
+}
+
+.irrig-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 16px;
+  padding: 14px 18px;
+  color: #fff;
+  background: var(--irrig-blue);
+}
+
+.irrig-detail-header h3,
+.irrig-detail-header p {
+  margin: 0;
+}
+
+.irrig-detail-header p {
+  margin-top: 4px;
+  font-size: 0.8rem;
+}
+
+.irrig-detail-content {
+  min-height: 80px;
+  overflow: auto;
+  padding: 12px;
+}
+
+.irrig-detail-content .table-wrap {
+  overflow: auto;
+}
+
+.irrig-detail-table {
+  min-width: 820px;
+}
+
+@media (max-width: 600px) {
+  .irrig-detail-backdrop { padding: 8px; }
+  .irrig-detail-dialog { max-height: 92vh; }
+}
+
 /* ── Tables ── */
 .irrig-dashboard table.data.irrig-table {
   width: 100%;

@@ -3,6 +3,8 @@ import {
   api,
   type IndicadoresIrrigacaoData,
   type IrrigacaoDashboardData,
+  type IrrigacaoApontamentoDetalhe,
+  type IrrigacaoHorarioDia,
   type IrrigacaoEquipLinha,
 } from "../../api";
 import { useApp } from "../../store";
@@ -12,6 +14,7 @@ import { ConsultaProgressBar } from "../ConsultaProgressBar";
 import { PrintButton } from "../PrintButton";
 import { IrrigacaoDashboardView } from "./IrrigacaoDashboardView";
 import { useReportAutoRefresh } from "./useReportAutoRefresh";
+import { baixarImagemHorariosIrrigacao } from "../../lib/irrigacao-horarios-imagem";
 import "./irrigacao.css";
 
 type IrrigAba = "equipamentos" | "dashboard" | "controle" | "acompanhamento-autorgas";
@@ -241,6 +244,18 @@ export function IndicadoresIrrigacao({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [opcoesErr, setOpcoesErr] = useState<string | null>(null);
+  const [detalheEquipamento, setDetalheEquipamento] = useState<IrrigacaoEquipLinha | null>(null);
+  const [apontamentos, setApontamentos] = useState<IrrigacaoApontamentoDetalhe[]>([]);
+  const [detalhesLoading, setDetalhesLoading] = useState(false);
+  const [detalhesError, setDetalhesError] = useState<string | null>(null);
+  const [relatorioHorarios, setRelatorioHorarios] = useState<IrrigacaoHorarioDia[] | null>(null);
+  const [relatorioLoading, setRelatorioLoading] = useState(false);
+  const [relatorioError, setRelatorioError] = useState<string | null>(null);
+  const [somenteHorariosPendentes, setSomenteHorariosPendentes] = useState(false);
+  const [imagemHorariosLoading, setImagemHorariosLoading] = useState(false);
+  const [imagemHorariosError, setImagemHorariosError] = useState<string | null>(null);
+  const detalhesRequest = useRef(0);
+  const relatorioRequest = useRef(0);
   const busy = useRef(false);
   const autoConsultaPorAba = useRef(new Set<string>());
 
@@ -279,6 +294,10 @@ export function IndicadoresIrrigacao({
     if ((aba === "acompanhamento-autorgas" || aba === "equipamentos")) return;
     if (busy.current) return;
     busy.current = true;
+    detalhesRequest.current += 1;
+    setDetalheEquipamento(null);
+    relatorioRequest.current += 1;
+    setRelatorioHorarios(null);
     setLoading(true);
     setError(null);
     try {
@@ -330,6 +349,14 @@ export function IndicadoresIrrigacao({
   }, [aba, dataFim, dataInicio, load, safra?.code, safraRange.from, safraRange.to]);
 
   const grupos = useMemo(() => groupByTipo(data?.programadoRealizado ?? []), [data?.programadoRealizado]);
+  const relatorioPorDia = useMemo(() => {
+    const dias = new Map<string, IrrigacaoHorarioDia[]>();
+    for (const item of relatorioHorarios ?? []) {
+      if (somenteHorariosPendentes && item.situacao === "Apontado todo o dia") continue;
+      dias.set(item.data, [...(dias.get(item.data) ?? []), item]);
+    }
+    return [...dias.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [relatorioHorarios, somenteHorariosPendentes]);
   const totalGeral = useMemo(() => sumLinhas(data?.programadoRealizado ?? []), [data?.programadoRealizado]);
   const equipamentosFiltrados = useMemo(
     () => opcoes.equipamentos.filter((eq) => !tipoEquipamento || eq.tipo === tipoEquipamento),
@@ -338,6 +365,10 @@ export function IndicadoresIrrigacao({
   const equipamentosSet = useMemo(() => new Set(codEquipamentos), [codEquipamentos]);
   const usuarioPodeInserirAutorgas = canInsertAutorgas(authUser?.permissions);
   const navigateAba = (next: IrrigAba) => {
+    detalhesRequest.current += 1;
+    setDetalheEquipamento(null);
+    relatorioRequest.current += 1;
+    setRelatorioHorarios(null);
     setAba(next);
     if (next === "dashboard") {
       setDataInicio(safraRange.from);
@@ -356,6 +387,78 @@ export function IndicadoresIrrigacao({
     );
   };
   const abaComFiltrosDetalhados = aba === "controle";
+  const fecharDetalhes = () => {
+    detalhesRequest.current += 1;
+    setDetalheEquipamento(null);
+  };
+  const fecharRelatorio = () => { relatorioRequest.current += 1; setRelatorioHorarios(null); };
+  const gerarImagemHorarios = async () => {
+    if (!relatorioHorarios?.length || !data) return;
+    setImagemHorariosLoading(true);
+    setImagemHorariosError(null);
+    try {
+      await baixarImagemHorariosIrrigacao(
+        somenteHorariosPendentes ? relatorioHorarios.filter((item) => item.situacao !== "Apontado todo o dia") : relatorioHorarios,
+        data.filtros.dataInicio, data.filtros.dataFim,
+      );
+    } catch (e) {
+      setImagemHorariosError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setImagemHorariosLoading(false);
+    }
+  };
+  const abrirRelatorio = async () => {
+    if (!data) return;
+    const request = ++relatorioRequest.current;
+    setRelatorioHorarios([]);
+    setRelatorioLoading(true);
+    setRelatorioError(null);
+    setSomenteHorariosPendentes(false);
+    setImagemHorariosError(null);
+    try {
+      const result = await api.indicadoresIrrigacaoHorarios({
+        dataInicio: data.filtros.dataInicio,
+        dataFim: data.filtros.dataFim,
+        codEquipamentos: data.programadoRealizado.map((row) => row.codEquipamento),
+      });
+      if (request === relatorioRequest.current) setRelatorioHorarios(result);
+    } catch (e) {
+      if (request === relatorioRequest.current) setRelatorioError(e instanceof Error ? e.message : String(e));
+    } finally {
+      if (request === relatorioRequest.current) setRelatorioLoading(false);
+    }
+  };
+  const abrirDetalhes = async (row: IrrigacaoEquipLinha) => {
+    if (!data) return;
+    const request = ++detalhesRequest.current;
+    setDetalheEquipamento(row);
+    setApontamentos([]);
+    setDetalhesError(null);
+    setDetalhesLoading(true);
+    try {
+      const result = await api.indicadoresIrrigacaoApontamentos({
+        dataInicio: data.filtros.dataInicio,
+        dataFim: data.filtros.dataFim,
+        codEquipamento: row.codEquipamento,
+        codFazenda: data.filtros.codFazenda,
+        campo: data.filtros.campo,
+      });
+      if (request === detalhesRequest.current) setApontamentos(result);
+    } catch (e) {
+      if (request === detalhesRequest.current) setDetalhesError(e instanceof Error ? e.message : String(e));
+    } finally {
+      if (request === detalhesRequest.current) setDetalhesLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!detalheEquipamento) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") fecharDetalhes();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [detalheEquipamento]);
 
   return (
     <div className="irrig-dashboard">
@@ -554,7 +657,10 @@ export function IndicadoresIrrigacao({
 
           <div className="irrig-main-grid">
             <section className="panel irrig-table-panel">
-              <h3 className="irrig-panel-title">Programado x realizado/ Equipamento</h3>
+              <div className="irrig-panel-heading">
+                <h3 className="irrig-panel-title">Programado x realizado/ Equipamento</h3>
+                <button type="button" className="irrig-detail-button no-print" onClick={() => void abrirRelatorio()} disabled={!data.programadoRealizado.length}>Relatório de horários (00:00–23:59)</button>
+              </div>
               <div className="table-wrap">
                 <table className="data irrig-table">
                   <thead>
@@ -580,13 +686,14 @@ export function IndicadoresIrrigacao({
                       <th className="num">%Eficiência Área &gt;85%</th>
                       <th className="num">%Eficiência Horas</th>
                       <th className="num">mm/ha</th>
+                      <th className="no-print">Apontamentos</th>
                     </tr>
                   </thead>
                   <tbody>
                     {grupos.map(([tipo, rows]) => (
                       <Fragment key={tipo}>
                         <tr className="irrig-group-row">
-                          <td colSpan={9}>{tipo}</td>
+                          <td colSpan={10}>{tipo}</td>
                         </tr>
                         {rows.map((row) => (
                           <tr key={row.codEquipamento}>
@@ -599,6 +706,7 @@ export function IndicadoresIrrigacao({
                             <td className={`num ${efiTone(row.efiArea)}`}>{fmtPct(row.efiArea)}</td>
                             <td className="num">{fmtPct(row.efiHoras)}</td>
                             <td className="num">{fmtNum(row.mmHa)}</td>
+                            <td className="no-print"><button type="button" className="irrig-detail-button" onClick={() => void abrirDetalhes(row)}>Detalhes</button></td>
                           </tr>
                         ))}
                       </Fragment>
@@ -613,6 +721,7 @@ export function IndicadoresIrrigacao({
                       <td className={`num ${efiTone(totalGeral.efiArea)}`}>{fmtPct(totalGeral.efiArea)}</td>
                       <td className="num">{fmtPct(totalGeral.efiHoras)}</td>
                       <td className="num">{fmtNum(totalGeral.mmHa)}</td>
+                      <td className="no-print" />
                     </tr>
                   </tbody>
                 </table>
@@ -695,6 +804,75 @@ export function IndicadoresIrrigacao({
 
       {aba === "controle" && !data && !loading && !consultado ? (
         <p className="lead irrig-empty">Defina o período e os filtros, depois clique em Consultar.</p>
+      ) : null}
+      {detalheEquipamento ? (
+        <div className="irrig-detail-backdrop no-print" onMouseDown={(event) => { if (event.target === event.currentTarget) fecharDetalhes(); }}>
+          <section className="irrig-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="irrig-detail-title">
+            <header className="irrig-detail-header">
+              <div>
+                <h3 id="irrig-detail-title">Apontamentos do equipamento {detalheEquipamento.codEquipamento}</h3>
+                <p>{detalheEquipamento.tipo} · {fmtDate(data?.filtros.dataInicio ?? dataInicio)} a {fmtDate(data?.filtros.dataFim ?? dataFim)}</p>
+              </div>
+              <button type="button" className="btn" onClick={fecharDetalhes} aria-label="Fechar detalhes dos apontamentos">Fechar</button>
+            </header>
+            <div className="irrig-detail-content">
+              {detalhesLoading ? <p>Carregando apontamentos…</p> : detalhesError ? <p className="lead error">{detalhesError}</p> : apontamentos.length ? (
+                <div className="table-wrap">
+                  <table className="data irrig-table irrig-detail-table">
+                    <thead><tr><th>Tipo</th><th>Nº apontamento</th><th>Data</th><th>Hora início</th><th>Hora fim</th><th>Fazenda / talhão</th><th>Área irrigada (ha)</th><th>mm/ha</th></tr></thead>
+                    <tbody>{apontamentos.map((item, index) => <tr key={`${item.origem}-${item.numero}-${item.data}-${item.fazenda}-${item.talhao}-${index}`}>
+                      <td>{item.tipo}</td><td>{item.numero || "—"}</td><td>{fmtDate(item.data)}</td><td>{item.horaInicio || "—"}</td><td>{item.horaFim || "—"}</td>
+                      <td>{item.fazenda != null ? `${item.fazenda}${item.talhao != null ? ` / ${item.talhao}` : ""}` : "—"}</td>
+                      <td className="num">{fmtNum(item.areaIrrigada, 4)}</td><td className="num">{fmtNum(item.mmHa)}</td>
+                    </tr>)}</tbody>
+                  </table>
+                </div>
+              ) : <p>Nenhum apontamento encontrado para este equipamento no período consultado.</p>}
+            </div>
+          </section>
+        </div>
+      ) : null}
+      {relatorioHorarios ? (
+        <div className="irrig-detail-backdrop no-print" onMouseDown={(event) => { if (event.target === event.currentTarget) fecharRelatorio(); }}>
+          <section className="irrig-detail-dialog irrig-hours-dialog" role="dialog" aria-modal="true" aria-labelledby="irrig-hours-title">
+            <header className="irrig-detail-header">
+              <div><h3 id="irrig-hours-title">Conferência de apontamentos — 00:00 a 23:59</h3>
+                <p>{fmtDate(data?.filtros.dataInicio ?? dataInicio)} a {fmtDate(data?.filtros.dataFim ?? dataFim)} · Todos os apontamentos dos equipamentos exibidos, independentemente da fazenda ou campo</p></div>
+              <div className="irrig-hours-actions">
+                <button type="button" className="btn" onClick={() => void gerarImagemHorarios()} disabled={relatorioLoading || !relatorioPorDia.length || imagemHorariosLoading} title="Gerar imagem PNG das linhas exibidas">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="17" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-5 4 4 3-3 6 5"/></svg>
+                  {imagemHorariosLoading ? "Gerando…" : "Gerar imagem"}
+                </button>
+                <button type="button" className="btn" onClick={fecharRelatorio}>Fechar</button>
+              </div>
+            </header>
+            <div className="irrig-detail-content">
+              {imagemHorariosError ? <p className="lead error" role="alert">{imagemHorariosError}</p> : null}
+              {relatorioLoading ? <p>Conferindo horários…</p> : relatorioError ? <p className="lead error">{relatorioError}</p> : relatorioHorarios.length ? <>
+                <p className="irrig-hours-summary">{relatorioHorarios.filter((r) => r.situacao === "Sem apontamento no dia").length} equipamento/dia sem apontamento · {relatorioHorarios.filter((r) => r.situacao === "Intervalo de horário faltando").length} com intervalo faltando · {relatorioHorarios.filter((r) => r.situacao === "Apontado todo o dia").length} completos</p>
+                <label className="irrig-hours-filter"><input type="checkbox" checked={somenteHorariosPendentes} onChange={(event) => setSomenteHorariosPendentes(event.target.checked)} /> Mostrar apenas horários pendentes</label>
+                {relatorioPorDia.length ? <div className="table-wrap"><table className="data irrig-table irrig-detail-table">
+                  <thead><tr><th>Equipamento</th><th>Situação</th><th>Trabalhadas</th><th>Paradas</th><th>Faltantes</th><th>Intervalos sem apontamento</th></tr></thead>
+                  <tbody>{relatorioPorDia.map(([dataDia, equipamentos]) => <Fragment key={dataDia}>
+                    <tr className="irrig-hours-day"><th colSpan={6} scope="rowgroup">{fmtDate(dataDia)}</th></tr>
+                    {equipamentos.map((dia) => <tr key={`${dia.codEquipamento}-${dia.data}`}>
+                    <td>{dia.codEquipamento}</td><td>{dia.situacao === "Apontado todo o dia"
+                      ? <span className="irrig-hours-ok" title="Apontamento corrigido e completo"><span aria-hidden="true">✓</span> OK</span>
+                      : dia.situacao === "Sem apontamento no dia"
+                        ? <span className="irrig-hours-missing"><span aria-hidden="true">🔴</span> Sem apontamento no dia</span>
+                      : <span className="irrig-hours-pending"><span aria-hidden="true">🟡</span> Intervalo de horário faltando</span>}</td>
+                    <td>{fmtHoras(dia.minutosTrabalhados / 60)}</td><td>{fmtHoras(dia.minutosParados / 60)}</td><td>{fmtHoras(dia.minutosFaltantes / 60)}</td>
+                    <td>{dia.intervalosFaltantes.length
+                      ? <div className="irrig-hours-shifts">{dia.intervalosFaltantes.map((intervalo) => <span key={intervalo} className="irrig-hours-shift">{intervalo}</span>)}</div>
+                      : "—"}</td>
+                  </tr>)}
+                  </Fragment>)}</tbody>
+                </table></div> : <p>Nenhum horário pendente no período consultado.</p>}
+                <p className="irrig-hours-note">Diferenças de até 30 minutos por intervalo são toleradas e não entram como faltantes.</p>
+              </> : <p>Nenhum equipamento exibido para conferir.</p>}
+            </div>
+          </section>
+        </div>
       ) : null}
     </div>
   );
