@@ -135,6 +135,10 @@ function resolveEditPermission(req: Request): string | string[] | null | undefin
     return group?.id == null ? "nativeTab:gestao-colheita:import-aviacao" : ["nativeTab:gestao-colheita:import-aviacao", siteGroupPermissionKey(group.id)];
   }
   if (path.startsWith("/api/indicadores/controle-ferramentas")) return ferramentaEditPermissions();
+  if (path === "/api/indicadores/gestao-manutencao/tipo-local") {
+    const group = db.prepare("SELECT id FROM external_site_groups WHERE native_key = ? LIMIT 1").get("indicadores") as { id?: number } | undefined;
+    return group?.id == null ? "nativeTab:indicadores:gestao-manutencao" : ["nativeTab:indicadores:gestao-manutencao", siteGroupPermissionKey(group.id)];
+  }
   if (path.startsWith("/api/indicadores/controle-multas")) {
     const group = db.prepare("SELECT id FROM external_site_groups WHERE native_key = ? LIMIT 1").get("indicadores") as { id?: number } | undefined;
     return group?.id == null ? "nativeTab:indicadores:controle-multas" : ["nativeTab:indicadores:controle-multas", siteGroupPermissionKey(group.id)];

@@ -31,6 +31,7 @@ import {
 } from "../../lib/metas-locais";
 import { pctConfiabilidade } from "../../lib/confiabilidade-equipamento";
 import { ConsultaProgressBar } from "../ConsultaProgressBar";
+import { useCanEditItems } from "../../lib/editAccess";
 import { CopyGroupBar, CopyGroupCheckbox, CopyVisualButton } from "../CopyVisualButton";
 
 ChartJS.register(
@@ -390,6 +391,9 @@ export function IndicadoresGestaoManutencao() {
   const [codTipoEquipamento, setCodTipoEquipamento] = useState<number | null>(null);
   const [codEquipamento, setCodEquipamento] = useState<number | null>(null);
   const [codEquipamentos, setCodEquipamentos] = useState<number[]>([]);
+  const canEdit = useCanEditItems();
+  const [tipoEditando, setTipoEditando] = useState<{ requisicao: number; material: number; tipo: "corretiva" | "preventiva" | "preditiva" | "melhoria" } | null>(null);
+  const [tipoSalvando, setTipoSalvando] = useState(false);
   const [buscaEquipamento, setBuscaEquipamento] = useState("");
   const [frotasCustoHora, setFrotasCustoHora] = useState<number[] | null>(null);
   const [tipoMaterialCusto, setTipoMaterialCusto] = useState<string | null>(null);
@@ -493,6 +497,19 @@ export function IndicadoresGestaoManutencao() {
       setLoading(false);
     }
   }, [dataInicio, dataFim, categoria, codTipoEquipamento, codEquipamento, codEquipamentos, tipoMaterialCusto, codObjetoCusto, subAba]);
+
+  async function salvarTipoMaterial(restaurar = false) {
+    if (!tipoEditando || tipoSalvando) return;
+    setTipoSalvando(true); setErr(null);
+    try {
+      const chave = { numeroRequisicao: tipoEditando.requisicao, codMaterial: tipoEditando.material };
+      if (restaurar) await api.removerTipoManutencaoLocal(chave);
+      else await api.salvarTipoManutencaoLocal({ ...chave, tipo: tipoEditando.tipo });
+      setTipoEditando(null);
+      await load({ modo: "custo" });
+    } catch (e) { setErr(e instanceof Error ? e.message : "Não foi possível salvar o tipo."); }
+    finally { setTipoSalvando(false); }
+  }
 
   useReportAutoRefresh(() => {
     if (!loading) return load();
@@ -1164,7 +1181,6 @@ export function IndicadoresGestaoManutencao() {
       prev.includes(cod) ? prev.filter((item) => item !== cod) : [...prev, cod].sort((a, b) => a - b),
     );
   };
-  const objetosCusto = data?.custo.objetosCusto ?? [];
   const custoMaxMes = Math.max(...(data?.custo.porMes.map((row) => row.valor) ?? [0]), 1);
   const custoMaxFrota = Math.max(...(data?.custo.porFrota.map((row) => row.valor) ?? [0]), 1);
   const custoHoraDisponiveis = data?.custo.porHora ?? [];
@@ -1501,7 +1517,7 @@ export function IndicadoresGestaoManutencao() {
             </button>
           </nav>
 
-          <CopyGroupBar scopeRef={copyScopeRef} />
+          {subAba !== "custo" ? <CopyGroupBar scopeRef={copyScopeRef} /> : null}
 
           {subAba === "indicadores" && !loadedTabs.has("indicadores") && !loading ? (
             <p className="lead">Defina os filtros e clique em Consultar para exibir os indicadores.</p>
@@ -1721,76 +1737,6 @@ export function IndicadoresGestaoManutencao() {
               <span>Total: {fmtMoney(data?.custo.total)}</span>
             </header>
 
-            <div className="gm-cost-filters no-print">
-              <label>
-                <span>Tipo de equipamento</span>
-                <select
-                  value={codTipoEquipamento ?? ""}
-                  onChange={(e) => {
-                    const next = e.target.value ? Number(e.target.value) : null;
-                    setCodTipoEquipamento(next);
-                    setCodEquipamento(null);
-                    setCodEquipamentos([]);
-                  }}
-                >
-                  <option value="">Todos</option>
-                  {tipos.map((tipo) => (
-                    <option key={tipo.codTipoEquipamento} value={tipo.codTipoEquipamento}>
-                      {tipo.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>Tipo de material</span>
-                <select
-                  value={tipoMaterialCusto ?? ""}
-                  onChange={(e) => setTipoMaterialCusto(e.target.value || null)}
-                >
-                  <option value="">Todos</option>
-                  {(data?.custo.tiposMaterial ?? []).map((tipo) => (
-                    <option key={tipo} value={tipo}>
-                      {tipo}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>Objeto de custo</span>
-                <select
-                  value={codObjetoCusto ?? ""}
-                  onChange={(e) => setCodObjetoCusto(e.target.value ? Number(e.target.value) : null)}
-                >
-                  <option value="">Todos</option>
-                  {objetosCusto.map((objeto) => (
-                    <option key={objeto.codObjetoCusto} value={objeto.codObjetoCusto}>
-                      {objeto.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <ConsultaButton
-                type="button"
-                className="btn primary"
-                loading={loading}
-                onClick={() =>
-                  void load({
-                    dataInicio: dataInicio || undefined,
-                    dataFim: dataFim || undefined,
-                    categoria,
-                    codTipoEquipamento,
-                    codEquipamento,
-                    codEquipamentos,
-                    tipoMaterial: tipoMaterialCusto,
-                    codObjetoCusto,
-                    modo: "custo",
-                  })
-                }
-              >
-                {loading ? "Consultando…" : "Consultar custo"}
-              </ConsultaButton>
-            </div>
-
             <div className="gm-cost-kpis">
               <GmKpiCard className="gm-cost-kpi" title="Total Corretiva" value={fmtMoney(data?.custo.porTipo.corretiva)} />
               <GmKpiCard className="gm-cost-kpi" title="Total Preventiva" value={fmtMoney(data?.custo.porTipo.preventiva)} />
@@ -1984,7 +1930,17 @@ export function IndicadoresGestaoManutencao() {
                           )}
                         </td>
                         <td>
-                          <span className={`gm-cost-tipo gm-cost-tipo--${row.tipo}`}>{row.tipoLabel}</span>
+                          {tipoEditando && tipoEditando.requisicao === row.numeroRequisicao && tipoEditando.material === row.codMaterial ? <div className="gm-tipo-edicao">
+                            <select aria-label={`Tipo da requisição ${row.numeroRequisicao}, material ${row.codMaterial}`} value={tipoEditando.tipo} disabled={tipoSalvando} onChange={(e) => setTipoEditando({ ...tipoEditando, tipo: e.target.value as typeof tipoEditando.tipo })}>
+                              <option value="corretiva">Corretiva</option><option value="preventiva">Preventiva</option><option value="preditiva">Preditiva</option><option value="melhoria">Melhoria</option>
+                            </select>
+                            <button type="button" className="btn primary" disabled={tipoSalvando} onClick={() => void salvarTipoMaterial()}>Salvar</button>
+                            <button type="button" className="btn" disabled={tipoSalvando} onClick={() => setTipoEditando(null)}>Cancelar</button>
+                            {row.tipoLocal ? <button type="button" className="btn" disabled={tipoSalvando} onClick={() => void salvarTipoMaterial(true)}>Usar padrão</button> : null}
+                          </div> : <div className="gm-tipo-edicao">
+                            <span className={`gm-cost-tipo gm-cost-tipo--${row.tipo}`} title={row.tipoLocal ? "Tipo definido localmente" : "Tipo definido pela regra atual"}>{row.tipoLabel}</span>
+                            {canEdit && row.numeroRequisicao != null && row.codMaterial != null ? <button type="button" className="btn" disabled={tipoSalvando || loading} onClick={() => setTipoEditando({ requisicao: row.numeroRequisicao!, material: row.codMaterial!, tipo: row.tipo })}>Alterar</button> : null}
+                          </div>}
                         </td>
                         <td className="num">{fmtQty(row.quantidade)}</td>
                         <td className="num">{fmtMoney(row.valorUnitario)}</td>

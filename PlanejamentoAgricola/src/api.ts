@@ -2403,6 +2403,8 @@ export interface GestaoManutencaoData {
     analitico: Array<{
       data: string;
       numeroRequisicao: number | null;
+      codMaterial: number | null;
+      tipoLocal: boolean;
       codEquipamento: number | null;
       objetoCusto: string;
       codObjetoCusto: number | null;
@@ -3967,6 +3969,10 @@ export const api = {
     const suffix = q.toString() ? `?${q}` : "";
     return get<GestaoManutencaoData>(`/api/indicadores/gestao-manutencao${suffix}`);
   },
+  salvarTipoManutencaoLocal: (body: { numeroRequisicao: number; codMaterial: number; tipo: "corretiva" | "preventiva" | "preditiva" | "melhoria" }) =>
+    send<{ ok: boolean }>("/api/indicadores/gestao-manutencao/tipo-local", "PUT", body),
+  removerTipoManutencaoLocal: (body: { numeroRequisicao: number; codMaterial: number }) =>
+    send<{ ok: boolean }>("/api/indicadores/gestao-manutencao/tipo-local", "DELETE", body),
   indicadoresGestaoManutencaoFiltros: () =>
     get<{
       categorias: string[];

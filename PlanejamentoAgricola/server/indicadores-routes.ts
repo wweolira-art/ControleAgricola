@@ -1,4 +1,5 @@
 import { listarParametrosEquipamentosIrrigacao, salvarParametrosEquipamentoIrrigacao } from "./indicadores/irrigacao-equipamentos-parametros.js";
+import { salvarTipoLocal, removerTipoLocal } from "./indicadores/gestao-manutencao-tipos.js";
 import {
   gerarIndicadoresColheitaProducao,
   gerarIndicadoresColheitaProducaoFrota,
@@ -972,6 +973,21 @@ export function registerIndicadoresRoutes(app: Express) {
     } catch (e) {
       sendError(res, e);
     }
+  });
+
+  app.put("/api/indicadores/gestao-manutencao/tipo-local", (req, res) => {
+    if (!verifySessionToken(readBearerToken(req.headers.authorization))) { res.status(401).json({ error: "Sessão inválida." }); return; }
+    try {
+      salvarTipoLocal(db, req.body?.numeroRequisicao, req.body?.codMaterial, req.body?.tipo);
+      res.json({ ok: true });
+    } catch (e) { sendError(res, e); }
+  });
+  app.delete("/api/indicadores/gestao-manutencao/tipo-local", (req, res) => {
+    if (!verifySessionToken(readBearerToken(req.headers.authorization))) { res.status(401).json({ error: "Sessão inválida." }); return; }
+    try {
+      removerTipoLocal(db, req.body?.numeroRequisicao, req.body?.codMaterial);
+      res.json({ ok: true });
+    } catch (e) { sendError(res, e); }
   });
 
   app.get("/api/indicadores/gestao-manutencao", async (req, res) => {

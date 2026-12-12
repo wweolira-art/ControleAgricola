@@ -1,5 +1,6 @@
 import { oracleNumber, oracleText, runLimited, withOracle } from "../oracle.js";
 import { db } from "../db.js";
+import { carregarTiposLocais } from "./gestao-manutencao-tipos.js";
 import { agregarDefeitosMttr, type DefeitoImpactoMttr, type DefeitoOsLinha } from "./defeitos-mttr.js";
 import { weeksInRange } from "./semanas-sexta.js";
 import { custoHoraEquipamentos } from "./custo-hora.js";
@@ -832,6 +833,8 @@ export type GestaoManutencaoCustoTipo = "corretiva" | "preventiva" | "preditiva"
 export type GestaoManutencaoCustoAnalitico = {
   data: string;
   numeroRequisicao: number | null;
+  codMaterial: number | null;
+  tipoLocal: boolean;
   codEquipamento: number | null;
   objetoCusto: string;
   codObjetoCusto: number | null;
@@ -981,6 +984,7 @@ export type GestaoManutencaoConfiabilidadeEquip = {
 
 type CustoManutencaoRaw = {
   numeroRequisicao: number | null;
+  codMaterial: number | null;
   codEquipamento: number | null;
   tipo: GestaoManutencaoCustoTipo;
   tipoMaterial: string;
@@ -1319,6 +1323,7 @@ async function loadCustosManutencao(dataInicio: string, dataFim: string) {
           SELECT os.ano_ordemservico AS ano_ordemservico,
                  os.numero_ordemservico AS numero_ordemservico,
                  r.nrrequisicao AS numero_requisicao,
+                 r.cod_material AS cod_material,
                  NVL(r.cod_equipamento, os.cod_equipamento) AS cod_equipamento,
                  NVL(d.cod_osmanutencao, CASE WHEN os.cod_planoprevencao IS NOT NULL THEN 2 ELSE 1 END) AS cod_osmanutencao,
                  CASE pf.tipo
@@ -1416,6 +1421,7 @@ async function loadCustosManutencao(dataInicio: string, dataFim: string) {
           SELECT t.ano_ordemservico,
                  t.numero_ordemservico,
                  CAST(NULL AS NUMBER) AS numero_requisicao,
+                 CAST(NULL AS NUMBER) AS cod_material,
                  os.cod_equipamento,
                  NVL(t.cod_osmanutencao, CASE WHEN os.cod_planoprevencao IS NOT NULL THEN 2 ELSE 1 END) AS cod_osmanutencao,
                  'SERVICO' AS tipo_material,
@@ -1456,6 +1462,7 @@ async function loadCustosManutencao(dataInicio: string, dataFim: string) {
         SELECT c.ano_ordemservico,
                c.numero_ordemservico,
                c.numero_requisicao,
+               c.cod_material,
                c.cod_equipamento,
                TO_CHAR(TRUNC(c.data), 'YYYY-MM-DD') AS data_custo,
                c.cod_osmanutencao,
@@ -1476,6 +1483,7 @@ async function loadCustosManutencao(dataInicio: string, dataFim: string) {
          GROUP BY c.ano_ordemservico,
                   c.numero_ordemservico,
                   c.numero_requisicao,
+                  c.cod_material,
                   c.cod_equipamento,
                   TO_CHAR(TRUNC(c.data), 'YYYY-MM-DD'),
                   c.cod_osmanutencao,
@@ -1500,6 +1508,7 @@ async function loadCustosManutencao(dataInicio: string, dataFim: string) {
       const componente = normalizeComponente(oracleText(raw, "componente", "COMPONENTE"));
       rows.push({
         numeroRequisicao: oracleNumber(raw, "numero_requisicao", "NUMERO_REQUISICAO"),
+        codMaterial: oracleNumber(raw, "cod_material", "COD_MATERIAL"),
         codEquipamento,
         data,
         valor,
@@ -1555,8 +1564,12 @@ function custoResumo(
   const porComponenteMap = new Map<string, { componente: string; amostras: Set<string>; valor: number }>();
   const porObjetoCustoMap = new Map<string, { codObjetoCusto: number | null; objetoCusto: string; valor: number }>();
   const analitico: GestaoManutencaoCustoAnalitico[] = [];
+  const tiposLocais = carregarTiposLocais(db);
 
-  for (const row of custosSemCombustivel) {
+  for (const original of custosSemCombustivel) {
+    const tipoLocal = original.numeroRequisicao != null && original.codMaterial != null
+      ? tiposLocais.get(`${original.numeroRequisicao}:${original.codMaterial}`) : undefined;
+    const row = tipoLocal ? { ...original, tipo: tipoLocal } : original;
     if (tipoMaterial && row.tipoMaterial !== tipoMaterial) continue;
     if (codObjetoCusto != null && row.codObjetoCusto !== codObjetoCusto) continue;
     if (codObjetoCusto == null && row.codEquipamento != null && !equipIds.has(row.codEquipamento)) continue;
@@ -1587,6 +1600,8 @@ function custoResumo(
     analitico.push({
       data: row.data,
       numeroRequisicao: row.numeroRequisicao,
+      codMaterial: row.codMaterial,
+      tipoLocal: Boolean(tipoLocal),
       codEquipamento: row.codEquipamento,
       objetoCusto: row.objetoCusto,
       codObjetoCusto: row.codObjetoCusto,

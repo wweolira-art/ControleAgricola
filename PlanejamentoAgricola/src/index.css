@@ -17888,3 +17888,6 @@ html[data-theme="dark"] .gm-root .gm-metas-btn.active {
   .tool-control-page .tool-table { min-width:0; }
 }
 .consulta-button-cancel, .consulta-button-cancel:hover { background: #b91c1c !important; border-color: #991b1b !important; color: #fff !important; }
+.gm-root .gm-tipo-edicao { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.gm-root .gm-tipo-edicao .btn { min-height: 26px; padding: 3px 7px; font-size: 0.75rem; }
+.gm-root .gm-tipo-edicao select { min-height: 28px; max-width: 130px; background: #fff; color: #173a67; border: 1px solid #aabbd0; border-radius: 4px; }
