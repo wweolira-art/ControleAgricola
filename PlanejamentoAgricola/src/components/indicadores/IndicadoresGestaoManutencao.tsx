@@ -1,4 +1,5 @@
 import { ConsultaButton } from "../ConsultaButton";
+import { FiltroSuspenso } from "../custo/FiltroSuspenso";
 import {
   BarController,
   BarElement,
@@ -389,6 +390,7 @@ export function IndicadoresGestaoManutencao() {
   const [codTipoEquipamento, setCodTipoEquipamento] = useState<number | null>(null);
   const [codEquipamento, setCodEquipamento] = useState<number | null>(null);
   const [codEquipamentos, setCodEquipamentos] = useState<number[]>([]);
+  const [buscaEquipamento, setBuscaEquipamento] = useState("");
   const [frotasCustoHora, setFrotasCustoHora] = useState<number[] | null>(null);
   const [tipoMaterialCusto, setTipoMaterialCusto] = useState<string | null>(null);
   const [codObjetoCusto, setCodObjetoCusto] = useState<number | null>(null);
@@ -1302,7 +1304,7 @@ export function IndicadoresGestaoManutencao() {
           </div>
 
           <div className="gm-filter-field gm-equipment-picker">
-            <span>Equipamentos</span>
+            <FiltroSuspenso titulo="Equipamentos" valor={equipamentosFiltroResumo}>
             <div className="gm-equipment-picker-head">
               <strong>{equipamentosFiltroResumo}</strong>
               <button
@@ -1328,8 +1330,16 @@ export function IndicadoresGestaoManutencao() {
                 Limpar
               </button>
             </div>
+            <input
+              className="gm-equipment-picker-search"
+              type="search"
+              aria-label="Buscar equipamento"
+              placeholder="Buscar código ou equipamento"
+              value={buscaEquipamento}
+              onChange={(e) => setBuscaEquipamento(e.target.value)}
+            />
             <div className="gm-equipment-picker-list">
-              {equipamentos.map((eq) => (
+              {equipamentos.filter((eq) => `${eq.codEquipamento} ${eq.label}`.toLocaleLowerCase("pt-BR").includes(buscaEquipamento.trim().toLocaleLowerCase("pt-BR"))).map((eq) => (
                 <label key={eq.codEquipamento} className="gm-equipment-picker-item">
                   <input
                     type="checkbox"
@@ -1340,7 +1350,9 @@ export function IndicadoresGestaoManutencao() {
                 </label>
               ))}
               {!equipamentos.length ? <em>Selecione categoria ou tipo para listar.</em> : null}
+              {equipamentos.length > 0 && !equipamentos.some((eq) => `${eq.codEquipamento} ${eq.label}`.toLocaleLowerCase("pt-BR").includes(buscaEquipamento.trim().toLocaleLowerCase("pt-BR"))) ? <em>Nenhum equipamento encontrado.</em> : null}
             </div>
+            </FiltroSuspenso>
           </div>
           <div className="gm-filter-actions no-print">
             <ConsultaButton
