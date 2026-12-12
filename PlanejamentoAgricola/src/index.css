@@ -13469,6 +13469,7 @@ html[data-theme="dark"] .consumo-analitico table.data tfoot :is(th, td) { backgr
 
 .gm-root .gm-equipment-picker-item {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -13490,6 +13491,11 @@ html[data-theme="dark"] .consumo-analitico table.data tfoot :is(th, td) { backgr
   color: inherit;
   font-size: inherit;
   font-weight: 600;
+}
+
+html[data-theme="dark"] .gm-root .gm-equipment-picker .custo-filtro-botao span,
+html[data-theme="dark"] .gm-root .gm-equipment-picker .gm-equipment-picker-item span {
+  color: #1e293b;
 }
 
 .gm-root .gm-equipment-picker-list em {
