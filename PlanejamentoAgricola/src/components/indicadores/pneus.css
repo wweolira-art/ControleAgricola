@@ -137,7 +137,9 @@
 .tp-week-chart-filter label{display:inline-flex;align-items:center;gap:4px;padding:4px 7px;border:1px solid #c8d7e7;border-radius:5px;background:#f8fbfe;cursor:pointer}
 .tp-week-chart-filter input{margin:0;accent-color:#0c4f87}
 .tp-week-chart-filter button{padding:4px 7px;border:1px solid #9fb7d0;border-radius:5px;background:#fff;color:#0c4f87;font:inherit;cursor:pointer}
-.tp-week-chart-body{position:relative;height:320px}
+.tp-week-chart-guide{margin:0 0 8px;text-align:center;color:#52677f;font-size:.75rem}
+.tp-week-chart-scroll{width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.tp-week-chart-body{position:relative;height:350px;min-width:100%}
 .tp-week-chart canvas{display:block;width:100%!important;height:100%!important}
 
 .tp-price-form{display:grid;grid-template-columns:minmax(220px,2fr) repeat(3,minmax(150px,1fr));gap:12px;align-items:end;padding:16px}
