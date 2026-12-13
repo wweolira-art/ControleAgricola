@@ -233,7 +233,9 @@ function DescarteSemanalChart({ items, dataRef }: { items: PneuItem[]; dataRef: 
     ],
     [chart.safras, safrasVisiveis],
   );
-  const safraReferencia = series.find((safra) => !safra.acumulado) ?? series[0];
+  const semanasVisiveis = chart.semanas.filter((_, index) =>
+    series.some((safra) => (safra.valores[index] ?? 0) > 0),
+  );
   const intervaloSemana = (codigoSafra: string | undefined, semana: number) => {
     const anoRaw = Number(codigoSafra?.split("/")[0]);
     if (!Number.isFinite(anoRaw)) return "";
@@ -247,19 +249,17 @@ function DescarteSemanalChart({ items, dataRef }: { items: PneuItem[]; dataRef: 
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !chart.semanas.length) return;
+    if (!canvas || !semanasVisiveis.length) return;
     ChartJS.getChart(canvas)?.destroy();
-    const maiorValor = Math.max(0, ...series.flatMap((safra) => safra.valores));
+    const indicesSemanas = semanasVisiveis.map((semana) => chart.semanas.indexOf(semana));
+    const maiorValor = Math.max(0, ...series.flatMap((safra) => indicesSemanas.map((index) => safra.valores[index] ?? 0)));
     const instance = new ChartJS(canvas, {
       type: "bar",
       data: {
-        labels: chart.semanas.map((semana) => {
-          const inicio = intervaloSemana(safraReferencia?.codigo, semana).split("–")[0];
-          return [`S${semana}`, inicio];
-        }),
+        labels: semanasVisiveis.map((semana) => `S${semana}`),
         datasets: series.map((safra, index) => ({
           label: safra.label,
-          data: safra.valores,
+          data: indicesSemanas.map((semanaIndex) => safra.valores[semanaIndex] ?? 0),
           backgroundColor: SAFRA_WEEK_COLORS[index % SAFRA_WEEK_COLORS.length],
         })),
       },
@@ -273,7 +273,7 @@ function DescarteSemanalChart({ items, dataRef }: { items: PneuItem[]; dataRef: 
               title: (items) => {
                 const item = items[0];
                 if (!item) return "";
-                const semana = chart.semanas[item.dataIndex];
+                const semana = semanasVisiveis[item.dataIndex];
                 const safra = series[item.datasetIndex];
                 return `${safra?.acumulado ? "Acumulado atual" : `Safra ${safra?.codigo}`} · Semana ${semana} (${intervaloSemana(safra?.codigo, semana)})`;
               },
@@ -295,7 +295,7 @@ function DescarteSemanalChart({ items, dataRef }: { items: PneuItem[]; dataRef: 
       },
     });
     return () => instance.destroy();
-  }, [chart.semanas, series]);
+  }, [chart.semanas, semanasVisiveis, series]);
 
   if (!chart.semanas.length) return <Empty />;
   return (
@@ -323,9 +323,8 @@ function DescarteSemanalChart({ items, dataRef }: { items: PneuItem[]; dataRef: 
           <button type="button" onClick={() => setSafrasSelecionadas([])}>Limpar</button>
         </div>
       </div>
-      <p className="tp-week-chart-guide">O eixo mostra o número da semana e seu primeiro dia na safra de referência ({safraReferencia?.codigo ?? "—"}). Passe o cursor sobre uma barra para conferir o intervalo completo daquela safra.</p>
       <div className="tp-week-chart-body">
-        {series.length ? <canvas ref={canvasRef} /> : <p className="tp-empty">Selecione ao menos uma safra para exibir o comparativo.</p>}
+        {series.length && semanasVisiveis.length ? <canvas ref={canvasRef} /> : <p className="tp-empty">Selecione safras com descartes para exibir o comparativo.</p>}
       </div>
     </div>
   );
