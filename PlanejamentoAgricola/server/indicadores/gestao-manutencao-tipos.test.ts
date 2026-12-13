@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import Database from "better-sqlite3";
-import { carregarTiposLocais, removerTipoLocal, salvarTipoLocal } from "./gestao-manutencao-tipos";
+import { carregarTiposLocais, carregarTiposMateriaisPadrao, removerTipoLocal, removerTipoMaterialPadrao, salvarTipoLocal } from "./gestao-manutencao-tipos";
 
 test("tipo local é específico para requisição e material e pode voltar ao padrão", () => {
   const db = new Database(":memory:");
@@ -19,5 +19,18 @@ test("tipo local é específico para requisição e material e pode voltar ao pa
     removerTipoLocal(db, 133853, 24001);
     assert.equal(carregarTiposLocais(db).has("133853:24001"), false);
     assert.equal(carregarTiposLocais(db).size, 2);
+  } finally { db.close(); }
+});
+
+test("tipo padrão do material vale para todas as requisições e permite exceção específica", () => {
+  const db = new Database(":memory:");
+  try {
+    salvarTipoLocal(db, 100, 24001, "preventiva", "material");
+    salvarTipoLocal(db, 101, 24001, "corretiva");
+    assert.equal(carregarTiposMateriaisPadrao(db).get(24001), "preventiva");
+    assert.equal(carregarTiposLocais(db).get("101:24001"), "corretiva");
+    removerTipoMaterialPadrao(db, 24001);
+    assert.equal(carregarTiposMateriaisPadrao(db).has(24001), false);
+    assert.equal(carregarTiposLocais(db).get("101:24001"), "corretiva");
   } finally { db.close(); }
 });

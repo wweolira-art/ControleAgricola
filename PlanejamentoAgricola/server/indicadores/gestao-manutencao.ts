@@ -1,6 +1,6 @@
 import { oracleNumber, oracleText, runLimited, withOracle } from "../oracle.js";
 import { db } from "../db.js";
-import { carregarTiposLocais } from "./gestao-manutencao-tipos.js";
+import { carregarTiposLocais, carregarTiposMateriaisPadrao } from "./gestao-manutencao-tipos.js";
 import { agregarDefeitosMttr, type DefeitoImpactoMttr, type DefeitoOsLinha } from "./defeitos-mttr.js";
 import { weeksInRange } from "./semanas-sexta.js";
 import { custoHoraEquipamentos } from "./custo-hora.js";
@@ -1682,11 +1682,15 @@ function custoResumo(
   const porObjetoCustoMap = new Map<string, { codObjetoCusto: number | null; objetoCusto: string; valor: number }>();
   const analitico: GestaoManutencaoCustoAnalitico[] = [];
   const tiposLocais = carregarTiposLocais(db);
+  const tiposMateriaisPadrao = carregarTiposMateriaisPadrao(db);
 
   for (const original of custosSemCombustivel) {
     const tipoLocal = original.numeroRequisicao != null && original.codMaterial != null
       ? tiposLocais.get(`${original.numeroRequisicao}:${original.codMaterial}`) : undefined;
-    const row = tipoLocal ? { ...original, tipo: tipoLocal } : original;
+    const tipoMaterialPadrao = original.codMaterial != null ? tiposMateriaisPadrao.get(original.codMaterial) : undefined;
+    const row = tipoLocal || tipoMaterialPadrao
+      ? { ...original, tipo: tipoLocal ?? tipoMaterialPadrao! }
+      : original;
     if (tipoMaterial && row.tipoMaterial !== tipoMaterial) continue;
     if (codObjetoCusto != null && row.codObjetoCusto !== codObjetoCusto) continue;
     if (codObjetoCusto == null && row.codEquipamento != null && !equipIds.has(row.codEquipamento)) continue;
@@ -1718,7 +1722,7 @@ function custoResumo(
       data: row.data,
       numeroRequisicao: row.numeroRequisicao,
       codMaterial: row.codMaterial,
-      tipoLocal: Boolean(tipoLocal),
+      tipoLocal: Boolean(tipoLocal || tipoMaterialPadrao),
       codEquipamento: row.codEquipamento,
       objetoCusto: row.objetoCusto,
       codObjetoCusto: row.codObjetoCusto,

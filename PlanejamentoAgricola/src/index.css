@@ -14529,6 +14529,19 @@ html[data-theme="dark"] .gm-root .gm-equipment-picker .gm-equipment-picker-item 
   font-variant-numeric: tabular-nums;
 }
 
+.gm-root .gm-cost-analitico-table .gm-cost-correcao-cell {
+  width: 68px;
+  text-align: center;
+}
+
+.gm-root .gm-cost-analitico-table .gm-cost-correcao-cell input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
 .gm-root .gm-cost-analitico-table tbody tr:hover {
   background: #f8fafc;
 }

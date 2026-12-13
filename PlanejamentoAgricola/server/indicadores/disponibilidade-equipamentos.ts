@@ -270,6 +270,30 @@ export type DispHorasEquip = {
   disponibilidadePct: number | null;
 };
 
+export type PeriodoVigenciaEquip = { inicio: string; fim: string | null };
+
+function unirPeriodosVigencia(periodos: PeriodoVigenciaEquip[], periodIni: string, periodTo: string) {
+  const intervalos = periodos
+    .map((periodo) => {
+      const inicio = periodo.inicio > periodIni ? periodo.inicio : periodIni;
+      const fimRaw = periodo.fim ?? periodTo;
+      const fim = fimRaw < periodTo ? fimRaw : periodTo;
+      return inicio <= fim ? { inicio, fim } : null;
+    })
+    .filter((item): item is { inicio: string; fim: string } => Boolean(item))
+    .sort((a, b) => a.inicio.localeCompare(b.inicio));
+  const unidos: Array<{ inicio: string; fim: string }> = [];
+  for (const intervalo of intervalos) {
+    const anterior = unidos[unidos.length - 1];
+    if (anterior && intervalo.inicio <= addIsoDay(anterior.fim)) {
+      if (intervalo.fim > anterior.fim) anterior.fim = intervalo.fim;
+    } else {
+      unidos.push({ ...intervalo });
+    }
+  }
+  return unidos;
+}
+
 function mergeDispHoras(items: DispHorasEquip[]): DispHorasEquip {
   const horasPotenciais = items.reduce((acc, item) => acc + item.horasPotenciais, 0);
   const horasOficina = items.reduce((acc, item) => acc + item.horasOficina, 0);
@@ -419,6 +443,33 @@ export async function gerarDisponibilidadeHorasCompleta(dataInicio: string, data
   );
   return {
     porEquip: calcDispHorasPorEquipamentoMap(segments, osList, dataInicio, periodTo),
+    porEquipNasVigencias(cods: number[], vigencias: Map<number, PeriodoVigenciaEquip[]>) {
+      const out = new Map<number, DispHorasEquip>();
+      for (const cod of new Set(cods)) {
+        const periodos = unirPeriodosVigencia(vigencias.get(cod) ?? [], dataInicio, periodTo);
+        if (!periodos.length) continue;
+        let horasPotenciais = 0;
+        for (const seg of segments) {
+          if (seg.codEquipamento !== cod) continue;
+          for (const periodo of periodos) {
+            const inicio = seg.segIni > periodo.inicio ? seg.segIni : periodo.inicio;
+            const fim = seg.segFim < periodo.fim ? seg.segFim : periodo.fim;
+            if (inicio <= fim) horasPotenciais += seg.horasDia * daysInclusive(inicio, fim);
+          }
+        }
+        let horasOficina = 0;
+        for (const os of osList) {
+          if (os.codEquipamento !== cod) continue;
+          for (const periodo of periodos) horasOficina += horasOficinaPeriodo(os.abertura, os.encerramento, periodo.inicio, periodo.fim);
+        }
+        out.set(cod, {
+          horasPotenciais: money(horasPotenciais),
+          horasOficina: money(horasOficina),
+          disponibilidadePct: horasPotenciais <= 0 ? 0 : dispPctHoras(horasPotenciais, horasOficina),
+        });
+      }
+      return out;
+    },
     intervalosManutencao() {
       return osList.map((os) => ({ codEquipamento: os.codEquipamento, inicio: os.abertura, fim: os.encerramento }));
     },

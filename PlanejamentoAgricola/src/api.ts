@@ -3972,10 +3972,12 @@ export const api = {
     const suffix = q.toString() ? `?${q}` : "";
     return get<GestaoManutencaoData>(`/api/indicadores/gestao-manutencao${suffix}`);
   },
-  salvarTipoManutencaoLocal: (body: { numeroRequisicao: number; codMaterial: number; tipo: "corretiva" | "preventiva" | "preditiva" | "melhoria" }) =>
+  salvarTipoManutencaoLocal: (body: { numeroRequisicao: number; codMaterial: number; tipo: "corretiva" | "preventiva" | "preditiva" | "melhoria"; escopo?: "requisicao" | "material" }) =>
     send<{ ok: boolean }>("/api/indicadores/gestao-manutencao/tipo-local", "PUT", body),
   removerTipoManutencaoLocal: (body: { numeroRequisicao: number; codMaterial: number }) =>
     send<{ ok: boolean }>("/api/indicadores/gestao-manutencao/tipo-local", "DELETE", body),
+  removerTipoMaterialManutencaoPadrao: (body: { codMaterial: number }) =>
+    send<{ ok: boolean }>("/api/indicadores/gestao-manutencao/tipo-material-padrao", "DELETE", body),
   indicadoresGestaoManutencaoFiltros: () =>
     get<{
       categorias: string[];

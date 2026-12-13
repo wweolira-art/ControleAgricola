@@ -1,5 +1,5 @@
 import { listarParametrosEquipamentosIrrigacao, salvarParametrosEquipamentoIrrigacao } from "./indicadores/irrigacao-equipamentos-parametros.js";
-import { salvarTipoLocal, removerTipoLocal } from "./indicadores/gestao-manutencao-tipos.js";
+import { salvarTipoLocal, removerTipoLocal, removerTipoMaterialPadrao } from "./indicadores/gestao-manutencao-tipos.js";
 import {
   gerarIndicadoresColheitaProducao,
   gerarIndicadoresColheitaProducaoFrota,
@@ -978,7 +978,7 @@ export function registerIndicadoresRoutes(app: Express) {
   app.put("/api/indicadores/gestao-manutencao/tipo-local", (req, res) => {
     if (!verifySessionToken(readBearerToken(req.headers.authorization))) { res.status(401).json({ error: "Sessão inválida." }); return; }
     try {
-      salvarTipoLocal(db, req.body?.numeroRequisicao, req.body?.codMaterial, req.body?.tipo);
+      salvarTipoLocal(db, req.body?.numeroRequisicao, req.body?.codMaterial, req.body?.tipo, req.body?.escopo);
       res.json({ ok: true });
     } catch (e) { sendError(res, e); }
   });
@@ -986,6 +986,13 @@ export function registerIndicadoresRoutes(app: Express) {
     if (!verifySessionToken(readBearerToken(req.headers.authorization))) { res.status(401).json({ error: "Sessão inválida." }); return; }
     try {
       removerTipoLocal(db, req.body?.numeroRequisicao, req.body?.codMaterial);
+      res.json({ ok: true });
+    } catch (e) { sendError(res, e); }
+  });
+  app.delete("/api/indicadores/gestao-manutencao/tipo-material-padrao", (req, res) => {
+    if (!verifySessionToken(readBearerToken(req.headers.authorization))) { res.status(401).json({ error: "Sessão inválida." }); return; }
+    try {
+      removerTipoMaterialPadrao(db, req.body?.codMaterial);
       res.json({ ok: true });
     } catch (e) { sendError(res, e); }
   });

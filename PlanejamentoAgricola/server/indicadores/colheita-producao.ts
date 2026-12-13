@@ -34,6 +34,7 @@ import {
   gerarDisponibilidadeHorasPorEquipamento,
   mergeDispHorasEquipamentos,
   type DispHorasEquip,
+  type PeriodoVigenciaEquip,
 } from "./disponibilidade-equipamentos.js";
 import { anexarHorasRodadas } from "../../src/lib/colheita-horas-rodadas.js";
 import {
@@ -1827,6 +1828,7 @@ export async function gerarIndicadoresColheitaProducao(filtros: {
             ? gerarDisponibilidadeHorasCompleta(dataInicio, dataFim)
             : Promise.resolve({
                 porEquip: new Map<number, DispHorasEquip>(),
+                porEquipNasVigencias: () => new Map<number, DispHorasEquip>(),
                 dailyFor: () => new Map<string, { horasPotenciais: number; horasOficina: number }>(),
                 dailyOficinaPorEquip: () => new Map<string, number>(),
                 manutencaoJanelasProgramadas: () => new Map<string, number>(),
@@ -1836,6 +1838,20 @@ export async function gerarIndicadoresColheitaProducao(filtros: {
       2,
     );
   const dispPorEquip = dispHoras.porEquip;
+  const vigenciasTagPorEquip = new Map<number, PeriodoVigenciaEquip[]>();
+  for (const tag of equipamentoTags) {
+    const periodos = vigenciasTagPorEquip.get(tag.codEquipamento) ?? [];
+    periodos.push({ inicio: tag.dataInicial, fim: tag.dataFinal });
+    vigenciasTagPorEquip.set(tag.codEquipamento, periodos);
+  }
+  const dispCttPorEquip = vistaCtt && dataInicio && dataFim
+    ? dispHoras.porEquipNasVigencias([...vigenciasTagPorEquip.keys()], vigenciasTagPorEquip)
+    : dispPorEquip;
+  const dispCttBasePorEquip = new Map(dispPorEquip);
+  if (vistaCtt) {
+    for (const cod of vigenciasTagPorEquip.keys()) dispCttBasePorEquip.delete(cod);
+    for (const [cod, disp] of dispCttPorEquip) dispCttBasePorEquip.set(cod, disp);
+  }
 
   /** Entrada máquina ORDS com cod_equipamento resolvido por equipamento_tag na data da colheita. */
   const entradaMaquinaResolvida = entradaMaquina.dados.map((row) => {
@@ -2321,7 +2337,7 @@ export async function gerarIndicadoresColheitaProducao(filtros: {
         viagensPorEquip.get(codLookup) ?? null,
         dias,
         tableKind,
-        mergeDispHorasEquipamentos(dispPorEquip, cods),
+        mergeDispHorasEquipamentos(tableKind === "trator" && vistaCtt ? dispCttBasePorEquip : dispPorEquip, cods),
       );
       const implementosVinculados = tableKind === "trator"
         ? conjuntosAutomotivos.filter((vinculo) => cods.includes(vinculo.codTrator) || vinculo.codTrator === e.cod)
@@ -2334,7 +2350,7 @@ export async function gerarIndicadoresColheitaProducao(filtros: {
           ])]
         : [];
       const disponibilidadeConjunto = tableKind === "trator"
-        ? mergeDispHorasEquipamentos(dispPorEquip, codigosConjunto)
+        ? mergeDispHorasEquipamentos(vistaCtt ? dispCttBasePorEquip : dispPorEquip, codigosConjunto)
         : null;
       return {
         ...linha,
