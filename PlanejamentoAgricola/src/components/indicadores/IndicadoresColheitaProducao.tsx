@@ -249,11 +249,13 @@ export function IndicadoresColheitaProducao({
           dataFim,
           refDate: dataFim,
         }),
-        api.indicadoresRelatorioDiarioProducao({
-          data: dataFim,
-          dataInicio,
-          safraInicio: defaults.from,
-        }),
+        subAba === "qualidade-colheita"
+          ? Promise.resolve(null)
+          : api.indicadoresRelatorioDiarioProducao({
+              data: dataFim,
+              dataInicio,
+              safraInicio: defaults.from,
+            }),
       ]);
       qualidadeSemFiltroRef.current = result.qualidade ?? null;
       setPeriodData(result);
@@ -282,7 +284,7 @@ export function IndicadoresColheitaProducao({
     } finally {
       setLoadingPeriod(false);
     }
-  }, [applyQualidadeEquipFilter, dataInicio, dataFim, defaults.from, qualEquipamentosFiltro, qualFilterKey]);
+  }, [applyQualidadeEquipFilter, dataInicio, dataFim, defaults.from, qualEquipamentosFiltro, qualFilterKey, subAba]);
 
   const loadDesempenho = useCallback(async (vista: DesempenhoView) => {
     if (vista === "periodos-equipamento" || vista === "motivos") return;
