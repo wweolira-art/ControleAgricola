@@ -2333,14 +2333,14 @@ export async function gerarIndicadoresColheitaProducao(filtros: {
             ...implementosVinculados.map((vinculo) => vinculo.codImplemento),
           ])]
         : [];
-      const disponibilidadeConjunto = implementosVinculados.length
+      const disponibilidadeConjunto = tableKind === "trator"
         ? mergeDispHorasEquipamentos(dispPorEquip, codigosConjunto)
         : null;
       return {
         ...linha,
-        horasPotenciaisConjunto: disponibilidadeConjunto?.horasPotenciais ?? 0,
-        horasOficinaConjunto: disponibilidadeConjunto?.horasOficina ?? 0,
-        disponibilidadeConjuntoPct: disponibilidadeConjunto?.disponibilidadePct ?? null,
+        horasPotenciaisConjunto: disponibilidadeConjunto?.horasPotenciais ?? linha.horasPotenciais,
+        horasOficinaConjunto: disponibilidadeConjunto?.horasOficina ?? linha.horasOficina,
+        disponibilidadeConjuntoPct: disponibilidadeConjunto?.disponibilidadePct ?? linha.disponibilidadePct,
         frenteKey: e.frenteKey,
         frenteLabel: e.frenteLabel,
         diasManutencao: tableKind === "colhedora" ? diasManutencao : 0,
