@@ -54,6 +54,8 @@ function maquinaBase(row: IndicadoresProducaoLinha, valores: CttMaquina["valores
     oleoInformado: row.litrosOleoHidraulico != null,
     horasPotenciais: row.horasPotenciais ?? 0,
     horasOficina: row.horasOficina ?? 0,
+    horasPotenciaisConjunto: row.horasPotenciaisConjunto ?? row.horasPotenciais ?? 0,
+    horasOficinaConjunto: row.horasOficinaConjunto ?? row.horasOficina ?? 0,
   };
 }
 
@@ -87,6 +89,7 @@ function montarTrator(row: IndicadoresProducaoLinha): CttMaquina {
   const horasAbastecimento = row.kmhsPosto ?? 0;
   const valores: Partial<Record<CttIndicadorId, number | null>> = {
     disponibilidade: row.disponibilidadePct ?? null,
+    disponibilidadeConjunto: row.disponibilidadeConjuntoPct ?? null,
     hrsMotor: row.hrsMotor ?? 0,
     tonDia: valorOuZero(toneladas),
     dieselHr: horasAbastecimento > 0 ? litrosAbastecimento / horasAbastecimento : null,

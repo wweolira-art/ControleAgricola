@@ -1873,6 +1873,9 @@ export interface IndicadoresProducaoLinha {
   viagens: number | null;
   horasPotenciais?: number;
   horasOficina?: number;
+  horasPotenciaisConjunto?: number;
+  horasOficinaConjunto?: number;
+  disponibilidadeConjuntoPct?: number | null;
   disponibilidadePct?: number | null;
   diasManutencao?: number;
   producaoPorTurno?: Array<{

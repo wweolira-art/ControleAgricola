@@ -342,6 +342,42 @@ async function loadEquipamentoTags(): Promise<EquipamentoTagVigencia[]> {
   });
 }
 
+type ConjuntoAutomotivoVigencia = { codTrator: number; codImplemento: number };
+
+async function loadConjuntosAutomotivos(dataInicio: string, dataFim: string): Promise<ConjuntoAutomotivoVigencia[]> {
+  return withOracle(async (conn) => {
+    const result = await conn.execute(
+      `SELECT DISTINCT r.cod_equipamento AS cod_trator,
+                       r.cod_equipamento_impl AS cod_implemento
+         FROM automotivo.rendimento r
+        WHERE r.cod_equipamento_impl IS NOT NULL
+          AND TRUNC(r.data_inicio) <= TRUNC(TO_DATE(:dataFim, 'YYYY-MM-DD'))
+          AND TRUNC(NVL(r.data_fim, DATE '2999-12-31')) >= TRUNC(TO_DATE(:dataInicio, 'YYYY-MM-DD'))
+          AND EXISTS (
+                SELECT 1 FROM automotivo.historico_tipoequipamento ht
+                 WHERE ht.cod_equipamento = r.cod_equipamento
+                   AND ht.cod_tipoequipamento = 93
+                   AND TRUNC(ht.data_inicio) <= TRUNC(TO_DATE(:dataFim, 'YYYY-MM-DD'))
+                   AND TRUNC(NVL(ht.data_fim, DATE '2999-12-31')) >= TRUNC(TO_DATE(:dataInicio, 'YYYY-MM-DD'))
+              )
+          AND EXISTS (
+                SELECT 1 FROM automotivo.historico_tipoequipamento hi
+                 WHERE hi.cod_equipamento = r.cod_equipamento_impl
+                   AND hi.cod_tipoequipamento = 90
+                   AND TRUNC(hi.data_inicio) <= TRUNC(TO_DATE(:dataFim, 'YYYY-MM-DD'))
+                   AND TRUNC(NVL(hi.data_fim, DATE '2999-12-31')) >= TRUNC(TO_DATE(:dataInicio, 'YYYY-MM-DD'))
+              )`,
+      { dataInicio, dataFim },
+    );
+    return ((result.rows ?? []) as Record<string, unknown>[])
+      .map((row) => ({
+        codTrator: oracleNumber(row, "cod_trator", "COD_TRATOR"),
+        codImplemento: oracleNumber(row, "cod_implemento", "COD_IMPLEMENTO"),
+      }))
+      .filter((row): row is ConjuntoAutomotivoVigencia => row.codTrator != null && row.codImplemento != null);
+  });
+}
+
 /** Resolve cod_equipamento pela TAG vigente na data de colheita. */
 function resolveCodPorEquipamentoTag(
   tags: EquipamentoTagVigencia[],
@@ -883,6 +919,9 @@ export type LinhaProducaoEquip = {
   viagens: number | null;
   horasPotenciais: number;
   horasOficina: number;
+  horasPotenciaisConjunto?: number;
+  horasOficinaConjunto?: number;
+  disponibilidadeConjuntoPct?: number | null;
   disponibilidadePct: number | null;
   /** Dias do período cobertos por O.S. de manutenção com duração superior a 22 horas. */
   diasManutencao: number;
@@ -1758,7 +1797,7 @@ export async function gerarIndicadoresColheitaProducao(filtros: {
   };
   const abastecimentoDiario = new Map<string, AbastecimentoDia>();
   const abastecimentoDiarioTrator = new Map<string, AbastecimentoDia>();
-  const [abastecimento, abastecimentoTrator, equipamentoTags, caminhaoCodPorNumero, disponibilidadeDiaria, qualidadeBase, dispHoras] =
+  const [abastecimento, abastecimentoTrator, equipamentoTags, caminhaoCodPorNumero, disponibilidadeDiaria, qualidadeBase, dispHoras, conjuntosAutomotivos] =
     await runLimited(
       [
         () =>
@@ -1792,6 +1831,7 @@ export async function gerarIndicadoresColheitaProducao(filtros: {
                 dailyOficinaPorEquip: () => new Map<string, number>(),
                 manutencaoJanelasProgramadas: () => new Map<string, number>(),
               }),
+        () => vistaCtt && dataInicio && dataFim ? loadConjuntosAutomotivos(dataInicio, dataFim) : Promise.resolve([]),
       ],
       2,
     );
@@ -2283,8 +2323,24 @@ export async function gerarIndicadoresColheitaProducao(filtros: {
         tableKind,
         mergeDispHorasEquipamentos(dispPorEquip, cods),
       );
+      const implementosVinculados = tableKind === "trator"
+        ? conjuntosAutomotivos.filter((vinculo) => cods.includes(vinculo.codTrator) || vinculo.codTrator === e.cod)
+        : [];
+      const codigosConjunto = tableKind === "trator"
+        ? [...new Set([
+            ...cods,
+            e.cod,
+            ...implementosVinculados.map((vinculo) => vinculo.codImplemento),
+          ])]
+        : [];
+      const disponibilidadeConjunto = implementosVinculados.length
+        ? mergeDispHorasEquipamentos(dispPorEquip, codigosConjunto)
+        : null;
       return {
         ...linha,
+        horasPotenciaisConjunto: disponibilidadeConjunto?.horasPotenciais ?? 0,
+        horasOficinaConjunto: disponibilidadeConjunto?.horasOficina ?? 0,
+        disponibilidadeConjuntoPct: disponibilidadeConjunto?.disponibilidadePct ?? null,
         frenteKey: e.frenteKey,
         frenteLabel: e.frenteLabel,
         diasManutencao: tableKind === "colhedora" ? diasManutencao : 0,

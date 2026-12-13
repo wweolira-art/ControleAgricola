@@ -2,6 +2,7 @@ export type CttIndicadorId =
   | "hrsElevador"
   | "hrsMotor"
   | "disponibilidade"
+  | "disponibilidadeConjunto"
   | "tonDia"
   | "tonHrMotor"
   | "tonHrElevador"
@@ -106,6 +107,14 @@ export const INDICADORES_CTT_TRATOR: CttIndicadorDef[] = [
     sentido: "maior",
     agregacao: "taxa",
   },
+  {
+    id: "disponibilidadeConjunto",
+    label: "% de Disponibilidade do Conjunto Automotivo",
+    meta: 85,
+    unidade: "pct",
+    sentido: "maior",
+    agregacao: "taxa",
+  },
   { id: "hrsMotor", label: "Horas do motor", meta: 17, unidade: "num", sentido: "maior", agregacao: "soma", escalaComDias: true },
   {
     id: "tonDia",
@@ -200,6 +209,8 @@ export type CttMaquina = {
   oleoInformado: boolean;
   horasPotenciais: number;
   horasOficina: number;
+  horasPotenciaisConjunto?: number;
+  horasOficinaConjunto?: number;
 };
 
 export type CttResumo = {
@@ -235,6 +246,12 @@ function totalTaxa(id: CttIndicadorId, maquinas: CttMaquina[]) {
     const potenciais = sum((row) => row.horasPotenciais);
     if (!(potenciais > 0)) return null;
     const oficina = sum((row) => row.horasOficina);
+    return round((Math.max(potenciais - oficina, 0) / potenciais) * 100, 2);
+  }
+  if (id === "disponibilidadeConjunto") {
+    const potenciais = sum((row) => row.horasPotenciaisConjunto ?? row.horasPotenciais);
+    if (!(potenciais > 0)) return null;
+    const oficina = sum((row) => row.horasOficinaConjunto ?? row.horasOficina);
     return round((Math.max(potenciais - oficina, 0) / potenciais) * 100, 2);
   }
   if (id === "tonHrMotor") {
