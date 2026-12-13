@@ -317,7 +317,7 @@ function ConfiabilidadeEquipamentosTable({
     >
       <p className="gm-conf-hint">
         TMEF (MTBF) = horas de operação ÷ ocorrências (O.S. com duração no período); equipamentos com horímetro H usam horas rodadas. TMPR (MTTR) = Horas de oficina ÷ ocorrências.
-        A disponibilidade e as metas são calculadas por equipamento e pelo histórico de tipo no período selecionado.
+        Para tratores transbordo, a disponibilidade considera somente os dias com TAG vigente dentro do período selecionado; para os demais equipamentos, usa o histórico de tipo.
       </p>
       <div className="gm-conf-wrap">
         <table className="gm-conf-table">

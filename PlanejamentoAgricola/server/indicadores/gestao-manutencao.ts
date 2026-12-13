@@ -8,6 +8,7 @@ import { filtrarCustosEquipamentoPeriodo } from "./custos-equipamento-periodo.js
 
 /** Defeito corretivo em `itens_osdefeitos`; O.S. com plano de prevenção não conta como falha. */
 export const COD_OSMANUTENCAO_CORRETIVA = 1;
+const TIPO_TRATOR_TRANSBORDO = 93;
 
 export const META_MTTR_HORAS = 15;
 export const META_MTBF_HORAS = 15;
@@ -335,6 +336,51 @@ type HoraRodadaRow = {
   dia: string;
   horas: number;
 };
+
+type VigenciaTag = { inicio: string; fim: string };
+
+async function loadVigenciasTagEquipamento(dataInicio: string, dataFim: string) {
+  return withOracle(async (conn) => {
+    const result = await conn.execute(
+      `SELECT DISTINCT cod_equipamento,
+              TO_CHAR(GREATEST(TRUNC(data_inicial), TRUNC(TO_DATE(:dataInicio, 'YYYY-MM-DD'))), 'YYYY-MM-DD') AS tag_ini,
+              TO_CHAR(LEAST(TRUNC(NVL(data_final, DATE '2999-12-31')), TRUNC(TO_DATE(:dataFim, 'YYYY-MM-DD'))), 'YYYY-MM-DD') AS tag_fim
+         FROM automotivo.equipamento_tag
+        WHERE data_inicial IS NOT NULL
+          AND TRUNC(data_inicial) <= TRUNC(TO_DATE(:dataFim, 'YYYY-MM-DD'))
+          AND TRUNC(NVL(data_final, DATE '2999-12-31')) >= TRUNC(TO_DATE(:dataInicio, 'YYYY-MM-DD'))`,
+      { dataInicio, dataFim },
+    );
+    const out = new Map<number, VigenciaTag[]>();
+    for (const raw of (result.rows ?? []) as Record<string, unknown>[]) {
+      const cod = oracleNumber(raw, "cod_equipamento", "COD_EQUIPAMENTO");
+      const inicio = oracleText(raw, "tag_ini", "TAG_INI");
+      const fim = oracleText(raw, "tag_fim", "TAG_FIM");
+      if (cod == null || !inicio || !fim || inicio > fim) continue;
+      const items = out.get(cod) ?? [];
+      items.push({ inicio, fim });
+      out.set(cod, items);
+    }
+    for (const [cod, items] of out) {
+      items.sort((a, b) => a.inicio.localeCompare(b.inicio) || a.fim.localeCompare(b.fim));
+      const merged: VigenciaTag[] = [];
+      for (const item of items) {
+        const last = merged.at(-1);
+        if (last && item.inicio <= addDaysIso(last.fim, 1)) {
+          if (item.fim > last.fim) last.fim = item.fim;
+        } else merged.push({ ...item });
+      }
+      out.set(cod, merged);
+    }
+    return out;
+  });
+}
+
+function addDaysIso(value: string, days: number) {
+  const date = new Date(`${value}T12:00:00`);
+  date.setDate(date.getDate() + days);
+  return date.toISOString().slice(0, 10);
+}
 
 async function loadSegmentos(dataInicio: string, dataFim: string) {
   return withOracle(async (conn) => {
@@ -666,6 +712,77 @@ function horasPotenciaisEquip(
     const from = seg.segIni > periodIni ? seg.segIni : periodIni;
     const to = seg.segFim < periodTo ? seg.segFim : periodTo;
     horas += seg.horasDia * daysInclusive(from, to);
+  }
+  return horas;
+}
+
+function horasPotenciaisConfiabilidade(
+  segments: SegmentoRow[],
+  equipIds: Set<number>,
+  periodIni: string,
+  periodTo: string,
+  vigenciasTag: Map<number, VigenciaTag[]>,
+  opts?: { categoria?: string | null; codTipoEquipamento?: number | null },
+) {
+  let horas = 0;
+  const categoria = opts?.categoria?.trim() || null;
+  const codTipo = opts?.codTipoEquipamento != null && Number.isFinite(opts.codTipoEquipamento) ? opts.codTipoEquipamento : null;
+  const aplicaveis = segments.filter((seg) =>
+    equipIds.has(seg.codEquipamento) && (!categoria || seg.categoria === categoria) && (codTipo == null || seg.codTipo === codTipo),
+  );
+  const tratoresTransbordo = new Set(
+    aplicaveis
+      .filter((seg) => seg.codTipo === TIPO_TRATOR_TRANSBORDO)
+      .map((seg) => seg.codEquipamento),
+  );
+  const processadosTrator = new Set<number>();
+  for (const seg of aplicaveis) {
+    if (tratoresTransbordo.has(seg.codEquipamento)) {
+      if (processadosTrator.has(seg.codEquipamento)) continue;
+      processadosTrator.add(seg.codEquipamento);
+      for (const tag of vigenciasTag.get(seg.codEquipamento) ?? []) {
+        const from = tag.inicio > periodIni ? tag.inicio : periodIni;
+        const to = tag.fim < periodTo ? tag.fim : periodTo;
+        if (from <= to) horas += seg.horasDia * daysInclusive(from, to);
+      }
+      continue;
+    }
+    if (seg.segFim < periodIni || seg.segIni > periodTo) continue;
+    const from = seg.segIni > periodIni ? seg.segIni : periodIni;
+    const to = seg.segFim < periodTo ? seg.segFim : periodTo;
+    horas += seg.horasDia * daysInclusive(from, to);
+  }
+  return horas;
+}
+
+function horasOficinaConfiabilidade(
+  osList: OsRow[],
+  segments: SegmentoRow[],
+  equipIds: Set<number>,
+  periodIni: string,
+  periodTo: string,
+  vigenciasTag: Map<number, VigenciaTag[]>,
+  opts?: { categoria?: string | null; codTipoEquipamento?: number | null },
+) {
+  const categoria = opts?.categoria?.trim() || null;
+  const codTipo = opts?.codTipoEquipamento != null && Number.isFinite(opts.codTipoEquipamento) ? opts.codTipoEquipamento : null;
+  const tratoresTransbordo = new Set(
+    segments
+      .filter((seg) => seg.codTipo === TIPO_TRATOR_TRANSBORDO && (!categoria || seg.categoria === categoria) && (codTipo == null || seg.codTipo === codTipo))
+      .map((seg) => seg.codEquipamento),
+  );
+  let horas = 0;
+  for (const os of osList) {
+    if (!equipIds.has(os.codEquipamento)) continue;
+    if (!tratoresTransbordo.has(os.codEquipamento)) {
+      horas += horasOficinaPeriodo(os.abertura, os.encerramento, periodIni, periodTo);
+      continue;
+    }
+    for (const tag of vigenciasTag.get(os.codEquipamento) ?? []) {
+      const from = tag.inicio > periodIni ? tag.inicio : periodIni;
+      const to = tag.fim < periodTo ? tag.fim : periodTo;
+      if (from <= to) horas += horasOficinaPeriodo(os.abertura, os.encerramento, from, to);
+    }
   }
   return horas;
 }
@@ -1726,6 +1843,7 @@ export async function gerarGestaoManutencao(opts: {
           return [segs, ords, hrs, [], defs] as const;
         })();
   const { todas: osTodas, corretivas } = ordens;
+  const vigenciasTag = modo === "indicadores" ? await loadVigenciasTagEquipamento(dataInicio, dataFim) : new Map<number, VigenciaTag[]>();
   const tipoHorimetro = tipoHorimetroPorEquip(segments);
 
   const categoriasSet = new Set<string>();
@@ -1811,6 +1929,12 @@ export async function gerarGestaoManutencao(opts: {
     };
   };
 
+  const calcularDisponibilidadeConfiabilidade = (ids: Set<number>, ini: string, fim: string) => {
+    const potenciais = horasPotenciaisConfiabilidade(segments, ids, ini, fim, vigenciasTag, filterOpts);
+    const oficina = horasOficinaConfiabilidade(osTodas, segments, ids, ini, fim, vigenciasTag, filterOpts);
+    return { potenciais, disponibilidade: dispPct(potenciais, oficina) };
+  };
+
   const kpis = modo === "indicadores" ? calcPeriodo(dataInicio, dataFim) : { ...KPI_VAZIO };
   const lookupEquip = new Map<number, { categoria: string; tipoEquipamento: string }>();
   for (const eq of equipMap.values()) {
@@ -1823,11 +1947,22 @@ export async function gerarGestaoManutencao(opts: {
     modo === "indicadores" ? detalheFalhasMttr(corretivas, equipIds, dataInicio, dataFim, lookupEquip) : [];
   const defeitosMttr = modo === "indicadores" ? agregarDefeitosMttr(falhasMttr, defeitosLinhas) : [];
   const idsConfiabilidade = new Set(
-    [...equipIds].filter((id) => segments.some((seg) => seg.codEquipamento === id && seg.proprio && seg.temDisponibilidade)),
+    [...equipIds].filter((id) =>
+      segments.some((seg) => seg.codEquipamento === id && seg.proprio && seg.temDisponibilidade) &&
+      (!segments.some((seg) => seg.codEquipamento === id && seg.codTipo === TIPO_TRATOR_TRANSBORDO) || (vigenciasTag.get(id)?.length ?? 0) > 0),
+    ),
   );
+  const dispConfiabilidadeTotal = calcularDisponibilidadeConfiabilidade(idsConfiabilidade, dataInicio, dataFim);
   const confiabilidadeTotal =
     modo === "indicadores" && idsConfiabilidade.size
-      ? calcPeriodo(dataInicio, dataFim, idsConfiabilidade)
+      ? {
+          ...calcPeriodo(dataInicio, dataFim, idsConfiabilidade),
+          tempoDisponibilidadeHoras: money(dispConfiabilidadeTotal.potenciais),
+          disponibilidade: dispConfiabilidadeTotal.disponibilidade,
+          indisponibilidade: dispConfiabilidadeTotal.disponibilidade == null
+            ? null
+            : money(Math.max(100 - dispConfiabilidadeTotal.disponibilidade, 0)),
+        }
       : { ...KPI_VAZIO };
   const confiabilidadeEquipamentos: GestaoManutencaoConfiabilidadeEquip[] =
     modo === "indicadores"
@@ -1835,11 +1970,9 @@ export async function gerarGestaoManutencao(opts: {
           .sort((a, b) => a - b)
           .map((id) => {
             const one = new Set([id]);
-            const pot = horasPotenciaisEquip(segments, one, dataInicio, dataFim, {
-              categoria,
-              codTipoEquipamento,
-            });
+            const pot = horasPotenciaisConfiabilidade(segments, one, dataInicio, dataFim, vigenciasTag, filterOpts);
             const oficina = horasOficinaEquip(osTodas, one, dataInicio, dataFim);
+            const disponibilidade = calcularDisponibilidadeConfiabilidade(one, dataInicio, dataFim).disponibilidade;
             const operacao = tempoOperacaoMtbf({
               segments,
               osList: osTodas,
@@ -1862,7 +1995,7 @@ export async function gerarGestaoManutencao(opts: {
               tempoOperacaoHoras: money(operacao),
               mttrHoras: ratioOrNull(oficina, qtd),
               mtbfHoras: ratioOrNull(operacao, qtd),
-              disponibilidade: dispPct(pot, oficina),
+              disponibilidade,
             };
           })
       : [];
