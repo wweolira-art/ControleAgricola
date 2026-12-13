@@ -253,7 +253,10 @@ function DescarteSemanalChart({ items, dataRef }: { items: PneuItem[]; dataRef: 
     const instance = new ChartJS(canvas, {
       type: "bar",
       data: {
-        labels: chart.semanas.map((semana) => [`S${semana}`, intervaloSemana(safraReferencia?.codigo, semana)]),
+        labels: chart.semanas.map((semana) => {
+          const inicio = intervaloSemana(safraReferencia?.codigo, semana).split("–")[0];
+          return [`S${semana}`, inicio];
+        }),
         datasets: series.map((safra, index) => ({
           label: safra.label,
           data: safra.valores,
@@ -286,7 +289,7 @@ function DescarteSemanalChart({ items, dataRef }: { items: PneuItem[]; dataRef: 
           },
         },
         scales: {
-          x: { grid: { display: false }, ticks: { color: "#0c2a4d", font: { size: 10 } } },
+          x: { grid: { display: false }, ticks: { autoSkip: false, maxRotation: 0, minRotation: 0, padding: 2, color: "#0c2a4d", font: { size: 8 } } },
           y: { beginAtZero: true, max: maiorValor + 1, ticks: { precision: 0, color: "#0c2a4d" }, grid: { color: "#e2e8f0" } },
         },
       },
@@ -320,11 +323,9 @@ function DescarteSemanalChart({ items, dataRef }: { items: PneuItem[]; dataRef: 
           <button type="button" onClick={() => setSafrasSelecionadas([])}>Limpar</button>
         </div>
       </div>
-      <p className="tp-week-chart-guide">Cada coluna mostra a semana e o intervalo de datas da safra de referência ({safraReferencia?.codigo ?? "—"}). Passe o cursor sobre uma barra para ver as datas exatas daquela safra.</p>
-      <div className="tp-week-chart-scroll">
-        <div className="tp-week-chart-body" style={{ width: `${Math.max(100, chart.semanas.length * 58)}px` }}>
-          {series.length ? <canvas ref={canvasRef} /> : <p className="tp-empty">Selecione ao menos uma safra para exibir o comparativo.</p>}
-        </div>
+      <p className="tp-week-chart-guide">O eixo mostra o número da semana e seu primeiro dia na safra de referência ({safraReferencia?.codigo ?? "—"}). Passe o cursor sobre uma barra para conferir o intervalo completo daquela safra.</p>
+      <div className="tp-week-chart-body">
+        {series.length ? <canvas ref={canvasRef} /> : <p className="tp-empty">Selecione ao menos uma safra para exibir o comparativo.</p>}
       </div>
     </div>
   );
