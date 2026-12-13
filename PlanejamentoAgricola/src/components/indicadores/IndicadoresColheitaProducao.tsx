@@ -249,7 +249,7 @@ export function IndicadoresColheitaProducao({
           dataFim,
           refDate: dataFim,
         }),
-        subAba === "qualidade-colheita"
+        subAba === "qualidade-colheita" || subAba === "consumo-combustivel"
           ? Promise.resolve(null)
           : api.indicadoresRelatorioDiarioProducao({
               data: dataFim,
