@@ -115,6 +115,12 @@ export function materialEntradaSaidaFromRaw(raw: Record<string, unknown>): Mater
   };
 }
 
+/** Mostra apenas materiais com entrada no período, preservando suas saídas em outros objetos. */
+export function limitarAMateriaisComEntrada(itens: MaterialEntradaSaidaItem[]): MaterialEntradaSaidaItem[] {
+  const materiaisComEntrada = new Set(itens.filter((item) => item.codMaterial != null && item.qtdeEntrada > 0).map((item) => item.codMaterial));
+  return itens.filter((item) => item.codMaterial != null && materiaisComEntrada.has(item.codMaterial));
+}
+
 export async function relatorioMaterialEntradaSaida(filtros: {
   dataInicio?: string | null;
   dataFim?: string | null;
@@ -236,7 +242,7 @@ export async function relatorioMaterialEntradaSaida(filtros: {
     return (result.rows ?? []) as Record<string, unknown>[];
   });
 
-  const itens = rows.map(materialEntradaSaidaFromRaw);
+  const itens = limitarAMateriaisComEntrada(rows.map(materialEntradaSaidaFromRaw));
 
   const valorEntrada = money(itens.reduce((acc, row) => acc + row.valorEntrada, 0));
   const valorSaida = money(itens.reduce((acc, row) => acc + row.valorSaida, 0));
