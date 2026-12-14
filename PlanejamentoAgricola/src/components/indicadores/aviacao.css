@@ -44,6 +44,8 @@
 .aviacao-report th { background: #e9f1fa; color: #183e63; }
 .aviacao-report td:last-child, .aviacao-report th:last-child { text-align: right; }
 .aviacao-report .aviacao-report-group-row th { background: #d5e5f5; color: #12395f; text-align: left; }
+.aviacao-report .aviacao-report-group-row th:last-child, .aviacao-report .aviacao-report-total th:last-child { text-align: right; white-space: nowrap; }
+.aviacao-report .aviacao-report-total th { background: #183e63; color: #fff; }
 .aviacao-report-group { display: inline-flex; align-items: center; gap: 6px; color: #193550; font-weight: 600; }
 .aviacao-fazendas-filter { position: relative; min-width: 200px; color: #143354; }
 .aviacao-fazendas-filter summary { cursor: pointer; padding: 8px; border: 1px solid #bfd0e1; border-radius: 6px; background: #fff; }

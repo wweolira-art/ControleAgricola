@@ -56,6 +56,23 @@ export function agruparAplicacoesPorFazenda(rows: AplicacaoAnalitica[]) {
   for (const row of rows) grupos.set(row.codFazenda, [...(grupos.get(row.codFazenda) ?? []), row]);
   return [...grupos.entries()].map(([codigo, linhas]) => ({
     codigo, nome: codigo == null ? "Fazenda não identificada" : `${linhas[0].fazenda || "Fazenda"} (${codigo})`,
-    linhas,
+    linhas, ...totalAreaAplicacoes(linhas),
   })).sort((a, b) => a.codigo == null ? 1 : b.codigo == null ? -1 : a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
+}
+
+export function totalAreaAplicacoes(linhas: AplicacaoAnalitica[]) {
+  const disponiveis = linhas.filter((linha) => linha.areaHa != null && Number.isFinite(linha.areaHa));
+  return { areaTotalHa: disponiveis.length ? disponiveis.reduce((total, linha) => total + linha.areaHa!, 0) : null, areasIndisponiveis: linhas.length - disponiveis.length };
+}
+
+export function agruparAplicacoesPorServico(linhas: AplicacaoAnalitica[]) {
+  const grupos = new Map<string, AplicacaoAnalitica[]>();
+  for (const linha of linhas) {
+    const servico = linha.servico.trim() || "Não informado";
+    const grupo = grupos.get(servico) ?? [];
+    grupo.push(linha);
+    grupos.set(servico, grupo);
+  }
+  return [...grupos.entries()].map(([servico, itens]) => ({ servico, ...totalAreaAplicacoes(itens) }))
+    .sort((a, b) => a.servico.localeCompare(b.servico, "pt-BR"));
 }

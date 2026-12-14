@@ -3,7 +3,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import type { GeoJsonObject } from "geojson";
 import { api, type AviacaoMapaData } from "../../api";
-import { agruparAplicacoesPorFazenda, montarRelatorioAviacao, type AplicacaoAnalitica } from "../../lib/aviacao-relatorio";
+import { agruparAplicacoesPorFazenda, agruparAplicacoesPorServico, montarRelatorioAviacao, totalAreaAplicacoes, type AplicacaoAnalitica } from "../../lib/aviacao-relatorio";
 import "./aviacao.css";
 
 export function MapaAviacao() {
@@ -32,6 +32,7 @@ export function MapaAviacao() {
   }, [data]);
   const relatorio = useMemo(() => data && aba === "relatorio" ? montarRelatorioAviacao(data, fazendasSelecionadas) : [], [data, fazendasSelecionadas, aba]);
   const gruposRelatorio = useMemo(() => agruparAplicacoesPorFazenda(relatorio), [relatorio]);
+  const totalRelatorio = useMemo(() => totalAreaAplicacoes(relatorio), [relatorio]);
   useEffect(() => { if (aba === "mapa") setTimeout(() => map.current?.invalidateSize(), 0); }, [aba]);
   useEffect(() => {
     if (!canvas.current) return;
@@ -73,6 +74,9 @@ export function MapaAviacao() {
   const voosVisiveis = data?.voos.filter((voo) => !fazendasSelecionadas.size || voo.talhoes.some((t) => fazendasSelecionadas.has(t.codFazenda))) ?? [];
   const count = voosVisiveis.reduce((sum, voo) => sum + voo.features.filter((f) => f.properties.tipo === "aplicacao" && (!fazendasSelecionadas.size || f.properties.talhoes.some((t) => fazendasSelecionadas.has(t.codFazenda)))).length, 0);
   const linhaRelatorio = (row: AplicacaoAnalitica) => <tr key={`${row.vooId}-${row.codFazenda}-${row.codTalhao}`}><td>{row.data.split("-").reverse().join("/")}</td><td>{row.servico || "Não informado"}</td><td>{row.codFazenda == null ? "Não identificada" : `${row.fazenda || "Fazenda"} (${row.codFazenda})`}</td><td>{row.codTalhao ?? "Não identificado"}</td><td>{row.areaHa == null ? "Não disponível" : row.areaHa.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>;
+  const textoTotal = (total: { areaTotalHa: number | null; areasIndisponiveis: number }) => total.areaTotalHa == null
+    ? "Não disponível"
+    : `${total.areaTotalHa.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha${total.areasIndisponiveis ? " (parcial)" : ""}`;
   return <section className="aviacao-map-panel">
     <div className="aviacao-toolbar"><div><h3>Aplicação aérea</h3><p>Voos e faixas aplicadas sobre os talhões cadastrados.</p></div>
       <label>De<input type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} /></label><label>Até<input type="date" value={fim} onChange={(e) => setFim(e.target.value)} /></label>
@@ -100,10 +104,14 @@ export function MapaAviacao() {
     {aba === "relatorio" ? <section className="aviacao-report">
       <h4>Relatório analítico de aplicações</h4>
       <label className="aviacao-report-group"><input type="checkbox" checked={agruparFazenda} onChange={(e) => setAgruparFazenda(e.target.checked)} /> Agrupar por fazenda</label>
-      <p>Área aplicada estimada em hectares, calculada pela sobreposição das faixas com cada talhão. Faixas sobrepostas do mesmo voo são contadas uma vez. Faixas sem talhão usam a data do voo e não possuem área por talhão.</p>
+      <p>Área aplicada estimada em hectares, calculada pela sobreposição das faixas com cada talhão. Faixas sobrepostas do mesmo voo são contadas uma vez. Os totais somam as aplicações, inclusive voos em datas diferentes. Áreas indisponíveis não entram na soma.</p>
       {relatorio.length ? <div className="aviacao-report-wrap"><table>
-        <thead><tr><th>Data</th><th>Serviço</th><th>Fazenda</th><th>Talhão</th><th>Área aplicada (ha)</th></tr></thead>
-        <tbody>{agruparFazenda ? gruposRelatorio.map((grupo) => <Fragment key={grupo.codigo ?? "sem-fazenda"}><tr className="aviacao-report-group-row"><th colSpan={5}>{grupo.nome} · {grupo.linhas.length} aplicação(ões)</th></tr>{grupo.linhas.map(linhaRelatorio)}</Fragment>) : relatorio.map(linhaRelatorio)}</tbody>
+        <thead>{agruparFazenda ? <tr><th>Serviço</th><th>Fazenda</th><th>Área aplicada (ha)</th></tr> : <tr><th>Data</th><th>Serviço</th><th>Fazenda</th><th>Talhão</th><th>Área aplicada (ha)</th></tr>}</thead>
+        <tbody>{agruparFazenda ? gruposRelatorio.map((grupo) => <Fragment key={grupo.codigo ?? "sem-fazenda"}>
+          {agruparAplicacoesPorServico(grupo.linhas).map((servico) => <tr key={servico.servico}><td>{servico.servico}</td><td>{grupo.nome}</td><td>{textoTotal(servico)}{servico.areasIndisponiveis ? ` · ${servico.areasIndisponiveis} indisponível(is)` : ""}</td></tr>)}
+          <tr className="aviacao-report-group-row"><th colSpan={2}>Total — {grupo.nome}{grupo.areasIndisponiveis ? ` · ${grupo.areasIndisponiveis} área(s) indisponível(is)` : ""}</th><th>{textoTotal(grupo)}</th></tr>
+        </Fragment>) : relatorio.map(linhaRelatorio)}</tbody>
+        {agruparFazenda ? <tfoot><tr className="aviacao-report-total"><th colSpan={2}>Total geral{totalRelatorio.areasIndisponiveis ? ` · ${totalRelatorio.areasIndisponiveis} área(s) indisponível(is)` : ""}</th><th>{textoTotal(totalRelatorio)}</th></tr></tfoot> : null}
       </table></div> : <p>Nenhuma aplicação com talhão identificado para os filtros selecionados.</p>}
     </section> : null}
   </section>;
