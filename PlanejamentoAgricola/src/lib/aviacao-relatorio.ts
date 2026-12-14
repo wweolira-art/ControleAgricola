@@ -17,7 +17,7 @@ export function areaPoligonosHa(geometria: MultiPolygon) {
   return geometria.reduce((s, poligono) => s + Math.max(0, areaAnel(poligono[0] ?? []) - poligono.slice(1).reduce((a, anel) => a + areaAnel(anel), 0)), 0) / 10000;
 }
 
-export function montarRelatorioAviacao(data: AviacaoMapaData, fazenda: string): AplicacaoAnalitica[] {
+export function montarRelatorioAviacao(data: AviacaoMapaData, fazendas: ReadonlySet<number>): AplicacaoAnalitica[] {
   const contornos = new Map<string, MultiPolygon>();
   for (const feature of data.geojson.features) {
     const p = feature.properties, geometry = feature.geometry;
@@ -31,7 +31,7 @@ export function montarRelatorioAviacao(data: AviacaoMapaData, fazenda: string): 
   const rows: AplicacaoAnalitica[] = [];
   for (const voo of data.voos) {
   for (const talhao of voo.talhoes) {
-    if (fazenda && talhao.codFazenda !== Number(fazenda)) continue;
+    if (fazendas.size && !fazendas.has(talhao.codFazenda)) continue;
     const limite = contornos.get(`${talhao.codFazenda}:${talhao.codTalhao}`);
     const faixas = voo.features.filter((feature) => feature.properties.tipo === "aplicacao" && feature.geometry.type === "Polygon" && feature.properties.talhoes.some((t) => t.codFazenda === talhao.codFazenda && t.codTalhao === talhao.codTalhao));
     let areaHa: number | null = null;
@@ -43,10 +43,19 @@ export function montarRelatorioAviacao(data: AviacaoMapaData, fazenda: string): 
     }
     rows.push({ vooId: voo.id, data: talhao.data, servico: talhao.servico, fazenda: talhao.fazenda, codFazenda: talhao.codFazenda, codTalhao: talhao.codTalhao, areaHa });
   }
-  if (!fazenda) voo.features.forEach((feature, index) => {
+  if (!fazendas.size) voo.features.forEach((feature, index) => {
     if (feature.properties.tipo === "aplicacao" && !feature.properties.talhoes.length)
       rows.push({ vooId: `${voo.id}:sem-talhao:${index}`, data: voo.data, servico: "", fazenda: "", codFazenda: null, codTalhao: null, areaHa: null });
   });
   }
   return rows.sort((a, b) => b.data.localeCompare(a.data) || a.fazenda.localeCompare(b.fazenda, "pt-BR") || (a.codFazenda ?? 0) - (b.codFazenda ?? 0) || (a.codTalhao ?? 0) - (b.codTalhao ?? 0));
+}
+
+export function agruparAplicacoesPorFazenda(rows: AplicacaoAnalitica[]) {
+  const grupos = new Map<number | null, AplicacaoAnalitica[]>();
+  for (const row of rows) grupos.set(row.codFazenda, [...(grupos.get(row.codFazenda) ?? []), row]);
+  return [...grupos.entries()].map(([codigo, linhas]) => ({
+    codigo, nome: codigo == null ? "Fazenda não identificada" : `${linhas[0].fazenda || "Fazenda"} (${codigo})`,
+    linhas,
+  })).sort((a, b) => a.codigo == null ? 1 : b.codigo == null ? -1 : a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
 }
