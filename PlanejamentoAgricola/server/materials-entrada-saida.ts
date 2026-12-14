@@ -121,6 +121,51 @@ export function limitarAMateriaisComEntrada(itens: MaterialEntradaSaidaItem[]): 
   return itens.filter((item) => item.codMaterial != null && materiaisComEntrada.has(item.codMaterial));
 }
 
+/** Distribui unidades inteiras de saída entre entradas, sem exceder cada entrada. */
+function distribuirLimitado(valores: number[], total: number, escala: number): number[] {
+  const capacidades = valores.map((valor) => Math.max(0, Math.round(valor * escala)));
+  const capacidade = capacidades.reduce((soma, valor) => soma + valor, 0);
+  const alvo = Math.min(capacidade, Math.max(0, Math.round(total * escala)));
+  if (!capacidade || !alvo) return capacidades.map(() => 0);
+  const partes = capacidades.map((valor, indice) => {
+    const exato = alvo * valor / capacidade;
+    return { indice, unidades: Math.floor(exato), fracao: exato - Math.floor(exato) };
+  });
+  let restante = alvo - partes.reduce((soma, parte) => soma + parte.unidades, 0);
+  for (const parte of [...partes].sort((a, b) => b.fracao - a.fracao || a.indice - b.indice)) {
+    if (!restante) break;
+    if (parte.unidades < capacidades[parte.indice]) { parte.unidades++; restante--; }
+  }
+  return partes.map((parte) => parte.unidades / escala);
+}
+
+/** Para apresentação, associa saídas aos objetos da entrada e limita por material. */
+export function ajustarSaidasParaExibicao(itens: MaterialEntradaSaidaItem[]): MaterialEntradaSaidaItem[] {
+  const grupos = new Map<number, MaterialEntradaSaidaItem[]>();
+  for (const item of itens) {
+    if (item.codMaterial == null) continue;
+    const lista = grupos.get(item.codMaterial) ?? [];
+    lista.push(item);
+    grupos.set(item.codMaterial, lista);
+  }
+  const resultado: MaterialEntradaSaidaItem[] = [];
+  for (const grupo of grupos.values()) {
+    const entradas = grupo.filter((item) => item.qtdeEntrada > 0);
+    if (!entradas.length) continue;
+    const entradaQtd = qty(entradas.reduce((s, item) => s + item.qtdeEntrada, 0));
+    const entradaValor = money(entradas.reduce((s, item) => s + Math.max(0, item.valorEntrada), 0));
+    const saidaQtdReal = qty(grupo.reduce((s, item) => s + item.qtdeSaida, 0));
+    const saidaValorReal = money(grupo.reduce((s, item) => s + item.valorSaida, 0));
+    const quantidades = distribuirLimitado(entradas.map((item) => item.qtdeEntrada), saidaQtdReal, 1000);
+    const valores = distribuirLimitado(entradas.map((item) => item.valorEntrada), saidaQtdReal > entradaQtd ? entradaValor : saidaValorReal, 100);
+    entradas.forEach((item, indice) => resultado.push({
+      ...item, qtdeSaida: quantidades[indice], valorSaida: valores[indice],
+      diferenca: money(item.valorEntrada - valores[indice]),
+    }));
+  }
+  return resultado;
+}
+
 export async function relatorioMaterialEntradaSaida(filtros: {
   dataInicio?: string | null;
   dataFim?: string | null;
@@ -242,7 +287,7 @@ export async function relatorioMaterialEntradaSaida(filtros: {
     return (result.rows ?? []) as Record<string, unknown>[];
   });
 
-  const itens = limitarAMateriaisComEntrada(rows.map(materialEntradaSaidaFromRaw));
+  const itens = ajustarSaidasParaExibicao(rows.map(materialEntradaSaidaFromRaw));
 
   const valorEntrada = money(itens.reduce((acc, row) => acc + row.valorEntrada, 0));
   const valorSaida = money(itens.reduce((acc, row) => acc + row.valorSaida, 0));
