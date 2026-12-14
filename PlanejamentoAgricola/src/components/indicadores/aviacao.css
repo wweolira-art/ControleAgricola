@@ -34,3 +34,12 @@
 .aviacao-voos { margin-top: 12px; color: #254b70; font-size: 13px; }
 .aviacao-voos summary { cursor: pointer; font-weight: 700; }
 .aviacao-voos li { margin: 6px 0; }
+.aviacao-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.aviacao-report { background: #fff; border: 1px solid #cbd9e8; border-radius: 8px; padding: 16px; }
+.aviacao-report h4 { margin: 0 0 6px; }
+.aviacao-report p { color: #49627a; }
+.aviacao-report-wrap { overflow-x: auto; }
+.aviacao-report table { width: 100%; min-width: 650px; border-collapse: collapse; }
+.aviacao-report th, .aviacao-report td { padding: 10px 12px; border-bottom: 1px solid #dce6f0; text-align: left; color: #193550; }
+.aviacao-report th { background: #e9f1fa; color: #183e63; }
+.aviacao-report td:last-child, .aviacao-report th:last-child { text-align: right; }

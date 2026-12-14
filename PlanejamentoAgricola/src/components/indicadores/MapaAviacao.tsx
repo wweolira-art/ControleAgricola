@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import type { GeoJsonObject } from "geojson";
 import { api, type AviacaoMapaData } from "../../api";
+import { montarRelatorioAviacao } from "../../lib/aviacao-relatorio";
 import "./aviacao.css";
 
 export function MapaAviacao() {
@@ -12,6 +13,7 @@ export function MapaAviacao() {
   const [data, setData] = useState<AviacaoMapaData | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [aba, setAba] = useState<"mapa" | "relatorio">("mapa");
   const canvas = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layers = useRef<L.LayerGroup | null>(null);
@@ -27,6 +29,8 @@ export function MapaAviacao() {
     for (const voo of data?.voos ?? []) for (const feature of voo.features) for (const t of feature.properties.talhoes ?? []) values.set(t.codFazenda, t.fazenda || `Fazenda ${t.codFazenda}`);
     return [...values].sort((a,b) => a[1].localeCompare(b[1], "pt-BR"));
   }, [data]);
+  const relatorio = useMemo(() => data && aba === "relatorio" ? montarRelatorioAviacao(data, fazenda) : [], [data, fazenda, aba]);
+  useEffect(() => { if (aba === "mapa") setTimeout(() => map.current?.invalidateSize(), 0); }, [aba]);
   useEffect(() => {
     if (!canvas.current) return;
     const instance = L.map(canvas.current).setView([-9.8, -36.05], 11);
@@ -71,6 +75,11 @@ export function MapaAviacao() {
       <label>Fazenda<select value={fazenda} onChange={(e) => setFazenda(e.target.value)}><option value="">Todas</option>{fazendas.map(([codigo,nome]) => <option key={codigo} value={codigo}>{nome} ({codigo})</option>)}</select></label>
       <ConsultaButton className="btn primary" loading={loading} onClick={() => void carregar()}>{loading ? "Consultando…" : "Consultar"}</ConsultaButton></div>
     {error ? <p className="aviacao-error" role="alert">{error}</p> : null}
+    <div className="aviacao-tabs" role="tablist" aria-label="Visualizações de aplicação aérea">
+      <button type="button" role="tab" aria-selected={aba === "mapa"} className={`btn${aba === "mapa" ? " primary" : ""}`} onClick={() => setAba("mapa")}>Mapa</button>
+      <button type="button" role="tab" aria-selected={aba === "relatorio"} className={`btn${aba === "relatorio" ? " primary" : ""}`} onClick={() => setAba("relatorio")}>Relatório analítico</button>
+    </div>
+    <div hidden={aba !== "mapa"}>
     <div className="aviacao-legend"><span><i className="aviacao-key-farm" />Talhões</span><span><i className="aviacao-key-spray" />Aplicação</span><span><i className="aviacao-key-flight" />Trajeto</span><strong>{data?.voos.length ?? 0} voo(s) · {count} faixa(s)</strong></div>
     <div ref={canvas} className="aviacao-map" aria-label="Mapa de aplicação aérea" />
     {data && !data.voos.length ? <p className="aviacao-empty">Nenhum voo importado no período. Importe arquivos em Gestão de colheita.</p> : null}
@@ -79,5 +88,14 @@ export function MapaAviacao() {
       const semTalhao = aplicacoes.filter((f) => !f.properties.talhoes.length).length;
       return <li key={voo.id}><strong>{voo.arquivo}</strong> · {aplicacoes.length} faixas{semTalhao ? ` · ${semTalhao} sem talhão identificado` : ""}<ul>{voo.talhoes.filter((t) => !fazenda || t.codFazenda === Number(fazenda)).map((t) => <li key={`${t.codFazenda}-${t.codTalhao}`}>{t.fazenda || "Fazenda"} ({t.codFazenda}) — talhão {t.codTalhao} · {t.data.split("-").reverse().join("/")} · {t.servico || "Serviço não informado"}</li>)}</ul></li>;
     })}</ul></details> : null}
+    </div>
+    {aba === "relatorio" ? <section className="aviacao-report">
+      <h4>Relatório analítico de aplicações</h4>
+      <p>Área aplicada estimada em hectares, calculada pela sobreposição das faixas com cada talhão. Faixas sobrepostas do mesmo voo são contadas uma vez. Faixas sem talhão usam a data do voo e não possuem área por talhão.</p>
+      {relatorio.length ? <div className="aviacao-report-wrap"><table>
+        <thead><tr><th>Data</th><th>Serviço</th><th>Fazenda</th><th>Talhão</th><th>Área aplicada (ha)</th></tr></thead>
+        <tbody>{relatorio.map((row) => <tr key={`${row.vooId}-${row.codFazenda}-${row.codTalhao}`}><td>{row.data.split("-").reverse().join("/")}</td><td>{row.servico || "Não informado"}</td><td>{row.codFazenda == null ? "Não identificada" : `${row.fazenda || "Fazenda"} (${row.codFazenda})`}</td><td>{row.codTalhao ?? "Não identificado"}</td><td>{row.areaHa == null ? "Não disponível" : row.areaHa.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td></tr>)}</tbody>
+      </table></div> : <p>Nenhuma aplicação com talhão identificado para os filtros selecionados.</p>}
+    </section> : null}
   </section>;
 }
