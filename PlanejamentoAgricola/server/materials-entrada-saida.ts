@@ -157,7 +157,7 @@ export function ajustarSaidasParaExibicao(itens: MaterialEntradaSaidaItem[]): Ma
     const saidaQtdReal = qty(grupo.reduce((s, item) => s + item.qtdeSaida, 0));
     const saidaValorReal = money(grupo.reduce((s, item) => s + item.valorSaida, 0));
     const quantidades = distribuirLimitado(entradas.map((item) => item.qtdeEntrada), saidaQtdReal, 1000);
-    const valores = distribuirLimitado(entradas.map((item) => item.valorEntrada), saidaQtdReal > entradaQtd ? entradaValor : saidaValorReal, 100);
+    const valores = distribuirLimitado(entradas.map((item) => item.valorEntrada), saidaQtdReal >= entradaQtd ? entradaValor : saidaValorReal, 100);
     entradas.forEach((item, indice) => resultado.push({
       ...item, qtdeSaida: quantidades[indice], valorSaida: valores[indice],
       diferenca: money(item.valorEntrada - valores[indice]),

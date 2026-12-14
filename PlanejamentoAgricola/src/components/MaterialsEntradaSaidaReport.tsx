@@ -203,7 +203,7 @@ export function MaterialsEntradaSaidaReport() {
         {data?.filtros.tipos.length ? data.filtros.tipos.join(", ") : tiposLabel} — Agrupado por {agruparLabel}
         {mostrarMateriais ? "" : " — sem materiais"}
       </p>
-      <p className="lead">Para apresentação, as saídas são atribuídas aos objetos da entrada e limitadas ao total de entrada de cada material no período.</p>
+      <p className="lead">Para apresentação, as saídas são atribuídas aos objetos da entrada e limitadas à quantidade de entrada. Quando toda a quantidade entra e sai no período, o valor de saída exibido é igual ao valor de entrada.</p>
       <div className="form-grid no-print">
         <label>
           Data inicial

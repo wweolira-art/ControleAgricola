@@ -23,6 +23,15 @@ test("limita o material e atribui a saída de outro objeto à entrada", () => {
   assert.equal(resultado[0].diferenca, 0);
 });
 
+test("zera o saldo quando a quantidade de saída corresponde à entrada, mesmo com custos diferentes", () => {
+  const entrada = materialEntradaSaidaFromRaw({ COD_MATERIAL: 21475, COD_OBJETOCUSTO: 181, QTDE_ENTRADA: 1, VALOR_ENTRADA: 2100 });
+  const saida = materialEntradaSaidaFromRaw({ COD_MATERIAL: 21475, COD_OBJETOCUSTO: 116, QTDE_SAIDA: 1, VALOR_SAIDA: 1000 });
+  const [resultado] = ajustarSaidasParaExibicao([entrada, saida]);
+  assert.equal(resultado.qtdeSaida, 1);
+  assert.equal(resultado.valorSaida, 2100);
+  assert.equal(resultado.diferenca, 0);
+});
+
 test("distribui proporcionalmente entre objetos com entrada e preserva totais arredondados", () => {
   const entrada1 = materialEntradaSaidaFromRaw({ COD_MATERIAL: 1, COD_OBJETOCUSTO: 103, QTDE_ENTRADA: 2, VALOR_ENTRADA: 3 });
   const entrada2 = materialEntradaSaidaFromRaw({ COD_MATERIAL: 1, COD_OBJETOCUSTO: 106, QTDE_ENTRADA: 1, VALOR_ENTRADA: 2 });
