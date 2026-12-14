@@ -92,6 +92,29 @@ function inBinds(prefix: string, values: string[]) {
   return { sql: names.join(", "), binds };
 }
 
+/** Mantém os movimentos reais de cada objeto, inclusive saídas sem entrada no período. */
+export function materialEntradaSaidaFromRaw(raw: Record<string, unknown>): MaterialEntradaSaidaItem {
+  const qtdeEntrada = qty(oracleNumber(raw, "qtde_entrada", "QTDE_ENTRADA") ?? 0);
+  const valorEntrada = money(oracleNumber(raw, "valor_entrada", "VALOR_ENTRADA") ?? 0);
+  const qtdeSaida = qty(oracleNumber(raw, "qtde_saida", "QTDE_SAIDA") ?? 0);
+  const valorSaida = money(oracleNumber(raw, "valor_saida", "VALOR_SAIDA") ?? 0);
+  const codMaterial = oracleNumber(raw, "cod_material", "COD_MATERIAL");
+  const codObjetoCusto = oracleNumber(raw, "cod_objetocusto", "COD_OBJETOCUSTO");
+  return {
+    tipo: oracleText(raw, "tipo", "TIPO") || "Peças e Acessórios",
+    grupo: oracleText(raw, "grupo", "GRUPO") || "Sem grupo",
+    codFamilia: oracleNumber(raw, "cod_familia", "COD_FAMILIA"),
+    codGrupoMaterial: oracleNumber(raw, "cod_grupomaterial", "COD_GRUPOMATERIAL"),
+    codObjetoCusto,
+    objetoCusto: oracleText(raw, "objeto", "OBJETO") || (codObjetoCusto != null ? `Objeto ${codObjetoCusto}` : "Sem objeto"),
+    codMaterial,
+    codigo: codMaterial != null ? String(codMaterial) : "—",
+    descricao: oracleText(raw, "descricao", "DESCRICAO") || (codMaterial != null ? `Material ${codMaterial}` : "Sem material"),
+    qtdeEntrada, qtdeSaida, valorEntrada, valorSaida,
+    diferenca: money(valorEntrada - valorSaida),
+  };
+}
+
 export async function relatorioMaterialEntradaSaida(filtros: {
   dataInicio?: string | null;
   dataFim?: string | null;
@@ -213,36 +236,7 @@ export async function relatorioMaterialEntradaSaida(filtros: {
     return (result.rows ?? []) as Record<string, unknown>[];
   });
 
-  const itens: MaterialEntradaSaidaItem[] = [];
-  for (const raw of rows) {
-    const qtdeEntrada = qty(oracleNumber(raw, "qtde_entrada", "QTDE_ENTRADA") ?? 0);
-    if (!(qtdeEntrada > 0)) continue;
-
-    const valorEntrada = money(oracleNumber(raw, "valor_entrada", "VALOR_ENTRADA") ?? 0);
-    let qtdeSaida = qty(oracleNumber(raw, "qtde_saida", "QTDE_SAIDA") ?? 0);
-    let valorSaida = money(oracleNumber(raw, "valor_saida", "VALOR_SAIDA") ?? 0);
-    if (qtdeSaida > qtdeEntrada) qtdeSaida = qtdeEntrada;
-    if (valorSaida > valorEntrada) valorSaida = valorEntrada;
-
-    const codMaterial = oracleNumber(raw, "cod_material", "COD_MATERIAL");
-    const codObjetoCusto = oracleNumber(raw, "cod_objetocusto", "COD_OBJETOCUSTO");
-    itens.push({
-      tipo: oracleText(raw, "tipo", "TIPO") || "Peças e Acessórios",
-      grupo: oracleText(raw, "grupo", "GRUPO") || "Sem grupo",
-      codFamilia: oracleNumber(raw, "cod_familia", "COD_FAMILIA"),
-      codGrupoMaterial: oracleNumber(raw, "cod_grupomaterial", "COD_GRUPOMATERIAL"),
-      codObjetoCusto,
-      objetoCusto: oracleText(raw, "objeto", "OBJETO") || (codObjetoCusto != null ? `Objeto ${codObjetoCusto}` : "Sem objeto"),
-      codMaterial,
-      codigo: codMaterial != null ? String(codMaterial) : "—",
-      descricao: oracleText(raw, "descricao", "DESCRICAO") || (codMaterial != null ? `Material ${codMaterial}` : "Sem material"),
-      qtdeEntrada,
-      qtdeSaida,
-      valorEntrada,
-      valorSaida,
-      diferenca: money(valorEntrada - valorSaida),
-    });
-  }
+  const itens = rows.map(materialEntradaSaidaFromRaw);
 
   const valorEntrada = money(itens.reduce((acc, row) => acc + row.valorEntrada, 0));
   const valorSaida = money(itens.reduce((acc, row) => acc + row.valorSaida, 0));
