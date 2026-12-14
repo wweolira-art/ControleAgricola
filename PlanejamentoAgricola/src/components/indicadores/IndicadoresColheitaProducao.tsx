@@ -120,6 +120,7 @@ export function IndicadoresColheitaProducao({
   }, [subAba]);
   const [frotaData, setFrotaData] = useState<IndicadoresColheitaProducaoData | null>(null);
   const [periodData, setPeriodData] = useState<IndicadoresColheitaProducaoData | null>(null);
+  const [qualidadeData, setQualidadeData] = useState<IndicadoresColheitaQualidadeData | null>(null);
   const [relatorioDiarioData, setRelatorioDiarioData] = useState<RelatorioDiarioProducaoData | null>(null);
   const [producaoData, setProducaoData] = useState<IndicadoresColheitaProducaoData | null>(null);
   const [horasData, setHorasData] = useState<IndicadoresColheitaProducaoData | null>(null);
@@ -200,9 +201,7 @@ export function IndicadoresColheitaProducao({
         if (!filtro?.length && qualTipo === 81) {
           if (reqId !== qualidadeReqRef.current) return;
           setQualEquipOpcoes(qualidadeSemFiltroRef.current.equipamentosOpcoes ?? []);
-          setPeriodData((prev) =>
-            prev && qualidadeSemFiltroRef.current ? { ...prev, qualidade: qualidadeSemFiltroRef.current } : prev,
-          );
+          setQualidadeData(qualidadeSemFiltroRef.current);
           return;
         }
         const qualidade = await api.indicadoresColheitaQualidade({
@@ -213,7 +212,7 @@ export function IndicadoresColheitaProducao({
         });
         if (reqId !== qualidadeReqRef.current) return;
         setQualEquipOpcoes(qualidade.equipamentosOpcoes ?? []);
-        setPeriodData((prev) => (prev ? { ...prev, qualidade } : prev));
+        setQualidadeData(qualidade);
       } catch (e) {
         if (reqId !== qualidadeReqRef.current) return;
         setErrPeriod(e instanceof Error ? e.message : String(e));
@@ -243,6 +242,29 @@ export function IndicadoresColheitaProducao({
       setLoadingPeriod(true);
       setErrPeriod(null);
       qualFilterKeyRef.current = null;
+      if (subAba === "qualidade-colheita") {
+        if (qualidadeView === "analitico") {
+          setQualidadeConsultToken((token) => token + 1);
+          return;
+        }
+        const reqId = ++qualidadeReqRef.current;
+        const base = await api.indicadoresColheitaQualidade({ dataInicio, dataFim, codTipoEquipamento: qualTipo });
+        if (reqId !== qualidadeReqRef.current) return;
+        qualidadeSemFiltroRef.current = base;
+        setQualEquipOpcoes(base.equipamentosOpcoes ?? []);
+        const valid = new Set((base.equipamentosOpcoes ?? []).map((eq) => eq.codEquipamento));
+        const selecionados = qualEquipamentosFiltro?.filter((cod) => valid.has(cod)) ?? [];
+        setQualEquipSelected((prev) => new Set([...prev].filter((cod) => valid.has(cod))));
+        const qualidade = selecionados.length
+          ? await api.indicadoresColheitaQualidade({ dataInicio, dataFim, codTipoEquipamento: qualTipo, codEquipamentos: selecionados })
+          : base;
+        if (reqId !== qualidadeReqRef.current) return;
+        setQualidadeData(qualidade);
+        setQualidadeConsultada(true);
+        qualFilterKeyRef.current = qualFilterKey;
+        setQualidadeConsultToken((token) => token + 1);
+        return;
+      }
       const [result, relatorioDiario] = await Promise.all([
         api.indicadoresColheitaProducao({
           dataInicio,
@@ -284,7 +306,7 @@ export function IndicadoresColheitaProducao({
     } finally {
       setLoadingPeriod(false);
     }
-  }, [applyQualidadeEquipFilter, dataInicio, dataFim, defaults.from, qualEquipamentosFiltro, qualFilterKey, subAba]);
+  }, [applyQualidadeEquipFilter, dataInicio, dataFim, defaults.from, qualEquipamentosFiltro, qualFilterKey, qualidadeView, subAba]);
 
   const loadDesempenho = useCallback(async (vista: DesempenhoView) => {
     if (vista === "periodos-equipamento" || vista === "motivos") return;
@@ -550,9 +572,9 @@ export function IndicadoresColheitaProducao({
               dataFim={dataFim}
               consultarToken={qualidadeConsultToken}
             />
-          ) : periodData?.qualidade ? (
+          ) : qualidadeData ? (
             <QualidadeColheitaSection
-              data={periodData.qualidade}
+              data={qualidadeData}
               filtroDisabled={loadingPeriod || loadingQualidade}
             />
           ) : (
