@@ -317,6 +317,10 @@ function resolveCampo(
   return "Sem campo";
 }
 
+export function paradaPertenceAoLocal(campoFiltro: string | null, fazendaFiltro: number | null, campo: string, fazenda: number | null) {
+  return (!campoFiltro || campo === campoFiltro) && (fazendaFiltro == null || fazenda === fazendaFiltro);
+}
+
 export async function carregarOpcoesIrrigacao(): Promise<IrrigacaoOpcoes> {
   return withOracle(async (conn) => {
     const fazendasResult = await conn.execute(
@@ -826,12 +830,33 @@ export async function gerarIndicadoresIrrigacao(filtros: {
       const paradasResult = await conn.execute(
         `SELECT TRIM(NVL(m.descricao, 'Motivo ' || TO_CHAR(a.cod_motivo))) AS motivo,
                 a.cod_insumo AS cod_equipamento,
+                i.cod_fazenda,
+                i.cod_talhao,
+                i.zona,
+                (SELECT ra.descricao
+                   FROM agricola.historico_fazenda hf
+                   JOIN agricola.regiao_agricola ra ON ra.cod_regiaoagricola = hf.cod_regiaoagricola
+                  WHERE hf.cod_fazenda = i.cod_fazenda
+                    AND TRUNC(hf.data_inicio) <= TRUNC(b.data_apontamento)
+                    AND (hf.data_fim IS NULL OR TRUNC(hf.data_fim) >= TRUNC(b.data_apontamento))
+                  ORDER BY hf.data_inicio DESC
+                  FETCH FIRST 1 ROW ONLY) AS campo_regiao,
                 a.inicio,
                 a.termino
            FROM agricola.irrigacaomotivoparada a
            INNER JOIN agricola.apontamento b
-              ON a.ano_apontamento = b.ano_apontamento
+              ON a.cod_grupoempresa = b.cod_grupoempresa
+             AND a.cod_empresa = b.cod_empresa
+             AND a.cod_filial = b.cod_filial
+             AND a.ano_apontamento = b.ano_apontamento
              AND a.nr_apontamento = b.nr_apontamento
+           LEFT JOIN agricola.irrigacaoapontitem i
+              ON i.cod_grupoempresa = a.cod_grupoempresa
+             AND i.cod_empresa = a.cod_empresa
+             AND i.cod_filial = a.cod_filial
+             AND i.ano_apontamento = a.ano_apontamento
+             AND i.nr_apontamento = a.nr_apontamento
+             AND i.item_apontamento = a.item_apontamento
            LEFT JOIN laboratorio.motivo m
              ON m.cod_grupoempresa = a.cod_grupoempresa
             AND m.cod_empresa = a.cod_empresa
@@ -850,6 +875,10 @@ export async function gerarIndicadoresIrrigacao(filtros: {
       for (const raw of (paradasResult.rows ?? []) as Record<string, unknown>[]) {
         const motivo = oracleText(raw, "motivo", "MOTIVO") || "Sem motivo";
         const codEq = oracleNumber(raw, "cod_equipamento", "COD_EQUIPAMENTO");
+        const codFaz = oracleNumber(raw, "cod_fazenda", "COD_FAZENDA");
+        const codTal = oracleNumber(raw, "cod_talhao", "COD_TALHAO");
+        const zona = oracleNumber(raw, "zona", "ZONA");
+        const campo = resolveCampo(codFaz, codTal, zona, oracleText(raw, "campo_regiao", "CAMPO_REGIAO"), campoMap, zonaCampo);
         const horas = hoursSpan(
           oracleText(raw, "inicio", "INICIO"),
           oracleText(raw, "termino", "TERMINO"),
@@ -860,6 +889,7 @@ export async function gerarIndicadoresIrrigacao(filtros: {
         if (isMotivoHorarioPico(motivo)) continue;
         if (!equipMatchesFiltro(codEq)) continue;
         if (!equipMatchesTipo(codEq)) continue;
+        if (!paradaPertenceAoLocal(campoFiltro, codFazenda, campo, codFaz)) continue;
         motivoHoras.set(motivo, (motivoHoras.get(motivo) ?? 0) + horas);
         if (codEq != null) {
           equipHoras.set(codEq, (equipHoras.get(codEq) ?? 0) + horas);
