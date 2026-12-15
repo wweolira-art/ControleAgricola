@@ -179,7 +179,7 @@ export function IndicadorCttBoard({ data }: { data: IndicadoresColheitaProducaoD
 
   return (
     <div className="indicador-ctt-stack" ref={quadrosRef}>
-      <p className="lead">Litros por hora: abastecimento no período dividido pela diferença entre a primeira e a última leitura válida do horímetro no mesmo período. Sem duas leituras ordenadas ou com leitura final menor ou igual à inicial, o indicador fica indisponível.</p>
+      <p className="lead">Litros por hora: litros abastecidos no período divididos pela soma das horas rodadas registradas nos abastecimentos.</p>
       {frentes.map((frente, index) => (
         <QuadroCtt
           key={frente.key}

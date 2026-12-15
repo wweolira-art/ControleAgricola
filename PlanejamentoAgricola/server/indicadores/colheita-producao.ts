@@ -51,7 +51,6 @@ import {
 } from "../../src/lib/horas-operacao.js";
 import { addIsoDays, calcularCapacidadeColhedoras, decomporNaoAtingimentoMeta } from "../../src/lib/capacidade-colhedoras.js";
 import { COD_MATERIAIS_OLEO_HIDRAULICO } from "../../src/lib/consumo-oleo-hidraulico.js";
-import { calcularHorasHorimetro, type LeituraHorimetro } from "./ctt-horimetro.js";
 import { equipamentosCttComTag } from "./ctt-tags.js";
 
 const TIPO_COLHEDORA = 81;
@@ -776,36 +775,6 @@ function tonColhedoraPorDia(
 }
 
 type AbastecimentoDia = { litros: number; kmhs: number; valor: number; litrosPosto: number; kmhsPosto: number };
-
-async function loadHorimetrosCtt(dataInicio: string, dataFim: string) {
-  return withOracle(async (conn) => {
-    const result = await conn.execute(`
-      SELECT a.cod_equipamento, TO_CHAR(a.dtabastecimento, 'YYYY-MM-DD') dia, a.hora, a.km_hs leitura, 'automotivo' origem, 0 trator
-        FROM automotivo.abastecimento a
-       WHERE TRUNC(a.dtabastecimento) BETWEEN TO_DATE(:dataInicio, 'YYYY-MM-DD') AND TO_DATE(:dataFim, 'YYYY-MM-DD')
-      UNION ALL
-      SELECT p.cod_equipamento, TO_CHAR(p.data, 'YYYY-MM-DD') dia, p.hora_ini hora, p.km_ho leitura, 'posto' origem,
-             CASE WHEN EXISTS (SELECT 1 FROM automotivo.historico_tipoequipamento ht
-              WHERE ht.cod_equipamento = p.cod_equipamento AND ht.cod_tipoequipamento = 93
-                AND TRUNC(ht.data_inicio) <= TRUNC(p.data)
-                AND (ht.data_fim IS NULL OR TRUNC(ht.data_fim) >= TRUNC(p.data))) THEN 1 ELSE 0 END trator
-        FROM posto.abastecimento p
-       WHERE TRUNC(p.data) BETWEEN TO_DATE(:dataInicio, 'YYYY-MM-DD') AND TO_DATE(:dataFim, 'YYYY-MM-DD')
-    `, { dataInicio, dataFim });
-    const todas = new Map<number, LeituraHorimetro[]>(), postoTrator = new Map<number, LeituraHorimetro[]>();
-    for (const raw of (result.rows ?? []) as Record<string, unknown>[]) {
-      const cod = oracleNumber(raw, "cod_equipamento", "COD_EQUIPAMENTO");
-      const valor = oracleNumber(raw, "leitura", "LEITURA");
-      if (cod == null || valor == null || valor <= 0) continue;
-      const origem = oracleText(raw, "origem", "ORIGEM") === "posto" ? "posto" : "automotivo";
-      const linha: LeituraHorimetro = { codEquipamento: cod, dia: oracleText(raw, "dia", "DIA"), hora: oracleText(raw, "hora", "HORA") || "", leitura: valor, origem };
-      todas.set(cod, [...(todas.get(cod) ?? []), linha]);
-      if (origem === "posto" && oracleNumber(raw, "trator", "TRATOR") === 1) postoTrator.set(cod, [...(postoTrator.get(cod) ?? []), linha]);
-    }
-    const calcular = (map: Map<number, LeituraHorimetro[]>) => new Map([...map].map(([cod, rows]) => [cod, calcularHorasHorimetro(rows)]));
-    return { todas: calcular(todas), postoTrator: calcular(postoTrator) };
-  });
-}
 
 async function loadAbastecimento(dataInicio: string, dataFim: string, somenteTipo93 = false,
   diario?: Map<string, AbastecimentoDia>) {
@@ -1869,7 +1838,6 @@ export async function gerarIndicadoresColheitaProducao(filtros: {
       2,
     );
   const dispPorEquip = dispHoras.porEquip;
-  const horimetrosCtt = vistaCtt && dataInicio && dataFim ? await loadHorimetrosCtt(dataInicio, dataFim) : null;
   const vigenciasTagPorEquip = new Map<number, PeriodoVigenciaEquip[]>();
   for (const tag of equipamentoTags) {
     const periodos = vigenciasTagPorEquip.get(tag.codEquipamento) ?? [];
@@ -2371,18 +2339,6 @@ export async function gerarIndicadoresColheitaProducao(filtros: {
         tableKind,
         mergeDispHorasEquipamentos(tableKind === "trator" && vistaCtt ? dispCttBasePorEquip : dispPorEquip, cods),
       );
-      if (horimetrosCtt && (tableKind === "colhedora" || tableKind === "trator")) {
-        const base = tableKind === "trator" ? abastecimentoTrator : abastecimento;
-        const leituras = tableKind === "trator" ? horimetrosCtt.postoTrator : horimetrosCtt.todas;
-        const abastecidos = cods.filter((cod) => (tableKind === "trator" ? base.get(cod)?.litrosPosto ?? 0 : base.get(cod)?.litros ?? 0) > 0);
-        const valores = abastecidos.map((cod) => leituras.get(cod));
-        const horasPeriodo = valores.length && valores.every((v) => v != null && v > 0)
-          ? money(valores.reduce<number>((s, v) => s + (v ?? 0), 0)) : 0;
-        if (tableKind === "trator") linha.kmhsPosto = horasPeriodo;
-        else linha.kmhsAbastecimento = horasPeriodo;
-        const litros = tableKind === "trator" ? linha.litrosPosto : linha.litrosCombustivel;
-        linha.ltHr = horasPeriodo > 0 ? money(litros / horasPeriodo) : null;
-      }
       const implementosVinculados = tableKind === "trator"
         ? conjuntosAutomotivos.filter((vinculo) => cods.includes(vinculo.codTrator) || vinculo.codTrator === e.cod)
         : [];
