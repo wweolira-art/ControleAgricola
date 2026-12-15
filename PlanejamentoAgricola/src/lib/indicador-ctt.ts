@@ -263,12 +263,10 @@ function totalTaxa(id: CttIndicadorId, maquinas: CttMaquina[]) {
     return horas > 0 ? round(sum((row) => row.pesoTon) / horas, 2) : null;
   }
   if (id === "dieselHr") {
-    const horasAbastecimento = sum((row) => row.horasAbastecimento ?? 0);
-    if (horasAbastecimento > 0) {
-      return round(sum((row) => row.litrosAbastecimento ?? 0) / horasAbastecimento, 2);
-    }
-    const horas = sum((row) => row.horasMotor);
-    return horas > 0 ? round(sum((row) => row.litros) / horas, 2) : null;
+    const comHoras = maquinas.filter((row) => (row.horasAbastecimento ?? 0) > 0);
+    const horasAbastecimento = comHoras.reduce((total, row) => total + (row.horasAbastecimento ?? 0), 0);
+    const litros = comHoras.reduce((total, row) => total + (row.litrosAbastecimento ?? 0), 0);
+    return horasAbastecimento > 0 ? round(litros / horasAbastecimento, 2) : null;
   }
   if (id === "dieselTon") {
     const peso = sum((row) => row.pesoTon);

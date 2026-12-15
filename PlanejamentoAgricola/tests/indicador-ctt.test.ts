@@ -105,6 +105,16 @@ test("consumo de diesel do trator usa litros e horas do abastecimento", () => {
   assert.equal(resumo.media, 6.78);
 });
 
+test("total de litros por hora ignora equipamentos sem horímetro válido", () => {
+  const def = INDICADORES_CTT_TRATOR.find((item) => item.id === "dieselHr")!;
+  const valido = { ...maquina(0), litrosAbastecimento: 100, horasAbastecimento: 10, valores: { dieselHr: 10 } };
+  const semLeitura = { ...maquina(0), litrosAbastecimento: 1000, horasAbastecimento: 0, valores: { dieselHr: null } };
+  const resumo = resumirIndicadorCtt(def, [valido, semLeitura]);
+  assert.equal(resumo.total, 10);
+  assert.equal(resumo.media, 10);
+  assert.equal(resumirIndicadorCtt(def, [semLeitura]).total, null);
+});
+
 test("metas diárias de volume acompanham os dias do filtro", () => {
   const elevador = INDICADORES_CTT.find((item) => item.id === "hrsElevador");
   const toneladas = INDICADORES_CTT.find((item) => item.id === "tonDia");
