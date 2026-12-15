@@ -1,7 +1,7 @@
 import { db } from "../db.js";
 import { oracleNumber, withOracle } from "../oracle.js";
 import { periodoBiometria } from "../../src/lib/periodo-biometria.js";
-import { resumirEspacamento, type EspacamentoBiometria } from "../../src/lib/biometria-espacamento.js";
+import { identificarEspacamentoPeloCalculo, type EspacamentoBiometria } from "../../src/lib/biometria-espacamento.js";
 
 const BASE_URL =
   "https://g58645a2c384a96-bd1.adb.sa-saopaulo-1.oraclecloudapps.com/ords/admin";
@@ -435,8 +435,6 @@ export async function gerarAnaliseBiometrica(inicio?: string, fim?: string): Pro
     ponto: string;
     pontoDescricao: string;
     values: Record<string, number[]>;
-    tiposLinha: Array<string | null | undefined>;
-    tiposLinhaTch: Array<string | null | undefined>;
   };
 
   const drafts = new Map<string, Draft>();
@@ -487,12 +485,8 @@ export async function gerarAnaliseBiometrica(inicio?: string, fim?: string): Pro
         ponto,
         pontoDescricao: row.cod_ponto == null ? "Sem ponto" : `${row.cod_ponto}º ponto`,
         values: {},
-        tiposLinha: [],
-        tiposLinhaTch: [],
       };
     (pointDraft.values[metric] ??= []).push(valor);
-    pointDraft.tiposLinha.push(row.tipo_linha);
-    if (metric === "tch") pointDraft.tiposLinhaTch.push(row.tipo_linha);
     if (!pointDraft.variedade && row.variedade?.trim()) pointDraft.variedade = row.variedade.trim();
     pointDrafts.set(pointKey, pointDraft);
   }
@@ -531,7 +525,11 @@ export async function gerarAnaliseBiometrica(inicio?: string, fim?: string): Pro
       variedade: draft.variedade,
       ponto: draft.ponto,
       pontoDescricao: draft.pontoDescricao,
-      espacamento: resumirEspacamento(draft.tiposLinhaTch.length ? draft.tiposLinhaTch : draft.tiposLinha),
+      espacamento: identificarEspacamentoPeloCalculo({
+        canaPorMetro: draft.values.canaPorMetro ?? [],
+        pesoPorCana: draft.values.pesoPorCana ?? [],
+        tch: draft.values.tch ?? [],
+      }),
       tamanhoCana: avg(draft.values.tamanhoCana ?? []),
       canaPorMetro: avg(draft.values.canaPorMetro ?? []),
       tamanhoEntrenos: avg(draft.values.tamanhoEntrenos ?? []),

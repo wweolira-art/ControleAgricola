@@ -957,7 +957,7 @@ export function IndicadoresAnaliseBiometrica() {
                       <td className="num">{fmt(row.pesoPorCana)}</td>
                       <td className="num">{fmt(row.diametro)}</td>
                       <td className="num"><strong>{fmt(row.tch)}</strong></td>
-                      <td>{row.espacamento === "simples" ? "Simples" : row.espacamento === "dupla" ? "Duplo" : row.espacamento === "divergente" ? "Divergente" : "Não informado"}</td>
+                      <td title="Identificado pela comparação do TCH com os cálculos de linha simples e dupla">{row.espacamento === "simples" ? "Simples" : row.espacamento === "dupla" ? "Duplo" : row.espacamento === "divergente" ? "Divergente" : "Não identificado"}</td>
                       {podeEditar ? <td className="bio-edit-cell no-print"><button type="button" className="bio-edit-btn" title="Editar ponto biométrico" aria-label={`Editar ponto ${row.pontoDescricao}`} disabled={deletingPointId === row.id} onClick={() => { setEditingPoint(row); setEditDraft(draftFromPoint(row)); }}>✎</button><button type="button" className="bio-delete-btn" title="Excluir ponto biométrico" aria-label={`Excluir ponto ${row.pontoDescricao}`} disabled={deletingPointId === row.id} onClick={() => void excluirPonto(row)}>{deletingPointId === row.id ? "…" : "×"}</button></td> : null}
                     </tr>
                   ))}
