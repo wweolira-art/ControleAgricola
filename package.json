@@ -9,6 +9,7 @@
     "sync:preco-raio": "npm run sync:preco-raio --prefix PlanejamentoAgricola",
     "sync:horas-maquina": "npm run sync:horas-maquina --prefix PlanejamentoAgricola",
     "sync:fazenda-usina": "npm run sync:fazenda-usina --prefix PlanejamentoAgricola",
-    "sync:parada-colheita": "npm run sync:parada-colheita --prefix PlanejamentoAgricola"
+    "sync:parada-colheita": "npm run sync:parada-colheita --prefix PlanejamentoAgricola",
+    "sync:usuarios": "npm run sync:usuarios --prefix PlanejamentoAgricola"
   }
 }

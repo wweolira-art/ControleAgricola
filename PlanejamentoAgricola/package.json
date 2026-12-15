@@ -18,6 +18,7 @@
     "sync:fazenda-usina": "tsx scripts/sincronizar-fazenda-usina.ts",
     "sync:parada-colheita": "tsx scripts/sincronizar-parada-colheita.ts",
     "sync:entrada-cana-maquina": "tsx scripts/sincronizar-entrada-cana-maquina.ts",
+    "sync:usuarios": "tsx scripts/sincronizar-usuarios-ords.ts",
     "import:compactacao-ords": "tsx scripts/importar-compactacao-ords.ts",
     "preview": "vite preview",
     "desktop:install": "powershell -ExecutionPolicy Bypass -File scripts/windows/install-servico.ps1",

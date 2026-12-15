@@ -1,8 +1,8 @@
 import { createHash, createHmac, timingSafeEqual } from "crypto";
 import { PERMISSION_ADMIN } from "./permissions.js";
+import { db } from "./db.js";
 import { getUserPermissions } from "./user-permissions.js";
 import { verifyPasswordHash } from "./password-verification.js";
-import { persistUsuarioUpdate } from "./usuario-update.js";
 
 export type AuthUser = {
   id: number;
@@ -24,6 +24,40 @@ type OrdsUsuario = {
   links?: { rel: string; href: string }[];
 };
 
+type LocalUsuario = Omit<OrdsUsuario, "links">;
+
+function ensureLocalUsersTable() {
+  db.exec(`CREATE TABLE IF NOT EXISTS usuarios_local (
+    id_usuario INTEGER PRIMARY KEY,
+    cod_funcionario INTEGER,
+    perfil INTEGER,
+    nome TEXT NOT NULL,
+    email TEXT NOT NULL COLLATE NOCASE,
+    senha_hash TEXT NOT NULL,
+    ativo INTEGER NOT NULL DEFAULT 1,
+    data_cadastro TEXT,
+    data_ultimo_login TEXT,
+    sincronizado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE INDEX IF NOT EXISTS idx_usuarios_local_email ON usuarios_local(email COLLATE NOCASE);
+  CREATE INDEX IF NOT EXISTS idx_usuarios_local_funcionario ON usuarios_local(cod_funcionario);`);
+}
+
+function localUsuarioPorEmail(email: string) {
+  ensureLocalUsersTable();
+  return db.prepare("SELECT * FROM usuarios_local WHERE email = ? COLLATE NOCASE ORDER BY id_usuario DESC LIMIT 1").get(email.trim()) as LocalUsuario | undefined;
+}
+
+function localUsuarioPorFuncionario(codigo: number) {
+  ensureLocalUsersTable();
+  return db.prepare("SELECT * FROM usuarios_local WHERE cod_funcionario = ? ORDER BY id_usuario DESC LIMIT 1").get(codigo) as LocalUsuario | undefined;
+}
+
+function localUsuarioPorId(id: number) {
+  ensureLocalUsersTable();
+  return db.prepare("SELECT * FROM usuarios_local WHERE id_usuario = ?").get(id) as LocalUsuario | undefined;
+}
+
 function nowIso() {
   return new Date().toISOString();
 }
@@ -32,31 +66,6 @@ function nowIso() {
 function defaultUsuarioPerfil() {
   const configured = Number(process.env.ORDS_USUARIO_PERFIL_PADRAO ?? 7);
   return Number.isSafeInteger(configured) && configured > 0 ? configured : 7;
-}
-
-function buildUsuarioBody(
-  user: Pick<OrdsUsuario, "nome" | "email" | "senha_hash" | "ativo"> & {
-    id_usuario?: number;
-    cod_funcionario?: number | null;
-    perfil?: number | null;
-    data_cadastro?: string | null;
-    data_ultimo_login?: string | null;
-  },
-  options?: { isCreate?: boolean },
-) {
-  const body: Record<string, unknown> = {
-    nome: user.nome,
-    cod_funcionario: user.cod_funcionario ?? null,
-    email: user.email,
-    senha_hash: user.senha_hash,
-    ativo: user.ativo ? 1 : 0,
-    data_cadastro: user.data_cadastro ?? (options?.isCreate ? nowIso() : null),
-    data_ultimo_login: user.data_ultimo_login ?? null,
-  };
-  if (options?.isCreate) body.perfil = user.perfil ?? defaultUsuarioPerfil();
-  else if (user.perfil != null) body.perfil = user.perfil;
-  if (user.id_usuario != null) body.id_usuario = user.id_usuario;
-  return body;
 }
 
 function usuarioCollectionUrl() {
@@ -150,36 +159,50 @@ async function fetchOrdUsers(): Promise<OrdsUsuario[]> {
   throw new Error("A API de usuários excedeu o limite de páginas consultadas.");
 }
 
-/**
- * A coleção ORDS de usuários não possui geração automática para ID_USUARIO.
- * Como esse campo é obrigatório na tabela ADMIN.USUARIO_API, o próprio
- * servidor escolhe o próximo identificador disponível antes de criar o
- * cadastro. O cálculo é feito a partir da coleção atual, sem expor a API ao
- * navegador.
- */
-async function nextUsuarioId() {
+/** Importa os cadastros ORDS para o SQLite, preservando o hash original da senha. */
+export async function sincronizarUsuariosOrds() {
   const rows = await fetchOrdUsers();
-  const largest = rows.reduce((current, row) => {
-    const id = Number(row.id_usuario);
-    return Number.isSafeInteger(id) && id > current ? id : current;
-  }, 0);
-  if (largest >= Number.MAX_SAFE_INTEGER) {
-    throw new Error("Não foi possível gerar um identificador para o usuário.");
-  }
-  return largest + 1;
-}
-
-async function fetchUsuarioById(id: number): Promise<OrdsUsuario | null> {
-  const response = await fetch(`${usuarioCollectionUrl()}${id}`, { headers: { Accept: "application/json" }, cache: "no-store" });
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`API de usuários retornou ${response.status}: ${await readOrdsError(response)}`);
-  return await response.json() as OrdsUsuario;
+  ensureLocalUsersTable();
+  const upsert = db.prepare(`INSERT INTO usuarios_local
+    (id_usuario, cod_funcionario, perfil, nome, email, senha_hash, ativo, data_cadastro, data_ultimo_login, sincronizado_em)
+    VALUES (@id_usuario, @cod_funcionario, @perfil, @nome, @email, @senha_hash, @ativo, @data_cadastro, @data_ultimo_login, CURRENT_TIMESTAMP)
+    ON CONFLICT(id_usuario) DO UPDATE SET
+      cod_funcionario=excluded.cod_funcionario, perfil=excluded.perfil, nome=excluded.nome,
+      email=excluded.email, senha_hash=excluded.senha_hash, ativo=excluded.ativo,
+      data_cadastro=excluded.data_cadastro, data_ultimo_login=excluded.data_ultimo_login,
+      sincronizado_em=CURRENT_TIMESTAMP`);
+  const transaction = db.transaction((users: OrdsUsuario[]) => {
+    let importados = 0;
+    for (const user of users) {
+      const id = Number(user.id_usuario);
+      const nome = String(user.nome ?? "").trim();
+      const email = String(user.email ?? "").trim().toLowerCase();
+      const senhaHash = String(user.senha_hash ?? "").trim();
+      if (!Number.isSafeInteger(id) || id <= 0 || !nome || !email || !senhaHash) continue;
+      const ativo = user.ativo === true || user.ativo === 1 || String(user.ativo).trim().toLowerCase() === "true";
+      upsert.run({
+        id_usuario: id,
+        cod_funcionario: user.cod_funcionario == null ? null : Number(user.cod_funcionario),
+        perfil: user.perfil == null ? null : Number(user.perfil),
+        nome,
+        email,
+        senha_hash: senhaHash,
+        ativo: ativo ? 1 : 0,
+        data_cadastro: user.data_cadastro ?? null,
+        data_ultimo_login: user.data_ultimo_login ?? null,
+      });
+      importados += 1;
+    }
+    return importados;
+  });
+  const importados = transaction(rows);
+  return { importados, registrosOrds: rows.length };
 }
 
 export async function adminUserEmail(id: number): Promise<string> {
-  const user = await fetchUsuarioById(id);
+  const user = localUsuarioPorId(id);
   const email = user?.email?.trim().toLowerCase();
-  if (!email) throw new Error("Usuário não encontrado para consultar as permissões do AgroBi.");
+  if (!email) throw new Error("Usuário não encontrado no cadastro local.");
   return email;
 }
 
@@ -198,7 +221,8 @@ export type AdminUserRow = {
 };
 
 export async function listAdminUsers(): Promise<AdminUserRow[]> {
-  const rows = await fetchOrdUsers();
+  ensureLocalUsersTable();
+  const rows = db.prepare("SELECT * FROM usuarios_local ORDER BY nome COLLATE NOCASE").all() as LocalUsuario[];
   return rows
     .map((row) => ({
       id: row.id_usuario,
@@ -229,42 +253,21 @@ export async function createAdminUser(input: {
   if (password.length < 6) {
     throw new Error("A senha deve ter pelo menos 6 caracteres.");
   }
-  const existingFuncionario = codFuncionario == null ? null : await fetchUsuarioByEmployeeCode(codFuncionario);
+  ensureLocalUsersTable();
+  const existingFuncionario = codFuncionario == null ? null : localUsuarioPorFuncionario(codFuncionario);
   if (existingFuncionario) throw new Error("Já existe um usuário para este código de funcionário.");
-  const existing = await fetchUsuarioByEmail(email);
+  const existing = localUsuarioPorEmail(email);
   if (existing) throw new Error(suppliedEmail ? "Já existe um usuário com este e-mail." : "Já existe um usuário para este código de funcionário.");
-
-  const idUsuario = await nextUsuarioId();
-
-  const res = await fetch(usuarioCollectionUrl(), {
-    method: "POST",
-    headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify(
-      buildUsuarioBody(
-        {
-          id_usuario: idUsuario,
-          cod_funcionario: codFuncionario,
-          nome,
-          email,
-          senha_hash: hashPassword(password),
-          ativo: input.ativo === false ? 0 : 1,
-        },
-        { isCreate: true },
-      ),
-    ),
-  });
-  if (!res.ok) {
-    throw new Error(`Não foi possível criar o usuário: ${await readOrdsError(res)}`);
-  }
-  const created = (await res.json()) as OrdsUsuario;
-  const id = created.id_usuario ?? (await fetchUsuarioByEmail(email))?.id_usuario;
-  if (!id) throw new Error("Usuário criado, mas não foi possível obter o ID.");
+  const id = Number((db.prepare("SELECT COALESCE(MAX(id_usuario), 0) + 1 AS id FROM usuarios_local").get() as { id: number }).id);
+  const ativo = input.ativo === false ? 0 : 1;
+  db.prepare(`INSERT INTO usuarios_local (id_usuario, cod_funcionario, perfil, nome, email, senha_hash, ativo, data_cadastro, data_ultimo_login)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`).run(id, codFuncionario, defaultUsuarioPerfil(), nome, email, hashPassword(password), ativo, nowIso());
   return {
     id,
-    codFuncionario: created.cod_funcionario ?? codFuncionario,
-    nome: created.nome ?? nome,
-    email: created.email ?? email,
-    ativo: input.ativo !== false,
+    codFuncionario,
+    nome,
+    email,
+    ativo: Boolean(ativo),
     permissions: getUserPermissions(id),
   } satisfies AdminUserRow;
 }
@@ -273,7 +276,7 @@ export async function updateAdminUser(
   id: number,
   input: { codFuncionario?: number | null; nome?: string; email?: string; password?: string; ativo?: boolean },
 ) {
-  const user = await fetchUsuarioById(id);
+  const user = localUsuarioPorId(id);
   if (!user) throw new Error("Usuário não encontrado.");
 
   const nome = input.nome?.trim() || user.nome;
@@ -288,20 +291,17 @@ export async function updateAdminUser(
   }
 
   if (codFuncionario !== null && codFuncionario !== user.cod_funcionario) {
-    const existing = await fetchUsuarioByEmployeeCode(codFuncionario);
+    const existing = localUsuarioPorFuncionario(codFuncionario);
     if (existing && existing.id_usuario !== id) throw new Error("Já existe um usuário para este código de funcionário.");
   }
-  const self = user.links?.find((link) => link.rel === "self")?.href;
-  const target = self ?? `${usuarioCollectionUrl()}${id}`;
-  const saved = await persistUsuarioUpdate(target, user, buildUsuarioBody({
-    id_usuario: id, cod_funcionario: codFuncionario, nome, email, senha_hash: nextHash,
-    ativo: ativo ? 1 : 0, data_cadastro: user.data_cadastro ?? nowIso(),
-    data_ultimo_login: user.data_ultimo_login ?? null,
-  }));
+  const existingEmail = localUsuarioPorEmail(email);
+  if (existingEmail && existingEmail.id_usuario !== id) throw new Error("Já existe um usuário com este e-mail.");
+  db.prepare(`UPDATE usuarios_local SET cod_funcionario=?, nome=?, email=?, senha_hash=?, ativo=? WHERE id_usuario=?`)
+    .run(codFuncionario, nome, email, nextHash, ativo ? 1 : 0, id);
 
   return {
     id,
-    codFuncionario: saved.cod_funcionario ?? null,
+    codFuncionario,
     nome,
     email,
     ativo,
@@ -315,7 +315,7 @@ export async function verifyStoredPassword(email: string, password: string) {
     const ok = safeEqualText(password, localAdmin.password);
     return { ok, reason: ok ? null : "Senha incorreta." };
   }
-  const user = await fetchUsuarioByEmail(email.trim());
+  const user = localUsuarioPorEmail(email);
   if (!user) return { ok: false as const, reason: "Usuário não encontrado." };
   if (!user.ativo || user.ativo === 0) return { ok: false as const, reason: "Usuário inativo." };
   const ok = await verifyPasswordHash(password, user.senha_hash);
@@ -336,39 +336,6 @@ async function readOrdsError(res: Response) {
     return data.message || data.error || text.slice(0, 200);
   } catch {
     return text.slice(0, 200) || `HTTP ${res.status}`;
-  }
-}
-
-async function fetchUsuarioByEmail(email: string): Promise<OrdsUsuario | null> {
-  const normalized = email.trim().toLowerCase();
-  if (!normalized) return null;
-  const url = `${usuarioCollectionUrl()}?q=${encodeURIComponent(JSON.stringify({ email: normalized }))}`;
-  const res = await fetch(url, { headers: { Accept: "application/json" } });
-  if (!res.ok) {
-    throw new Error(`API de usuários retornou ${res.status}: ${await readOrdsError(res)}`);
-  }
-  const data = (await res.json()) as { items?: OrdsUsuario[] };
-  const hit = (data.items ?? []).find((row) => String(row.email ?? "").trim().toLowerCase() === normalized);
-  return hit ?? null;
-}
-
-async function fetchUsuarioByEmployeeCode(codFuncionario: number): Promise<OrdsUsuario | null> {
-  const url = `${usuarioCollectionUrl()}?q=${encodeURIComponent(JSON.stringify({ cod_funcionario: codFuncionario }))}`;
-  const res = await fetch(url, { headers: { Accept: "application/json" } });
-  if (!res.ok) throw new Error(`API de usuários retornou ${res.status}: ${await readOrdsError(res)}`);
-  const data = (await res.json()) as { items?: OrdsUsuario[] };
-  return (data.items ?? []).find((row) => Number(row.cod_funcionario) === codFuncionario) ?? null;
-}
-
-async function touchLastLogin(user: OrdsUsuario) {
-  try {
-    const current = await fetchUsuarioById(user.id_usuario);
-    if (!current) return;
-    const self = current.links?.find((link) => link.rel === "self")?.href;
-    const target = self ?? `${usuarioCollectionUrl()}${current.id_usuario}`;
-    await persistUsuarioUpdate(target, current, { data_ultimo_login: nowIso() });
-  } catch {
-    /* não bloqueia o login */
   }
 }
 
@@ -393,8 +360,8 @@ export async function loginWithCredentials(identifier: string, password: string)
 
   const code = Number(trimmedIdentifier);
   const user = Number.isSafeInteger(code) && code > 0
-    ? await fetchUsuarioByEmployeeCode(code)
-    : await fetchUsuarioByEmail(trimmedIdentifier);
+    ? localUsuarioPorFuncionario(code)
+    : localUsuarioPorEmail(trimmedIdentifier);
   if (!user) {
     throw new Error("E-mail ou senha incorretos.");
   }
@@ -406,7 +373,7 @@ export async function loginWithCredentials(identifier: string, password: string)
     throw new Error("E-mail ou senha incorretos.");
   }
 
-  void touchLastLogin(user);
+  db.prepare("UPDATE usuarios_local SET data_ultimo_login = ? WHERE id_usuario = ?").run(nowIso(), user.id_usuario);
 
   return withUserPermissions({
     id: user.id_usuario,
