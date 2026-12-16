@@ -524,6 +524,8 @@ export function IndicadoresAnaliseBiometrica() {
         plugins: {
           legend: { display: false },
           tooltip: {
+            titleFont: { size: 13, weight: "bold" },
+            bodyFont: { size: 12 },
             callbacks: {
               label: (item) => {
                 const row = rows[item.dataIndex];
@@ -544,10 +546,13 @@ export function IndicadoresAnaliseBiometrica() {
             color: "#fff",
             textShadowColor: "rgba(0,0,0,.45)",
             textShadowBlur: 3,
-            font: { weight: "bold" },
+            font: { weight: "bold", size: 12 },
           },
         },
-        scales: { x: { beginAtZero: true, grid: { color: "rgba(32,54,42,.12)" } }, y: { grid: { display: false } } },
+        scales: {
+          x: { beginAtZero: true, grid: { color: "rgba(32,54,42,.12)" }, ticks: { color: "#405447", font: { size: 12 } } },
+          y: { grid: { display: false }, ticks: { color: "#20362a", font: { size: 12, weight: "bold" } } },
+        },
       },
     };
   }, [filtered]);
@@ -565,6 +570,8 @@ export function IndicadoresAnaliseBiometrica() {
         plugins: {
           legend: { display: false },
           tooltip: {
+            titleFont: { size: 13, weight: "bold" },
+            bodyFont: { size: 12 },
             callbacks: {
               title: (items) => {
                 const index = items[0]?.dataIndex ?? 0;
@@ -584,7 +591,7 @@ export function IndicadoresAnaliseBiometrica() {
                 align: "right",
                 formatter: (v) => `${fmt(Number(v), 1)} t/ha`,
                 color: "#1c2e24",
-                font: { weight: "bold" },
+                font: { weight: "bold", size: 12 },
               },
               area: {
                 anchor: "start",
@@ -597,14 +604,18 @@ export function IndicadoresAnaliseBiometrica() {
                 color: "#fff",
                 textShadowColor: "rgba(0,0,0,.45)",
                 textShadowBlur: 3,
-                font: { weight: "bold", size: 10 },
+                font: { weight: "bold", size: 12 },
               },
             },
           },
         },
         scales: {
-          x: { beginAtZero: true, grid: { color: "rgba(32,54,42,.12)" } },
-          y: { grid: { display: false }, title: { display: true, text: "Talhões", color: "#234130", font: { weight: "bold" } } },
+          x: { beginAtZero: true, grid: { color: "rgba(32,54,42,.12)" }, ticks: { color: "#405447", font: { size: 12 } } },
+          y: {
+            grid: { display: false },
+            ticks: { autoSkip: false, color: "#20362a", padding: 6, font: { size: 12, weight: "bold" } },
+            title: { display: true, text: "Talhões", color: "#234130", font: { weight: "bold", size: 13 } },
+          },
         },
       },
     };
@@ -865,7 +876,11 @@ export function IndicadoresAnaliseBiometrica() {
                   </button>
                 ))}
               </div>
-              {talhaoConfig ? <canvas ref={talhaoRef} /> : <p className="lead">Selecione uma fazenda ou consulte registros com TCH.</p>}
+              {talhaoConfig ? (
+                <div className="bio-talhao-chart" style={{ position: "relative", height: Math.max(340, (talhaoConfig.data.labels?.length ?? 0) * 36 + 80) }}>
+                  <canvas ref={talhaoRef} />
+                </div>
+              ) : <p className="lead">Selecione uma fazenda ou consulte registros com TCH.</p>}
             </ChartCard>
             <ChartCard
               title="Mapa de TCH por talhão"

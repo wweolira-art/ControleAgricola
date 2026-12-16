@@ -16478,6 +16478,11 @@ html[data-theme="dark"] .gm-root .gm-metas-btn.active {
   height: 260px !important;
 }
 
+.bio-chart-card .bio-talhao-chart canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
 .bio-fazenda-card {
   display: flex;
   flex-direction: column;
