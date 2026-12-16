@@ -16478,6 +16478,16 @@ html[data-theme="dark"] .gm-root .gm-metas-btn.active {
   height: 260px !important;
 }
 
+.bio-chart-scroll {
+  width: 100%;
+  max-height: 420px;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
 .bio-chart-card .bio-talhao-chart canvas {
   width: 100% !important;
   height: 100% !important;
@@ -16491,7 +16501,7 @@ html[data-theme="dark"] .gm-root .gm-metas-btn.active {
 
 .bio-fazenda-chart {
   position: relative;
-  flex: 1;
+  flex: 0 0 auto;
   min-width: 0;
 }
 
@@ -16711,7 +16721,8 @@ html[data-theme="dark"] .gm-root .gm-metas-btn.active {
 
   .bio-root,
   .bio-root .bio-table-section,
-  .bio-root .bio-table-wrap {
+  .bio-root .bio-table-wrap,
+  .bio-root .bio-chart-scroll {
     height: auto !important;
     max-height: none !important;
     overflow: visible !important;

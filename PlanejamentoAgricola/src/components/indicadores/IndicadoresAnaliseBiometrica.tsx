@@ -851,8 +851,10 @@ export function IndicadoresAnaliseBiometrica() {
               info="Calcula o TCH da fazenda por média ponderada pela área dos talhões: para cada talhão, TCH médio do talhão × área do talhão; depois soma os resultados e divide pela soma das áreas. Se a área do talhão não estiver disponível, usa média simples como fallback."
             >
               {fazendaConfig ? (
-                <div className="bio-fazenda-chart" style={{ minHeight: Math.max(260, (fazendaConfig.data.labels?.length ?? 0) * 20 + 34) }}>
-                  <canvas ref={fazendaRef} />
+                <div className="bio-chart-scroll">
+                  <div className="bio-fazenda-chart" style={{ height: Math.max(260, (fazendaConfig.data.labels?.length ?? 0) * 34 + 40) }}>
+                    <canvas ref={fazendaRef} />
+                  </div>
                 </div>
               ) : <p className="lead">Sem dados de TCH.</p>}
             </ChartCard>
@@ -877,8 +879,10 @@ export function IndicadoresAnaliseBiometrica() {
                 ))}
               </div>
               {talhaoConfig ? (
-                <div className="bio-talhao-chart" style={{ position: "relative", height: Math.max(340, (talhaoConfig.data.labels?.length ?? 0) * 36 + 80) }}>
-                  <canvas ref={talhaoRef} />
+                <div className="bio-chart-scroll">
+                  <div className="bio-talhao-chart" style={{ position: "relative", height: Math.max(340, (talhaoConfig.data.labels?.length ?? 0) * 36 + 80) }}>
+                    <canvas ref={talhaoRef} />
+                  </div>
                 </div>
               ) : <p className="lead">Selecione uma fazenda ou consulte registros com TCH.</p>}
             </ChartCard>
@@ -893,8 +897,10 @@ export function IndicadoresAnaliseBiometrica() {
               info="Compara o TCH médio de cada variedade ponderado pela área: calcula a média das análises de cada talhão e pondera pela área do talhão. Talhões sem área são excluídos quando há área disponível; se nenhum tiver área, usa a média simples dos talhões. Respeita os filtros da aba."
             >
               {variedadesConfig ? (
-                <div className="bio-variedades-chart" style={{ position: "relative", height: Math.max(280, (variedadesConfig.data.labels?.length ?? 0) * 36 + 60), flexShrink: 0 }}>
-                  <canvas ref={variedadesRef} role="img" aria-label="Comparativo do TCH médio por variedade" />
+                <div className="bio-chart-scroll">
+                  <div className="bio-variedades-chart" style={{ position: "relative", height: Math.max(280, (variedadesConfig.data.labels?.length ?? 0) * 36 + 60), flexShrink: 0 }}>
+                    <canvas ref={variedadesRef} role="img" aria-label="Comparativo do TCH médio por variedade" />
+                  </div>
                 </div>
               ) : <p className="lead">Sem variedades com TCH no período e filtros selecionados.</p>}
             </ChartCard>
