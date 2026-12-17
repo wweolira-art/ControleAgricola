@@ -294,6 +294,7 @@ function LineChart({
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        animation: false,
         layout: { padding: { top: 22, right: 8, left: 4, bottom: 4 } },
         plugins: {
           legend: {
@@ -318,6 +319,9 @@ function LineChart({
             clip: false,
             clamp: false,
             display: (ctx) => {
+              // Em períodos longos, desenhar um rótulo por dia deixa o
+              // gráfico pesado e sobreposto. Os valores continuam no tooltip.
+              if (labels.length > 60 && ctx.dataIndex % Math.ceil(labels.length / 60) !== 0) return false;
               const spec = series[ctx.datasetIndex];
               const label = String(ctx.dataset.label ?? "");
               if (/meta/i.test(label)) return false;
@@ -344,7 +348,7 @@ function LineChart({
         scales: {
           x: {
             grid: { display: false },
-            ticks: { color: "#5b6b7c", font: { size: 10 }, maxRotation: 0 },
+            ticks: { color: "#5b6b7c", font: { size: 10 }, maxRotation: 0, maxTicksLimit: 30 },
           },
           y: {
             beginAtZero: true,

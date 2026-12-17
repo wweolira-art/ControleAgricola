@@ -1,9 +1,9 @@
 // Classificação explícita por objeto de origem, definida para o relatório de rateio.
 export const OBJETOS_MAO_OBRA = new Set([
-  24, 383, 199, 35, 94, 211, 30, 378, 84, 294,
+  24, 383, 199, 35, 94, 211, 30, 378, 84,
   37, 9, 4, 6, 58, 19, 32, 134, 112, 109, 297,
 ]);
-export const OBJETOS_INSUMOS = new Set([45, 29, 2, 56, 49, 34]);
+export const OBJETOS_INSUMOS = new Set([45, 29, 2, 56, 49, 34, 294]);
 
 /** Identifica objetos operacionais explícitos; descrições ambíguas usam o empenho. */
 export function grupoObjetoOperacional(descricao) {

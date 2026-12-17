@@ -2524,6 +2524,37 @@ export async function gerarIndicadoresColheitaProducao(filtros: {
       };
     });
 
+  // A entrada usa as tabelas e as séries de produção acima. As séries de
+  // horas detalhadas abaixo pertencem à visão de horas e podem multiplicar
+  // milhares de registros por equipamento e dia em consultas longas.
+  if (vistaEntrada) {
+    return {
+      filtros: { dataInicio, dataFim, refDate: refDate.toISOString().slice(0, 10), dias, diasColheitaColhedora },
+      resumo: {
+        categorias: resumo,
+        kpiCards,
+        truncadoEntrada: Boolean(entradaMaquina.resumo.truncado || entradaCaminhao.resumo.truncado),
+        truncadoHoras: horas.resumo.truncado,
+      },
+      frentes,
+      disponibilidadeDiaria: disponibilidadeComTon,
+      desempenhoDiario,
+      producaoDiariaPorEquipamento,
+      producaoDiariaPorCategoria: [...producaoDiariaPorCategoria.values()],
+      horasOperacaoDiaria: [],
+      horasOperacaoDiariaPorEquipamento: [],
+      horasOperacaoPorEquipamento: [],
+      horasOperacaoDiariaTrator: [],
+      horasOperacaoDiariaPorEquipamentoTrator: [],
+      horasOperacaoPorEquipamentoTrator: [],
+      tabelas,
+      consumoAnalitico: [],
+      producaoConsumoFazendas: [],
+      qualidade,
+      motivosParada,
+    };
+  }
+
   const collectIds = (items: EquipCtx[]) => {
     const ids = new Set<number>();
     for (const item of items) {
