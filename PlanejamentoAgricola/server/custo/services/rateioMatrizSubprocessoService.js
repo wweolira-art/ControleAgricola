@@ -214,9 +214,9 @@ function isIrrigacaoDestino(linha) {
   return linha.destProcesso === 4;
 }
 
-/** Custo próprio do processo de irrigação, identificado na origem. */
+/** Custos originados na irrigação ou rateados para o processo de irrigação. */
 function isCustoIrrigacao(linha) {
-  return linha.origProcesso === 4;
+  return linha.origProcesso === 4 || linha.destProcesso === 4;
 }
 
 function estagiosVazios() {
@@ -308,7 +308,7 @@ function metaAdm(label = 'Administrativo') {
 }
 
 function classificarLinha(linha) {
-  // A origem no processo 4 prevalece sobre as regras de máquina e mão de obra.
+  // A origem ou o destino no processo 4 prevalece sobre máquina e mão de obra.
   if (isCustoIrrigacao(linha)) return metaIrrigacao();
   // A linha Fertilizantes é definida pelo empenho 243, independentemente do
   // objeto de custo de origem. Não usar texto genérico de "adubação", pois o
