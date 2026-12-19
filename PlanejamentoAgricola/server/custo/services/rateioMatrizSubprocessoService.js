@@ -214,9 +214,9 @@ function isIrrigacaoDestino(linha) {
   return linha.destProcesso === 4;
 }
 
-/** Custos originados na irrigação ou rateados para o processo de irrigação. */
+/** Custo próprio da irrigação, identificado pela origem no processo 4. */
 function isCustoIrrigacao(linha) {
-  return linha.origProcesso === 4 || linha.destProcesso === 4;
+  return linha.origProcesso === 4;
 }
 
 function estagiosVazios() {
@@ -308,7 +308,7 @@ function metaAdm(label = 'Administrativo') {
 }
 
 function classificarLinha(linha) {
-  // A origem ou o destino no processo 4 prevalece sobre máquina e mão de obra.
+  // A origem no processo 4 prevalece sobre máquina e mão de obra.
   if (isCustoIrrigacao(linha)) return metaIrrigacao();
   // A linha Fertilizantes é definida pelo empenho 243, independentemente do
   // objeto de custo de origem. Não usar texto genérico de "adubação", pois o
@@ -1079,7 +1079,7 @@ async function calcularMatrizSubprocesso(filtros, incluirEstagios, somenteEstagi
       colunas:
         'Preparo 1/1, plantio 1/2, tratos planta 1/3, colheita de mudas (1/1 semente/muda), manutenção de soqueira proc 2; sistema de colheita proc 3 separado; Formação na matriz inclui também os custos destinados à irrigação',
       irrigacao:
-        'Custos com origem ou destino proc 4 ficam na linha Irrigação/Fertirrigação. Na matriz, os destinados ao proc 4 compõem Formação; no Estágio de produção, Irrigação permanece separada',
+        'Na matriz, a linha Irrigação/Fertirrigação considera exclusivamente a origem no processo 4. Custos recebidos de outros processos mantêm sua classificação de origem',
       maquina:
         'Equip. automotivo/industrial (grupo_item 4/5), transportes de terceiros (18), aluguel de máquinas, manutenção (20), materiais/consumo (21), combustíveis (25), energia fora irrigação (23) e demais aluguéis operacionais (17)',
       insumos: 'Empenho grupo 24 (produtos e insumos) — uma linha por empenho',
