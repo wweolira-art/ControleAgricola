@@ -880,7 +880,10 @@ export function IndicadoresAnaliseBiometrica() {
             <Kpi label="Talhões analisados" value={fmtInt(kpis.talhoes)} />
           </div>
 
-          <OperacoesBiometria rows={filtered} inicio={inicio} fim={fim} revisao={data.atualizadoEm}>
+          <OperacoesBiometria rows={filtered} inicio={inicio} fim={fim} revisao={data.atualizadoEm}
+            fazendas={data.fazendas.filter(f => !fazendasSelecionadas.length || fazendasSelecionadas.includes(f.codigo)).map(f => f.codigo)}
+            talhao={talhao}
+            restringirAmostra={Boolean(variedade || idade || campo || busca.trim())}>
           <div className="bio-grid">
             <ChartCard
               title="TCH por Fazenda"

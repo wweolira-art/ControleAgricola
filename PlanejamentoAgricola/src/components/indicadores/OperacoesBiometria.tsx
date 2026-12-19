@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { api, type AnaliseBiometricaRegistro } from "../../api";
 import "./operacoesBiometria.css";
+import { laminaAcumulada, type Agua } from "../../lib/laminaBiometria";
 
 type Lote = { FAZENDA:number; TALHAO:number };
-type Agua = Lote & { AREA:number; VOLUME:number|null; HECTARES:number|null };
 type Chuva = { FAZENDA:number; DIA:string; MM:number };
 type Solo = Lote & { DIA:string; SOMA:number; N:number };
 type Produto = Lote & { DIA:string; OPERACAO:string; PRODUTO:string; UNIDADE:string; HECTARES:number; QUANTIDADE:number|null };
-type Props = { rows:AnaliseBiometricaRegistro[]; inicio:string; fim:string; revisao:string };
+type Props = { rows:AnaliseBiometricaRegistro[]; inicio:string; fim:string; revisao:string;
+  fazendas:string[]; talhao:string; restringirAmostra:boolean };
 const chave = (r:Lote) => Number(r.FAZENDA)+":"+Number(r.TALHAO);
 const num = (n?:number|null) => n==null || !Number.isFinite(n) ? "—" : n.toLocaleString("pt-BR",{maximumFractionDigits:2});
 const data = (s:string) => s.split("-").reverse().join("/");
@@ -54,28 +55,31 @@ export function OperacoesBiometria(props:React.PropsWithChildren<Props>) {
   }
   const dias=[...porDia].map(([dia,mm])=>({dia,mm:mm.reduce((s,n)=>s+n,0)/mm.length,n:mm.length}));
   const pico=Math.max(1,...dias.map(d=>d.mm));
-  const irrig=new Map(agua.itens.map(r=>[chave(r),r]));
+  const selecionadas = new Set(props.fazendas.map(Number));
+  const apontamentos = agua.itens.filter(r =>
+    selecionadas.has(+r.FAZENDA) &&
+    (!props.talhao || Number(props.talhao) === +r.TALHAO) &&
+    (!props.restringirAmostra || lotes.has(chave(r))));
+  const irrig = new Map(apontamentos.map(r => [chave(r), laminaAcumulada([r])]));
+  const {area:ha, mm} = laminaAcumulada(apontamentos);
   const medidas=new Map(solo.itens.map(r=>[chave(r),r]));
-  let ha=0,volume=0,base=0,soma=0,n=0;
+  let soma=0,n=0;
   const linhas=[...lotes].map(([k,r])=>{
     const a=irrig.get(k), s=medidas.get(k);
-    const area=a?.HECTARES || r.areaHa || 0;
-    ha+=a?.AREA??0;
-    if (a?.VOLUME!=null && area>0) {volume+=a.VOLUME; base+=area;}
     if (s) {soma+=s.SOMA;n+=s.N;}
     return <tr key={k}><td>{r.fazendaLabel}</td><td>{r.talhao}</td><td>{num(r.tch)}</td>
-      <td>{num(a?.VOLUME!=null && area>0 ? a.VOLUME/area:null)}</td><td>{num(a?.AREA)}</td>
+      <td>{num(a?.mm)}</td><td>{num(a?.area || null)}</td>
       <td>{num(totais.get(+r.fazenda))}</td><td>{s?data(s.DIA):"—"}</td><td>{num(s?s.SOMA/s.N:null)}</td></tr>;
   });
   const aplicacoes=produtos.itens.filter(r=>lotes.has(chave(r)));
   const cards=[
-    ["Lâmina acumulada",base?num(volume/base)+" mm":"—",agua.aviso||"Ponderada pela área dos talhões irrigados"],
+    ["Lâmina acumulada",mm!=null?num(mm)+" mm/ha":"—",agua.aviso||"Volume ÷ área aplicada ÷ 10 nas fazendas da biometria"],
     ["Área irrigada acumulada",irrig.size && ha?num(ha)+" ha":"—",agua.aviso||"Inclui reaplicações"],
     ["Precipitação acumulada",dias.length?num(dias.reduce((v,d)=>v+d.mm,0))+" mm":"—",chuva.aviso||"Soma das médias diárias das fazendas com leitura"],
     ["Compactação média",n?num(soma/n)+" kPa":"—",solo.aviso||"Última avaliação de cada talhão até a data final"],
   ];
   return <>
-    {lotes.size > 0 && <div className="bio-kpis" aria-label="Água, solo e manejo">{cards.map(([nome,valor,nota])=><article className="bio-kpi" key={nome}>
+    {(lotes.size > 0 || ha > 0) && <div className="bio-kpis" aria-label="Água, solo e manejo">{cards.map(([nome,valor,nota])=><article className="bio-kpi" key={nome}>
       <span>{nome}</span><strong>{valor}</strong><small>{nota}</small></article>)}</div>}
     {props.children}
     {lotes.size > 0 && <section className="bio-operacoes">

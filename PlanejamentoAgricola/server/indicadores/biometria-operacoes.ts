@@ -4,9 +4,9 @@ import { ultimaCompactacao } from "../../src/lib/compactacaoSolo.js";
 
 const periodo = (col: string) => `${col} >= TO_DATE(:inicio,'YYYY-MM-DD') AND ${col} < TO_DATE(:fim,'YYYY-MM-DD')+1`;
 export const consultasBiometria = {
-  irrigacao: `SELECT cod_fazenda fazenda,cod_talhao talhao,SUM(area) area,
-    SUM(area*lamina_aplicada) volume, MAX(area_talhao) hectares
-    FROM agricola.vw_apontamentoirrigacao WHERE ${periodo("data")} AND area>0
+  irrigacao: `SELECT cod_fazenda fazenda,cod_talhao talhao,
+    SUM(NVL(area,0)) area, SUM(NVL(area,0)*NVL(mt_cubicos,0)) volume
+    FROM agricola.vw_apontamentoirrigacao WHERE ${periodo("data")} AND cod_equipamento IS NOT NULL
     GROUP BY cod_fazenda,cod_talhao`,
   chuva: `SELECT fazenda,TO_CHAR(dia,'YYYY-MM-DD') dia,AVG(mm) mm FROM (
     SELECT l.cod_fazenda fazenda,TRUNC(m.data_coleta) dia,m.cod_grupoempresa,m.cod_empresa,
