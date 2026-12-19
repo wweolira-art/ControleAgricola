@@ -451,7 +451,7 @@ export function EstagiosProducao({
 }
 
 export function RateioMatrizRha({ data, printMeta }: Props) {
-  const adicionais = new Set(["colheita", "irrigacao", "administrativo", "arrendamento"]);
+  const adicionais = new Set(["colheita", "administrativo", "arrendamento"]);
   const separar = (outros: boolean): CustoMatrizSubprocessoData => {
     const colunas = data.colunas.filter((coluna) => adicionais.has(coluna.key) === outros);
     const chaves = new Set(colunas.map((coluna) => coluna.key));
@@ -577,6 +577,9 @@ function RateioTabela({ data, printMeta, titulo }: Props & { titulo: string }) {
                   className={`matriz-col-head ${COL_CLASS[col.key] ?? ""}`}
                 >
                   {col.label}
+                  <small style={{ display: "block" }}>
+                    {new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(col.hectareas)} ha
+                  </small>
                 </th>
               ))}
             </tr>
@@ -625,7 +628,8 @@ function RateioTabela({ data, printMeta, titulo }: Props & { titulo: string }) {
                       const hasValue = isTotal || Math.abs(cell?.valor ?? 0) > 0.005;
                       const mainValue = fmtRha(cell?.rHa);
                       return [
-                        <td key={`${row.chave}-${col.key}-v`} className={`num ${COL_CLASS[col.key] ?? ""}`}>
+                        <td key={`${row.chave}-${col.key}-v`} className={`num ${COL_CLASS[col.key] ?? ""}`}
+                          title={`Valor ${formatBRL(cell?.valor ?? 0)} · Área ${col.hectareas} ha`}>
                           {hasValue ? mainValue : "—"}
                         </td>,
                         <td key={`${row.chave}-${col.key}-p`} className={`num ${COL_CLASS[col.key] ?? ""}`}>
