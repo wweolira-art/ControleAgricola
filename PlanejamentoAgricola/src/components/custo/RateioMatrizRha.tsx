@@ -461,6 +461,8 @@ export function RateioMatrizRha({ data, printMeta }: Props) {
       colunas,
       origens,
       linhas: data.linhas.filter((linha) => linha.tipo === "total"
+        || (linha.chave === "irrigacao" && !outros && Object.entries(linha.celulas)
+          .some(([chave, celula]) => chave !== "formacao" && Math.abs(celula?.valor ?? 0) > 0.0001))
         || (linha.chave.startsWith("ins-241-classe-") && data.linhas.some((pai) =>
           pai.chave === "ins-241" && colunas.some((coluna) => Math.abs(pai.celulas[coluna.key]?.valor ?? 0) > 0.0001)))
         || colunas.some((coluna) => Math.abs(linha.celulas[coluna.key]?.valor ?? 0) > 0.0001)
@@ -613,6 +615,14 @@ function RateioTabela({ data, printMeta, titulo }: Props & { titulo: string }) {
                       style={{ paddingLeft: 8 + (row.indent ?? 0) * 16 }}
                     >
                       {row.chave === "ins-241" ? <strong>{row.label}</strong> : row.label}
+                      {row.chave === "irrigacao" && colunas.some((col) => col.key === "preparo") && (
+                        <strong title="Soma do processo em todos os destinos, incluindo Irrigação"
+                          style={{ marginLeft: 8, whiteSpace: "nowrap" }}>
+                          Total do processo {formatBRL(Object.entries(row.celulas)
+                            .filter(([chave]) => chave !== "formacao")
+                            .reduce((soma, [, celula]) => soma + (celula?.valor ?? 0), 0))}
+                        </strong>
+                      )}
                       {data.origens?.length ? <button
                         type="button"
                         className="matriz-origem-abrir no-print"
