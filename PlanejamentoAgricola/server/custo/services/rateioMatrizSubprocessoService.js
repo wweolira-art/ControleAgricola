@@ -85,7 +85,6 @@ export const COLUNAS_SUBPROCESSO = [
     sheetName: COLUNAS_SHEET.tratos_soca,
   },
   { key: 'colheita', label: 'Sistema de colheita', haKey: 'colheita' },
-  { key: 'irrigacao', label: 'Irrigação', haKey: 'irrigacao' },
   { key: 'administrativo', label: 'Administrativo', haKey: 'administrativo' },
   { key: 'arrendamento', label: 'Arrendamento', haKey: 'arrendamento' },
 ];
@@ -109,6 +108,7 @@ const COLUNAS_FORMACAO_PARTES = [
   'plantio',
   'tratos_planta',
   'colheita_mudas',
+  'irrigacao',
 ];
 
 const SECOES = [
@@ -436,7 +436,7 @@ export async function unidadesPorColuna(filtros = {}, { irrigacao = true, buscar
         sheetName,
         sheetTitle: sheet?.title,
         label: 'automotivo.itens_apontamento · op. 41 (área)',
-        nota: 'Formação = preparo + plantio + tratos planta + colheita de mudas; R$/ha usa a mesma área da op. 41',
+        nota: 'Na matriz, Formação inclui preparo, plantio, tratos planta, colheita de mudas e custos destinados à irrigação; R$/ha usa a área da op. 41',
       });
     } else if (col.key === 'tratos_soca') {
       units = rhaHa.soca || 0;
@@ -1077,9 +1077,9 @@ async function calcularMatrizSubprocesso(filtros, incluirEstagios, somenteEstagi
     },
     logica: {
       colunas:
-        'Preparo 1/1, plantio 1/2, tratos planta 1/3, colheita de mudas (1/1 semente/muda), manutenção de soqueira proc 2; sistema de colheita proc 3 separado; formação = soma preparo + plantio + tratos planta + colheita de mudas',
+        'Preparo 1/1, plantio 1/2, tratos planta 1/3, colheita de mudas (1/1 semente/muda), manutenção de soqueira proc 2; sistema de colheita proc 3 separado; Formação na matriz inclui também os custos destinados à irrigação',
       irrigacao:
-        'Custos com origem ou destino proc 4 ficam no estágio Irrigação e não compõem Formação nem Manutenção de soqueira',
+        'Custos com origem ou destino proc 4 ficam na linha Irrigação/Fertirrigação. Na matriz, os destinados ao proc 4 compõem Formação; no Estágio de produção, Irrigação permanece separada',
       maquina:
         'Equip. automotivo/industrial (grupo_item 4/5), transportes de terceiros (18), aluguel de máquinas, manutenção (20), materiais/consumo (21), combustíveis (25), energia fora irrigação (23) e demais aluguéis operacionais (17)',
       insumos: 'Empenho grupo 24 (produtos e insumos) — uma linha por empenho',
@@ -1091,7 +1091,7 @@ async function calcularMatrizSubprocesso(filtros, incluirEstagios, somenteEstagi
       unidades:
         'Preparo, plantio, tratos planta e formação → área da op. 41 em automotivo.itens_apontamento; tratos soca → área do apontamento agrícola (M13, M56, M80, M342); CORTE SEMENTE permanece no Un realizado só para detalhe da colheita de mudas',
       formacao:
-        'Coluna calculada: preparo + plantio + tratos planta + colheita de mudas; R$/ha usa a área da op. 41',
+        'Na matriz, Formação soma preparo, plantio, tratos planta, colheita de mudas e custos destinados à irrigação; R$/ha usa a área de Formação',
     },
     resumo: {
       totalPool,
