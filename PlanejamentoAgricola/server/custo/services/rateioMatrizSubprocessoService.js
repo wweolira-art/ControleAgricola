@@ -217,6 +217,52 @@ function isCustoIrrigacao(linha) {
   return linha.origProcesso === 4;
 }
 
+/** Distribui o saldo do próprio processo 4 pelos destinos de cana já rateados. */
+function distribuirSaldoIrrigacao(linhas) {
+  const destinosValidos = new Set(['preparo', 'plantio', 'tratos_planta', 'tratos_soca']);
+  const pesos = new Map();
+  const chaves = (linha) => [
+    JSON.stringify([linha.origemObjeto, linha.codEmpenho, linha.codItemCusto]),
+    JSON.stringify([linha.origemObjeto]),
+    'processo-4',
+  ];
+  for (const linha of linhas) {
+    if (!isCustoIrrigacao(linha) || linha.destProcesso === 4) continue;
+    const coluna = colunaDestino(linha);
+    if (!destinosValidos.has(coluna)) continue;
+    for (const chave of chaves(linha)) {
+      if (!pesos.has(chave)) pesos.set(chave, new Map());
+      const grupo = pesos.get(chave);
+      const item = grupo.get(coluna) ?? { valor: 0, destino: linha };
+      item.valor += linha.valor;
+      grupo.set(coluna, item);
+    }
+  }
+  return linhas.flatMap((linha) => {
+    if (!isCustoIrrigacao(linha) || linha.destProcesso !== 4) return [linha];
+    let destinos = [];
+    for (const chave of chaves(linha)) {
+      destinos = [...(pesos.get(chave)?.entries() ?? [])].filter(([, item]) => item.valor > 0);
+      if (destinos.length) break;
+    }
+    const totalPeso = destinos.reduce((soma, [, item]) => soma + item.valor, 0);
+    if (!totalPeso) return [linha];
+    let saldo = linha.valor;
+    return destinos.map(([coluna, item], index) => {
+      const valor = index === destinos.length - 1 ? saldo : linha.valor * item.valor / totalPeso;
+      saldo -= valor;
+      return {
+        ...linha,
+        destinoObjeto: null,
+        destProcesso: item.destino.destProcesso,
+        destSubprocesso: item.destino.destSubprocesso,
+        destDescricao: `Rateio proporcional · ${coluna}`,
+        valor,
+      };
+    });
+  });
+}
+
 function estagiosVazios() {
   return {
     conservacao: 0,
@@ -693,9 +739,10 @@ export function montarMatriz(linhas, ha, tons, totalPool = 0) {
   };
 
   const diferenca = totalPool > 0.0001 ? totalPool - linhas.reduce((sum, lin) => sum + lin.valor, 0) : 0;
+  const linhasComSaldoDistribuido = distribuirSaldoIrrigacao(linhas);
   const linhasRateio = Math.abs(diferenca) > 0.005
-    ? [...linhas, { valor: diferenca, conciliacao: true, origemDescricao: 'Conciliação com o total do período' }]
-    : linhas;
+    ? [...linhasComSaldoDistribuido, { valor: diferenca, conciliacao: true, origemDescricao: 'Conciliação com o total do período' }]
+    : linhasComSaldoDistribuido;
   for (const lin of linhasRateio) {
     if (!(Math.abs(lin.valor) > 0.0001)) continue;
 
@@ -1077,7 +1124,7 @@ async function calcularMatrizSubprocesso(filtros, incluirEstagios, somenteEstagi
       colunas:
         'Preparo 1/1, plantio 1/2, tratos planta 1/3, colheita de mudas (1/1 semente/muda), manutenção de soqueira proc 2; sistema de colheita proc 3 separado; Formação na matriz soma preparo, plantio e tratos planta',
       irrigacao:
-        'Na matriz, a linha Irrigação/Fertirrigação considera exclusivamente a origem no processo 4. No Estágio de produção, Irrigação permanece separada',
+        'Na matriz, a linha Irrigação/Fertirrigação considera a origem no processo 4. O saldo no próprio processo é distribuído proporcionalmente aos rateios existentes para os destinos de cana no período',
       maquina:
         'Equip. automotivo/industrial (grupo_item 4/5), transportes de terceiros (18), aluguel de máquinas, manutenção (20), materiais/consumo (21), combustíveis (25), energia fora irrigação (23) e demais aluguéis operacionais (17)',
       insumos: 'Empenho grupo 24 (produtos e insumos) — uma linha por empenho',

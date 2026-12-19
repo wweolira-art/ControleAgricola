@@ -675,6 +675,12 @@ function RateioTabela({ data, printMeta, titulo }: Props & { titulo: string }) {
         </table>
       </div>
 
+      {data.linhas.some((linha) => linha.chave === "irrigacao") && (
+        <p className="muted" style={{ fontSize: 12 }}>
+          O saldo próprio da irrigação é distribuído proporcionalmente aos rateios existentes
+          para os destinos de cana no período, priorizando objeto, empenho e item.
+        </p>
+      )}
       {data.linhas.some((linha) => linha.chave === "ins-241") && (
         <p className="muted" style={{ fontSize: 12 }}>
           As classes de Defensivos são distribuídas proporcionalmente aos valores das requisições
