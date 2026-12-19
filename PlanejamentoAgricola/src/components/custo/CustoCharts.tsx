@@ -219,7 +219,7 @@ export function CustoCharts({ composicao, totalGeral, indicadores }: Props) {
   };
 
   return (
-    <div className="dashboard-grid">
+    <div className="dashboard-grid custo-charts-responsivos">
       <article className="chart-card chart-card-composicao no-print">
         <header className="chart-card-head">
           <h2>Composição do custo total</h2>

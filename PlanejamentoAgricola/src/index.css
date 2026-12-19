@@ -17920,3 +17920,41 @@ html[data-theme="dark"] .gm-root .gm-metas-btn.active {
 .gm-root .gm-tipo-edicao { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .gm-root .gm-tipo-edicao .btn { min-height: 26px; padding: 3px 7px; font-size: 0.75rem; }
 .gm-root .gm-tipo-edicao select { min-height: 28px; max-width: 130px; background: #fff; color: #173a67; border: 1px solid #aabbd0; border-radius: 4px; }
+
+/* Responsive canvas sizing for cost allocation charts. */
+.custo-charts-responsivos {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  min-width: 0;
+}
+.custo-charts-responsivos .chart-card {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  box-sizing: border-box;
+}
+.custo-charts-responsivos .chart-box {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+  height: clamp(260px, 30vw, 360px);
+  overflow: hidden;
+}
+.custo-charts-responsivos .chart-box canvas {
+  position: absolute;
+  inset: 0;
+  max-width: 100%;
+  max-height: 100%;
+}
+@media screen and (max-width: 960px) {
+  .custo-charts-responsivos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .custo-charts-responsivos .chart-box {
+    height: clamp(250px, 65vw, 360px);
+  }
+}
+@media print {
+  .custo-charts-responsivos .chart-box {
+    height: 320px;
+  }
+}
