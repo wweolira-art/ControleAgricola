@@ -20,7 +20,7 @@ export const consultasBiometria = {
     GROUP BY l.cod_fazenda,TRUNC(m.data_coleta),m.cod_grupoempresa,m.cod_empresa,m.cod_filial,m.cod_pontocoleta
     ) GROUP BY fazenda,dia ORDER BY dia`,
   produtos: `SELECT cod_fazenda fazenda,cod_talhao talhao,TO_CHAR(data,'YYYY-MM-DD') dia,
-    desc_operacao operacao,desc_insumo produto,cod_unidade unidade,
+    chavearea aplicacao,cod_insumo codigo,desc_operacao operacao,desc_insumo produto,cod_unidade unidade,
     COALESCE(NULLIF(areamaterial,0),area) hectares,utilizacao quantidade
     FROM agricola.vw_apontamento WHERE ${periodo("data")} AND tipoinsumo='M'
     AND REGEXP_LIKE(UPPER(desc_operacao),'ADUB|FERTILIZA|CALC.R|GESS|SOQUEIR|FOSFATAGEM')

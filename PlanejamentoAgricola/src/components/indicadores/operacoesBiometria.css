@@ -16,3 +16,26 @@
 .bio-chuva > div { flex: 1 0 48px; max-width: 84px; text-align: center; font-size: 13px; }
 .bio-chuva i { display: block; margin: 4px auto; background: #2381aa; width: 60%; border-radius: 3px 3px 0 0; }
 .bio-chuva span { display: block; border-top: 1px solid #b4ced9; padding-top: 5px; }
+
+.bio-insumos { background: white; color: #193829; font-size: 14px; }
+.bio-ins-linha { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
+.bio-insumos h3 { margin: 0; }
+.bio-insumos button { background: #20663e; color: white; border: none; border-radius: 7px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+.bio-insumos button:hover { background: #174c31; }
+.bio-ins-cards, .bio-ins-graficos { display: grid; gap: 12px; margin-top: 14px; }
+.bio-ins-cards { grid-template-columns: repeat(auto-fit,minmax(min(100%,210px),1fr)); margin-bottom: 8px; }
+.bio-ins-cards > div, .bio-ins-graficos > section { min-width: 0; border: 1px solid #d3e4d9; border-radius: 10px; padding: 14px; }
+.bio-ins-cards > div { background: #f4faf6; display: grid; gap: 5px; }
+.bio-ins-cards b { color: #14653c; font-size: 21px; }
+.bio-insumos :is(span,small) { color: #496354; font-size: 13px; }
+.bio-ins-graficos { grid-template-columns: repeat(auto-fit,minmax(min(100%,360px),1fr)); align-items: start; }
+.bio-ins-graficos h4 { margin: 0 0 10px; color: #183e2a; font-size: 16px; }
+.bio-ins-lista { overflow: auto; max-height: 320px; }
+.bio-ins-unidade { background: #edf6ef; color: #205738; font-size: 13px; padding: 6px 8px; font-weight: 700; position: sticky; top: 0; }
+.bio-ins-barra { padding: 10px 4px; cursor: help; overflow-wrap: anywhere; }
+.bio-ins-barra:is(:hover,:focus-visible) { background: #f6faf7; outline: 1px solid #8abb9b; outline-offset: -1px; }
+.bio-ins-barra b { color: #14653c; }
+.bio-ins-trilho { margin: 6px 0; background: #e6efe9; border-radius: 5px; }
+.bio-ins-trilho > div { height: 10px; background: #288153; border-radius: inherit; }
+.bio-ins-dica { position: fixed; z-index: 10000; pointer-events: none; box-sizing: border-box; width: min(360px,100vw - 16px); background: #103624; color: white; border-radius: 9px; padding: 12px; font-size: 13px; line-height: 1.45; box-shadow: 0 5px 18px #10291c33; }
+.bio-ins-dica > div { border-top: 1px solid #ffffff40; margin-top: 6px; padding-top: 6px; }

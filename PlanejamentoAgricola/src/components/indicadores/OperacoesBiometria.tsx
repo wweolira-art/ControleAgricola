@@ -1,3 +1,5 @@
+import { InsumosBiometria } from "./InsumosBiometria";
+import type { Produto } from "../../lib/insumosBiometria";
 import { useEffect, useState } from "react";
 import { api, type AnaliseBiometricaRegistro } from "../../api";
 import "./operacoesBiometria.css";
@@ -6,20 +8,11 @@ import { laminaAcumulada, type Agua } from "../../lib/laminaBiometria";
 type Lote = { FAZENDA:number; TALHAO:number };
 type Chuva = { FAZENDA:number; DIA:string; MM:number };
 type Solo = Lote & { DIA:string; SOMA:number; N:number };
-type Produto = Lote & { DIA:string; OPERACAO:string; PRODUTO:string; UNIDADE:string; HECTARES:number; QUANTIDADE:number|null };
 type Props = { rows:AnaliseBiometricaRegistro[]; inicio:string; fim:string; revisao:string;
   fazendas:string[]; talhao:string; restringirAmostra:boolean };
 const chave = (r:Lote) => Number(r.FAZENDA)+":"+Number(r.TALHAO);
 const num = (n?:number|null) => n==null || !Number.isFinite(n) ? "—" : n.toLocaleString("pt-BR",{maximumFractionDigits:2});
 const data = (s:string) => s.split("-").reverse().join("/");
-const grupos = ["Adubação","Aplicação de calcário","Aplicação de gesso","Tratamento de soqueira"];
-function grupo(r:Produto) {
-  if (/soqueir/i.test(r.OPERACAO)) return 3;
-  if (/calc.r/i.test(r.OPERACAO)) return 1;
-  if (/gess/i.test(r.OPERACAO)) return 2;
-  return 0;
-}
-
 function useFonte<T>(fonte:string,{inicio,fim,revisao}:Props) {
   const [estado,set] = useState<{itens:T[];aviso:string}>({itens:[],aviso:"Consultando…"});
   useEffect(()=>{
@@ -93,18 +86,8 @@ export function OperacoesBiometria(props:React.PropsWithChildren<Props>) {
       <small>Última biometria do período. A chuva é medida por fazenda. O traço indica ausência de dados.</small>
       <div className="bio-op-scroll"><table><thead><tr>{["Fazenda","Talhão","TCH (t/ha)","Lâmina (mm)","Irrigação (ha)","Chuva (mm)","Avaliação do solo","Média (kPa)"].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{linhas}</tbody></table></div>
     </article>
-    <article className="bio-table-section"><h3>Aplicação de insumos</h3>
-      {produtos.aviso || grupos.map((g,i)=>{
-        const itens=aplicacoes.filter(r=>grupo(r)===i);
-        return <details key={g} open={!!itens.length}><summary>{g} · {itens.length}</summary>
-          {!itens.length?<p>Sem aplicações no período.</p>:<div className="bio-op-scroll"><table>
-            <thead><tr>{["Produto","Fazenda","Talhão","Data","Dose por ha","Área (ha)","Operação"].map(x=><th key={x}>{x}</th>)}</tr></thead>
-            <tbody>{itens.map((r,j)=><tr key={j}><td>{r.PRODUTO}</td><td>{lotes.get(chave(r))?.fazendaLabel}</td><td>{r.TALHAO}</td>
-              <td>{data(r.DIA)}</td><td>{r.HECTARES>0 && r.QUANTIDADE!=null ? num(r.QUANTIDADE/r.HECTARES)+" "+(r.UNIDADE??"")+"/ha":"—"}</td>
-              <td>{num(r.HECTARES)}</td><td>{r.OPERACAO}</td></tr>)}</tbody>
-          </table></div>}</details>;
-      })}
-    </article>
+    <InsumosBiometria itens={aplicacoes} aviso={produtos.aviso}
+      fazenda={r => lotes.get(chave(r))?.fazendaLabel ?? String(r.FAZENDA)} />
     </section>}
   </>;
 }
