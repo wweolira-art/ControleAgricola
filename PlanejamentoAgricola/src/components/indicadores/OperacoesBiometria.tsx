@@ -188,7 +188,7 @@ export function OperacoesBiometria(props:React.PropsWithChildren<Props>) {
   return <>
     <div className="bio-kpis" aria-label="Indicadores da análise">{props.kpisIniciais}
       {lotes.size > 0 && <article className="bio-kpi">
-        <span>Área Aplicada</span><strong>{areaAplicada==null?"—":num(areaAplicada)+" ha"}</strong>
+        <span>Área irrigada</span><strong>{areaAplicada==null?"—":num(areaAplicada)+" ha"}</strong>
         <small>Irrigação acumulada · inclui reaplicações</small>
       </article>}
       {lotes.size > 0 && cards.map(([nome,valor,nota])=><article className="bio-kpi" key={nome}>
