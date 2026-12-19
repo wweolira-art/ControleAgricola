@@ -11,6 +11,16 @@ const meteorologia = `FROM agricola.lancamento_meteorologico m JOIN agricola.loc
       AND (l.data_termino IS NULL OR m.data_coleta<TRUNC(l.data_termino)+1)
     WHERE ${periodo("m.data_coleta")}`;
 export const consultasBiometria = {
+  "irrigacao-balanco": `SELECT cod_fazenda fazenda,cod_talhao talhao,
+    TO_CHAR(TRUNC(data),'YYYY-MM-DD') dia,
+    cod_grupoempresa||'|'||cod_empresa||'|'||cod_filial||'|'||chavearea id,
+    MAX(area) area, CASE WHEN COUNT(DISTINCT mt_cubicos)=1 THEN MAX(mt_cubicos) END volume,
+    COUNT(DISTINCT area) areas_distintas
+    FROM agricola.vw_apontamentoirrigacao
+    WHERE ${periodo("data")} AND cod_safra=:safra AND cod_fazenda IS NOT NULL
+      AND cod_talhao IS NOT NULL AND chavearea IS NOT NULL
+      AND NVL(apenas_parada,'N') <> 'S'
+    GROUP BY cod_fazenda,cod_talhao,TRUNC(data),cod_grupoempresa,cod_empresa,cod_filial,chavearea`,
   "irrigacao-status": `SELECT DISTINCT cod_fazenda fazenda,cod_talhao talhao
     FROM agricola.vw_apontamentoirrigacao
     WHERE ${periodo("data")} AND cod_safra=:safra AND cod_equipamento IS NOT NULL
@@ -18,12 +28,12 @@ export const consultasBiometria = {
       AND NVL(apenas_parada,'N') <> 'S' AND area > 0 AND mt_cubicos > 0`,
   irrigacao: `WITH sequencias AS (
     SELECT cod_grupoempresa,cod_empresa,cod_filial,ano,numero,item,cod_fazenda,cod_talhao,
-      chavearea,TRUNC(data) dia,cod_equipamento,MAX(area) area,MAX(area*mt_cubicos) volume
+      chavearea,TRUNC(data) dia,MIN(cod_equipamento) cod_equipamento,MAX(area) area,MAX(mt_cubicos) volume
     FROM agricola.vw_apontamentoirrigacao
     WHERE ${periodo("data")} AND cod_safra=:safra AND cod_equipamento IS NOT NULL
       AND NVL(apenas_parada,'N') <> 'S' AND area > 0 AND mt_cubicos > 0
     GROUP BY cod_grupoempresa,cod_empresa,cod_filial,ano,numero,item,cod_fazenda,cod_talhao,
-      chavearea,TRUNC(data),cod_equipamento
+      chavearea,TRUNC(data)
   ), operacoes AS (
     SELECT cod_fazenda,cod_talhao,ano,numero,item,MIN(dia) dia,MIN(cod_equipamento) equipamento,
       SUM(area) area,SUM(volume) volume
@@ -66,7 +76,7 @@ export async function operacoesBiometria(fonte: string, inicio: string, fim: str
     return ultimaCompactacao(pontos,geojson,fim);
   }
   if (!Object.hasOwn(consultasBiometria,fonte)) throw Object.assign(new Error("Fonte inválida."),{status:400});
-  if (fonte === "irrigacao" || fonte === "irrigacao-status") {
+  if (fonte === "irrigacao" || fonte === "irrigacao-status" || fonte === "irrigacao-balanco") {
     return withOracle(async conn => {
       const ano = Number(inicio.slice(0,4)) - (inicio.slice(5) < "09-01" ? 1 : 0);
       const codigo = await resolveOracleCodSafra(conn, safra || ano + "/" + (ano + 1));

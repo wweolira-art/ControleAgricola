@@ -2,7 +2,7 @@ import {campoNaData, type DiaCampo, type HistoricoCampo} from "./chuvaCampo";
 import type {MesAgua} from "./laminaBiometria";
 import {fases, type ConfigKc} from "./balancoHidrico";
 
-export type CicloCana = {FAZENDA:number; TALHAO:number; PLANTIO:string|null; ULTIMO_CORTE:string|null};
+export type CicloCana = {FAZENDA:number; TALHAO:number; PLANTIO:string|null; ULTIMO_CORTE:string|null; AREA?:number|null};
 export type MeteoDia = {fazenda:number; dia:string; fonte:string; eto:number|null; chuva:number|null};
 export type ModoMeteo = "historico" | "previsao";
 export const kcReferencia:Record<string,string> = {

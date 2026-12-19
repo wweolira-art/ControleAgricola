@@ -9,6 +9,7 @@ import { periodoIrrigacao, resumoIrrigacao, type Agua } from "../../lib/laminaBi
 import { IrrigacaoBiometria } from "./IrrigacaoBiometria";
 import { BalancoHidricoBiometria } from "./BalancoHidricoBiometria";
 import type { CicloCana } from "../../lib/balancoDiario";
+import type { IrrigacaoDia } from "../../lib/balancoTalhoes";
 import { chuvaPorFazenda, type DiaCampo, type HistoricoCampo } from "../../lib/chuvaCampo";
 import { useApp } from "../../store";
 import { datasSafraBiometria, safraBiometria } from "../../lib/periodo-biometria";
@@ -88,6 +89,7 @@ function PainelIrrigacao(props: Props & {
     </select>
   </label>;
   const agua = useFonte<Agua>("irrigacao",{...props,...periodo},safra);
+  const irrigacaoBalanco = useFonte<IrrigacaoDia>("irrigacao-balanco",{...props,...periodo},safra);
   const fora = periodo.inicio < props.inicioChuva || periodo.fim > props.fimChuva;
   const historico = useFonte<Chuva>("chuva",{...props,...periodo},undefined,fora);
   const chuva = fora ? historico : props.chuva;
@@ -145,13 +147,13 @@ function PainelIrrigacao(props: Props & {
   return <>
     <IrrigacaoBiometria resumo={resumo} aviso={agua.aviso} avisoChuva={chuva.aviso}
       periodo={periodo} filtroSafra={filtro} />
-    <BalancoHidricoBiometria key={armazenamento} armazenamento={armazenamento} meses={resumo.meses}
+    <BalancoHidricoBiometria key={armazenamento} armazenamento={armazenamento} irrigacoes={irrigacaoBalanco.itens}
       {...periodo} hoje={props.hoje} safra={safra}
       lotes={lotesChuva} ciclos={ciclo.safra===safra?ciclo.rows:[]} meteo={registros}
       historico={campoAtual?.historico ?? []} dias={campoAtual?.dias ?? []}
       avisoCampos={campoAtual?.aviso ?? "Consultando pluviômetros por Campo…"}
       avisoCiclo={ciclo.safra===safra?ciclo.aviso:"Consultando cadastro dos talhões…"}
-      aviso={agua.aviso} avisoEto={avisoMeteo}/>
+      aviso={irrigacaoBalanco.aviso} avisoEto={avisoMeteo}/>
   </>;
 }
 
