@@ -26,6 +26,7 @@ export function periodosChuva(hoje: string, modo: ModoChuva) {
 export function resumirChuva(itens: Chuva[], fazendas: Set<number>, inicio: string, fim: string, hoje: string, modo: ModoChuva = "safra") {
   const limites = periodosChuva(hoje, modo);
   const totais = new Map<number, number>();
+  const chuvaMensal = new Map<string, number>();
   const dias = new Map<string, {soma: number; n: number}>();
   for (const r of itens) {
     if (!fazendas.has(+r.FAZENDA)) continue;
@@ -44,7 +45,11 @@ export function resumirChuva(itens: Chuva[], fazendas: Set<number>, inicio: stri
   let somaAnterior: number | null = null, somaAtual: number | null = null;
   for (const [data, dia] of dias) {
     const mm = dia.soma / dia.n;
-    if (data >= inicio && data <= fim) periodo = (periodo ?? 0) + mm;
+    if (data >= inicio && data <= fim) {
+      periodo = (periodo ?? 0) + mm;
+      const mes = data.slice(0,7);
+      chuvaMensal.set(mes, (chuvaMensal.get(mes) ?? 0) + mm);
+    }
     if (data < limites.inicioAnterior || data > hoje) continue;
     const mes = indiceMes(data, modo);
     const serie = data >= limites.inicioAtual ? atual : anterior;
@@ -52,5 +57,5 @@ export function resumirChuva(itens: Chuva[], fazendas: Set<number>, inicio: stri
     if (data >= limites.inicioAtual) somaAtual = (somaAtual ?? 0) + mm;
     else if (data <= limites.corteAnterior) somaAnterior = (somaAnterior ?? 0) + mm;
   }
-  return { totais, periodo, ...limites, anterior, atual, somaAnterior, somaAtual };
+  return { totais, periodo, chuvaMensal, ...limites, anterior, atual, somaAnterior, somaAtual };
 }

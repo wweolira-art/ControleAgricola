@@ -558,7 +558,7 @@ export function registerIndicadoresRoutes(app: Express) {
   });
   app.get("/api/indicadores/analise-biometrica/operacoes", async (req,res) => {
     try {
-      res.json(await operacoesBiometria(queryStr(req,"fonte") ?? "",queryStr(req,"inicio") ?? "",queryStr(req,"fim") ?? ""));
+      res.json(await operacoesBiometria(queryStr(req,"fonte") ?? "",queryStr(req,"inicio") ?? "",queryStr(req,"fim") ?? "", queryStr(req,"safra") ?? undefined));
     } catch (e) { sendError(res,e); }
   });
   app.get("/api/indicadores/analise-biometrica", async (req, res) => {

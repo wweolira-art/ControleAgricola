@@ -881,9 +881,7 @@ export function IndicadoresAnaliseBiometrica() {
           </div>
 
           <OperacoesBiometria rows={filtered} inicio={inicio} fim={fim} revisao={data.atualizadoEm}
-            fazendas={data.fazendas.filter(f => !fazendasSelecionadas.length || fazendasSelecionadas.includes(f.codigo)).map(f => f.codigo)}
-            talhao={talhao}
-            restringirAmostra={Boolean(variedade || idade || campo || busca.trim())}>
+            safra={safra?.code}>
           <div className="bio-grid">
             <ChartCard
               title="TCH por Fazenda"

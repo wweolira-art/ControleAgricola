@@ -1,13 +1,29 @@
 import { withOracle } from "../oracle.js";
+import { resolveOracleCodSafra } from "../colheita/oracle-safra.js";
 import { carregarCompactacaoSolo } from "./compactacao-solo.js";
 import { ultimaCompactacao } from "../../src/lib/compactacaoSolo.js";
 
 const periodo = (col: string) => `${col} >= TO_DATE(:inicio,'YYYY-MM-DD') AND ${col} < TO_DATE(:fim,'YYYY-MM-DD')+1`;
 export const consultasBiometria = {
-  irrigacao: `SELECT cod_fazenda fazenda,cod_talhao talhao,
-    SUM(NVL(area,0)) area, SUM(NVL(area,0)*NVL(mt_cubicos,0)) volume
-    FROM agricola.vw_apontamentoirrigacao WHERE ${periodo("data")} AND cod_equipamento IS NOT NULL
-    GROUP BY cod_fazenda,cod_talhao`,
+  irrigacao: `WITH sequencias AS (
+    SELECT cod_grupoempresa,cod_empresa,cod_filial,ano,numero,item,cod_fazenda,cod_talhao,
+      chavearea,TRUNC(data) dia,cod_equipamento,MAX(area) area,MAX(area*mt_cubicos) volume
+    FROM agricola.vw_apontamentoirrigacao
+    WHERE ${periodo("data")} AND cod_safra=:safra AND cod_equipamento IS NOT NULL
+      AND NVL(apenas_parada,'N') <> 'S' AND area > 0 AND mt_cubicos > 0
+    GROUP BY cod_grupoempresa,cod_empresa,cod_filial,ano,numero,item,cod_fazenda,cod_talhao,
+      chavearea,TRUNC(data),cod_equipamento
+  ), operacoes AS (
+    SELECT cod_fazenda,cod_talhao,ano,numero,item,MIN(dia) dia,MIN(cod_equipamento) equipamento,
+      SUM(area) area,SUM(volume) volume
+    FROM sequencias GROUP BY cod_grupoempresa,cod_empresa,cod_filial,ano,numero,item,cod_fazenda,cod_talhao
+  ), lotes AS (
+    SELECT cod_fazenda,cod_talhao,SUM(areaproducao) hectares FROM agricola.talhao
+    WHERE cod_safra=:safra GROUP BY cod_fazenda,cod_talhao
+  )
+  SELECT cod_fazenda fazenda,cod_talhao talhao,hectares,TO_CHAR(dia,'YYYY-MM-DD') dia,
+    numero,item,equipamento,area,volume
+  FROM lotes LEFT JOIN operacoes USING (cod_fazenda,cod_talhao) ORDER BY dia,numero,item`,
   chuva: `SELECT fazenda,TO_CHAR(dia,'YYYY-MM-DD') dia,AVG(mm) mm FROM (
     SELECT l.cod_fazenda fazenda,TRUNC(m.data_coleta) dia,m.cod_grupoempresa,m.cod_empresa,
       m.cod_filial,m.cod_pontocoleta,SUM(m.precipitacao) mm
@@ -28,7 +44,7 @@ export const consultasBiometria = {
     ORDER BY data DESC,cod_fazenda,cod_talhao`,
 };
 
-export async function operacoesBiometria(fonte: string, inicio: string, fim: string) {
+export async function operacoesBiometria(fonte: string, inicio: string, fim: string, safra?: string) {
   if (![inicio,fim].every(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d))) || inicio>fim)
     throw Object.assign(new Error("Período inválido."), {status:400});
   if (fonte === "solo") {
@@ -36,5 +52,13 @@ export async function operacoesBiometria(fonte: string, inicio: string, fim: str
     return ultimaCompactacao(pontos,geojson,fim);
   }
   if (!Object.hasOwn(consultasBiometria,fonte)) throw Object.assign(new Error("Fonte inválida."),{status:400});
+  if (fonte === "irrigacao") {
+    return withOracle(async conn => {
+      const ano = Number(inicio.slice(0,4)) - (inicio.slice(5) < "09-01" ? 1 : 0);
+      const codigo = await resolveOracleCodSafra(conn, safra || ano + "/" + (ano + 1));
+      if (codigo == null) throw new Error("Safra de irrigação não encontrada.");
+      return (await conn.execute(consultasBiometria.irrigacao, {inicio, fim, safra:codigo})).rows ?? [];
+    });
+  }
   return withOracle(async conn => (await conn.execute(consultasBiometria[fonte as keyof typeof consultasBiometria],{inicio,fim})).rows ?? []);
 }

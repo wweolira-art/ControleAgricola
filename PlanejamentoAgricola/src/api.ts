@@ -4080,8 +4080,8 @@ export const api = {
   },
   idadesBiometria: (safra: string) =>
     get<{ fazenda: number; talhao: number; folha: string }[]>(`/api/indicadores/analise-biometrica/idades?${new URLSearchParams({ safra })}`),
-  operacoesBiometria: <T,>(fonte: string, inicio: string, fim: string) =>
-    get<T[]>(`/api/indicadores/analise-biometrica/operacoes?${new URLSearchParams({ fonte, inicio, fim })}`),
+  operacoesBiometria: <T,>(fonte: string, inicio: string, fim: string, safra = "") =>
+    get<T[]>(`/api/indicadores/analise-biometrica/operacoes?${new URLSearchParams({ fonte, inicio, fim, safra })}`),
   indicadoresAnaliseBiometrica: (inicio: string, fim: string) => get<AnaliseBiometricaData>(`/api/indicadores/analise-biometrica?${new URLSearchParams({ inicio, fim })}`),
   indicadoresAnaliseBiometricaPontoSave: (body: AnaliseBiometricaPontoUpdate) =>
     send<{ ok: boolean; atualizados: number }>("/api/indicadores/analise-biometrica/ponto", "PUT", body),

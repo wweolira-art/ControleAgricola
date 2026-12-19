@@ -23,6 +23,20 @@
 .bio-chuva-cards strong { font-size: 22px; color: #166646; }
 .bio-chuva-cards small { font-weight: 400; }
 
+.bio-agua { background: #fff; color: #193829; }
+.bio-agua small { font-size: 13px; color: #496354; font-weight: 400; }
+.bio-agua-cards, .bio-agua-graficos { display: grid; gap: 12px; margin: 12px 0; }
+.bio-agua-cards { grid-template-columns: repeat(auto-fit,minmax(min(100%,215px),1fr)); }
+.bio-agua-cards > div { display: grid; gap: 5px; background: #f5f9fa; border: 1px solid #dbe7ed; border-radius: 10px; padding: 14px; font-size: 14px; font-weight: 600; }
+.bio-agua-cards strong { font-size: 22px; color: #126ba1; }
+.bio-agua-graficos { grid-template-columns: repeat(auto-fit,minmax(min(100%,max(430px, 45%)),1fr)); }
+.bio-agua-graficos > section { min-width: 0; border: 1px solid #dbe7ed; border-radius: 10px; padding: 12px; }
+.bio-agua-graficos h4 { color: #193829; font-size: 15px; margin: 0 0 8px; }
+.bio-agua-scroll { overflow-x: auto; }
+.bio-agua-scroll > div { position: relative; height: 250px; }
+.bio-agua-total { grid-column: 1 / -1; }
+.bio-agua-total .bio-agua-scroll > div { height: 285px; }
+
 .bio-insumos { background: white; color: #193829; font-size: 14px; }
 .bio-ins-linha { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }
 .bio-insumos h3 { margin: 0; }
