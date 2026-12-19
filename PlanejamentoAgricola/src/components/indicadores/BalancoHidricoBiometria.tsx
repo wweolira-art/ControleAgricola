@@ -80,6 +80,8 @@ export function BalancoHidricoBiometria(p:Props) {
   }
   const r = balancoHidrico(p.meses,p.inicio,p.fim,p.fazendas,p.eto,p.chuva,config);
   const parcial = r.linhas.some(m=>!m.chuvaCompleta);
+  const mesesConfiguraveis = r.linhas.filter(m => m.eto != null && m.chuvaCompleta && m.irrigacao != null);
+  const podeConfigurar = mesesConfiguraveis.length > 0;
   const cards = [
     ["Precipitação registrada",r.chuva],["Irrigação acumulada",r.irrigacao],["Aporte hídrico",r.aporte],
     ["Evapotranspiração de referência · ETo",r.eto],["Evapotranspiração da cultura · ETc",r.etc],["Saldo hídrico simplificado",r.saldo],
@@ -96,9 +98,9 @@ export function BalancoHidricoBiometria(p:Props) {
         {r.eto==null && <div>{p.avisoEto ? "ETo · "+p.avisoEto : "ETo diária indisponível ou incompleta no Oracle. ETc e saldo dependem dessa leitura em cada fazenda."}</div>}
         {parcial && <div>{p.avisoChuva ? "Chuva · "+p.avisoChuva : "Chuva com cobertura incompleta. O aporte considera apenas as leituras registradas. Meses incompletos ficam sem saldo."}</div>}
         {r.irrigacao==null && <div>Há meses sem aplicação registrada ou sem área física válida.</div>}
-        {r.linhas.some(m=>m.kc==null) && <div>Defina a fase e o Kc de cada mês para calcular a ETc.</div>}
+        {mesesConfiguraveis.some(m=>m.kc==null) && <div>Defina a fase e o Kc dos meses com dados disponíveis para calcular a ETc.</div>}
       </div>
-      <details>
+      {podeConfigurar && <details>
         <summary>Configurar Kc por fase de desenvolvimento</summary>
         <p>Informe os coeficientes e escolha a fase predominante de cada mês. A configuração vale para os talhões selecionados nesta safra e fica salva neste navegador.</p>
         <div className="bio-kc">{fases.map(f=><label key={f}>{f}
@@ -106,13 +108,13 @@ export function BalancoHidricoBiometria(p:Props) {
             aria-invalid={!!config.coeficientes[f] && !(Number(config.coeficientes[f].replace(",","."))>0)}
             onChange={e=>editar({...config,coeficientes:{...config.coeficientes,[f]:e.target.value}})}/>
         </label>)}</div>
-        <div className="bio-kc">{r.linhas.map(m=><label key={m.mes}>{mesNome(m.mes)}
+        <div className="bio-kc">{mesesConfiguraveis.map(m=><label key={m.mes}>{mesNome(m.mes)}
           <select value={m.fase??""} onChange={e=>editar({...config,faseMes:{...config.faseMes,[m.mes]:e.target.value}})}>
             <option value="">Escolha a fase</option>{fases.map(f=><option key={f}>{f}</option>)}
           </select>
         </label>)}</div>
         {erro && <p role="alert">Não foi possível salvar no navegador. Os ajustes valem somente nesta sessão.</p>}
-      </details>
+      </details>}
       <div className="bio-agua-graficos"><Grafico linhas={r.linhas}/><Grafico linhas={r.linhas} saldo/></div>
       <small>Saldo = chuva + irrigação − ETc. Valores negativos indicam possível déficit, positivos indicam possível excedente. O cálculo não considera armazenamento de água no solo.</small>
     </>}
