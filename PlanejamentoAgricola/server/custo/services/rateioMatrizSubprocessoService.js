@@ -318,14 +318,22 @@ function classificarLinha(linha) {
       indent: 1,
     };
   }
+  const grupoEmp = linha.codGrupoempenho;
+  const empDesc = String(linha.empenhoDescricao || '').toLowerCase();
+  if (grupoEmp === 24) {
+    let label = linha.empenhoDescricao?.trim() || `Empenho ${linha.codEmpenho}`;
+    if (empDesc.includes('corretiv')) label = 'Adubação corretiva';
+    else if (empDesc.includes('defens')) label = 'Defensivos';
+    else if (empDesc.includes('biolog')) label = 'Controle biológico';
+    else if (empDesc.includes('muda')) label = 'Mudas';
+    else if (empDesc.includes('torta') || empDesc.includes('filtro')) label = 'Torta de filtro';
+    return { secao: 'insumos', grupo: 'insumo', chave: `ins-${linha.codEmpenho}`, label, indent: 1 };
+  }
   if (OBJETOS_INSUMOS.has(Number(linha.origemObjeto))) {
     return { secao: 'insumos', grupo: 'insumo', chave: `ins-obj-${Number(linha.origemObjeto)}`,
       label: linha.origemDescricao?.trim() || `Objeto de custo ${linha.origemObjeto}`, indent: 1 };
   }
   if (OBJETOS_MAO_OBRA.has(Number(linha.origemObjeto))) return metaMaoObra();
-  const grupoEmp = linha.codGrupoempenho;
-  const empDesc = String(linha.empenhoDescricao || '').toLowerCase();
-
   const grupoObjeto = grupoObjetoOperacional(linha.origemDescricao);
   const empenhoSeparado = grupoEmp === 24 || grupoEmp === 14
     || /royalt|arrend|imposto|taxa|mat[eé]ria-prima/.test(empDesc);
@@ -340,24 +348,6 @@ function classificarLinha(linha) {
 
   if (isMaoObra(linha)) {
     return metaMaoObra();
-  }
-
-  if (grupoEmp === 24) {
-    let label = linha.empenhoDescricao?.trim() || `Empenho ${linha.codEmpenho}`;
-    if (empDesc.includes('corretiv')) label = 'Adubação corretiva';
-    else if (empDesc.includes('defens')) label = 'Defensivos';
-    else if (empDesc.includes('biolog')) label = 'Controle biológico';
-    else if (empDesc.includes('muda')) label = 'Mudas';
-    else if (empDesc.includes('torta') || empDesc.includes('filtro')) {
-      label = 'Torta de filtro';
-    }
-    return {
-      secao: 'insumos',
-      grupo: 'insumo',
-      chave: `ins-${linha.codEmpenho}`,
-      label,
-      indent: 1,
-    };
   }
 
   if (linha.negOrigem === 5 && linha.origProcesso === 1) {
