@@ -12,14 +12,14 @@ type Lote = { FAZENDA:number; TALHAO:number };
 
 type Solo = Lote & { DIA:string; SOMA:number; N:number };
 type Props = { rows:AnaliseBiometricaRegistro[]; inicio:string; fim:string; revisao:string;
-  safra?:string };
+  safra:string; filtroSafra:React.ReactNode };
 const chave = (r:Lote) => Number(r.FAZENDA)+":"+Number(r.TALHAO);
 const num = (n?:number|null) => n==null || !Number.isFinite(n) ? "—" : n.toLocaleString("pt-BR",{maximumFractionDigits:2});
 function useFonte<T>(fonte:string,{inicio,fim,revisao}:Props,safra?:string) {
   const [estado,set] = useState<{itens:T[];aviso:string}>({itens:[],aviso:"Consultando…"});
   useEffect(()=>{
     if (!inicio || !fim || inicio > fim) {
-      set({itens:[],aviso:"Selecione um período dentro da safra."});
+      set({itens:[],aviso:"Confira as datas inicial e final nos filtros da análise."});
       return;
     }
     let ativo=true;
@@ -75,7 +75,7 @@ export function OperacoesBiometria(props:React.PropsWithChildren<Props>) {
     {props.children}
     {lotes.size > 0 && <section className="bio-operacoes">
     <h3>Água, solo e manejo</h3>
-    <IrrigacaoBiometria resumo={irrigacao} aviso={agua.aviso} avisoChuva={chuva.aviso} periodo={periodo} />
+    <IrrigacaoBiometria resumo={irrigacao} aviso={agua.aviso} avisoChuva={chuva.aviso} periodo={periodo} filtroSafra={props.filtroSafra} />
     <ChuvaBiometria resumo={resumo} aviso={chuva.aviso} onModo={setModoChuva} />
     <InsumosBiometria itens={aplicacoes} aviso={produtos.aviso}
       fazenda={r => lotes.get(chave(r))?.fazendaLabel ?? String(r.FAZENDA)} />

@@ -79,11 +79,15 @@ function Colunas({meses,tipo}:{meses:MesAgua[];tipo:Tipo}) {
   </section>;
 }
 
-export function IrrigacaoBiometria({resumo:r, aviso, avisoChuva, periodo}:{
+export function IrrigacaoBiometria({resumo:r, aviso, avisoChuva, periodo, filtroSafra}:{
+  filtroSafra:React.ReactNode;
   resumo:ReturnType<typeof resumoIrrigacao>; aviso:string; avisoChuva:string; periodo:{inicio:string;fim:string};
 }) {
   return <article className="bio-table-section bio-agua">
-    <h3>Acompanhamento da irrigação</h3>
+    <div className="bio-agua-cabecalho">
+      <h3>Acompanhamento da irrigação</h3>
+      {filtroSafra}
+    </div>
     {aviso || !r.talhoes ? <p role="status">{aviso || "Sem talhões cadastrados para a seleção nesta safra."}</p> : <>
       <small>{data(periodo.inicio)} a {data(periodo.fim)} · {r.talhoes} {r.talhoes === 1 ? "talhão" : "talhões"}</small>
       <div className="bio-agua-cards">

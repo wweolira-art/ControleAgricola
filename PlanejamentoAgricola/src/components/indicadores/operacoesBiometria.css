@@ -24,6 +24,10 @@
 .bio-chuva-cards small { font-weight: 400; }
 
 .bio-agua { background: #fff; color: #193829; }
+.bio-agua-cabecalho { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.bio-agua-cabecalho h3 { margin: 0; }
+.bio-agua-cabecalho label { display: flex; align-items: center; gap: 8px; color: #193829; font-size: 14px; font-weight: 600; }
+.bio-agua-cabecalho select { width: auto; padding: 7px 12px; border: 1px solid #9ac1aa; background: #f4faf6; color: #14653c; border-radius: 7px; font: inherit; cursor: pointer; }
 .bio-agua small { font-size: 13px; color: #496354; font-weight: 400; }
 .bio-agua-cards, .bio-agua-graficos { display: grid; gap: 12px; margin: 12px 0; }
 .bio-agua-cards { grid-template-columns: repeat(auto-fit,minmax(min(100%,215px),1fr)); }

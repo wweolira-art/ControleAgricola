@@ -20,7 +20,7 @@ import ChartDataLabels from "chartjs-plugin-datalabels";
 import { api, type AnaliseBiometricaData, type AnaliseBiometricaPonto, type AnaliseBiometricaRegistro, type IndicadoresMapaFazendasData } from "../../api";
 import { ConsultaProgressBar } from "../ConsultaProgressBar";
 import { useReportAutoRefresh } from "./useReportAutoRefresh";
-import { periodoBiometria } from "../../lib/periodo-biometria";
+import { periodoBiometria, safraBiometria, datasSafraBiometria } from "../../lib/periodo-biometria";
 import { useApp } from "../../store";
 import { canEditBiometria } from "../../lib/permissions";
 import { MapaBiometria, chaveBiometria } from "./MapaBiometria";
@@ -290,8 +290,25 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
 }
 
 export function IndicadoresAnaliseBiometrica() {
-  const { authUser, safra } = useApp();
+  const { authUser, safras } = useApp();
   const [filtrosSalvos] = useState(carregarFiltrosBiometria);
+  const [periodoInicial] = useState(() => periodoBiometria());
+  const [inicio, setInicio] = useState(() => filtrosSalvos.inicio || periodoInicial.inicio);
+  const [fim, setFim] = useState(() => filtrosSalvos.fim || periodoInicial.fim);
+  const safraCodigo = safraBiometria(fim || inicio || periodoInicial.fim);
+  const opcoesSafra = [...new Set([
+    ...safras.map(s => s.code), safraCodigo, safraBiometria(periodoInicial.fim),
+    safraBiometria(periodoInicial.inicio.slice(0,4) + "-08-31"),
+  ])].sort().reverse();
+  const filtroSafra = <label>Safra da análise
+    <select value={safraCodigo} onChange={e => {
+      const datas = datasSafraBiometria(e.target.value, periodoInicial.fim);
+      setInicio(datas.inicio);
+      setFim(datas.fim);
+    }}>
+      {opcoesSafra.map(codigo => <option key={codigo} value={codigo}>{codigo}</option>)}
+    </select>
+  </label>;
   const [data, setData] = useState<AnaliseBiometricaData | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -307,14 +324,13 @@ export function IndicadoresAnaliseBiometrica() {
     let ativo = true;
     setIdades(null);
     setErroIdade(false);
-    if (!safra?.code) return;
-    api.idadesBiometria(safra.code).then(rows => {
+    api.idadesBiometria(safraCodigo).then(rows => {
       if (ativo) setIdades(new Map(rows.map(r => [chaveBiometria(r.fazenda,r.talhao), r.folha])));
     }).catch(() => {
       if (ativo) { setErroIdade(true); setIdade(""); }
     });
     return () => { ativo = false; };
-  }, [safra?.code]);
+  }, [safraCodigo]);
   const opcoesIdade = useMemo(() => {
     if (!idades) return [];
     const valores = new Set((data?.registros ?? [])
@@ -335,14 +351,11 @@ export function IndicadoresAnaliseBiometrica() {
   useEffect(() => {
     let active = true;
     setMapaGeojson(null); setMapaError(""); setCampo("");
-    api.indicadoresMapaFazendas({ safraCode: safra?.code }).then((result) => { if (active) setMapaGeojson(result.geojson); }).catch(() => { if (active) setMapaError("Não foi possível carregar os campos do Oracle e o mapa."); });
+    api.indicadoresMapaFazendas({ safraCode: safraCodigo }).then((result) => { if (active) setMapaGeojson(result.geojson); }).catch(() => { if (active) setMapaError("Não foi possível carregar os campos do Oracle e o mapa."); });
     return () => { active = false; };
-  }, [safra?.code]);
+  }, [safraCodigo]);
   const camposDisponiveis = useMemo(() => [...new Set((data?.lancamentos ?? []).filter((row) => !fazendasSelecionadas.length || fazendasSelecionadas.includes(row.fazenda)).flatMap((row) => [...(camposPorTalhao.get(chaveBiometria(row.fazenda, "")) ?? [])]))].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true })), [data, fazendasSelecionadas, camposPorTalhao]);
   useEffect(() => { if (campo && camposCarregados && data && !camposDisponiveis.includes(campo)) setCampo(""); }, [campo, camposCarregados, data, camposDisponiveis]);
-  const [periodoInicial] = useState(() => periodoBiometria());
-  const [inicio, setInicio] = useState(() => filtrosSalvos.inicio ?? periodoInicial.inicio);
-  const [fim, setFim] = useState(() => filtrosSalvos.fim ?? periodoInicial.fim);
   useEffect(() => {
     let active = true;
     setCamposCarregados(false); setCamposError(""); setCamposPorTalhao(new Map()); setCampo("");
@@ -857,11 +870,12 @@ export function IndicadoresAnaliseBiometrica() {
         <label>Variedade<select value={variedade} onChange={(e) => setVariedade(e.target.value)}><option value="">Todas</option>{variedadesDisponiveis.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
         <label>Campo<select value={campo} onChange={(e) => setCampo(e.target.value)} disabled={!camposCarregados}><option value="">{camposError ? "Campos indisponíveis" : camposCarregados ? "Todos" : "Carregando…"}</option>{camposDisponiveis.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
         <label>Idade do canavial (folha)
-          <select value={idade} onChange={e => setIdade(e.target.value)} disabled={!idades} title={`Estágio de colheita do talhão na safra ${safra?.code ?? ""}`}>
-            <option value="">{erroIdade ? "Idades indisponíveis" : !safra?.code ? "Selecione a safra" : idades ? "Todas" : "Carregando…"}</option>
+          <select value={idade} onChange={e => setIdade(e.target.value)} disabled={!idades} title={`Estágio de colheita do talhão na safra ${safraCodigo}`}>
+            <option value="">{erroIdade ? "Idades indisponíveis" : idades ? "Todas" : "Carregando…"}</option>
             {opcoesIdade.map(v => <option key={v} value={v}>{idadeLabel(v)}</option>)}
           </select>
         </label>
+        {filtroSafra}
         <label>Data inicial<input type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} /></label>
         <label>Data final<input type="date" value={fim} onChange={(e) => setFim(e.target.value)} /></label>
         <label>Pesquisar<input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Fazenda, talhão, variedade..." /></label>
@@ -881,7 +895,7 @@ export function IndicadoresAnaliseBiometrica() {
           </div>
 
           <OperacoesBiometria rows={filtered} inicio={inicio} fim={fim} revisao={data.atualizadoEm}
-            safra={safra?.code}>
+            safra={safraCodigo} filtroSafra={filtroSafra}>
           <div className="bio-grid">
             <ChartCard
               title="TCH por Fazenda"
@@ -997,7 +1011,7 @@ export function IndicadoresAnaliseBiometrica() {
               {" · "}<strong>Fazendas:</strong> {fazendasSelecionadas.length ? data.fazendas.filter((item) => fazendasSelecionadas.includes(item.codigo)).map((item) => item.label).join(", ") : "Todas"}
               {" · "}<strong>Talhão:</strong> {talhao || "Todos"}
               {" · "}<strong>Variedade:</strong> {variedade || "Todas"}
-              {idade && idades ? <> · <strong>Idade do canavial (folha):</strong> {idadeLabel(idade)} (safra {safra?.code})</> : null}
+              {idade && idades ? <> · <strong>Idade do canavial (folha):</strong> {idadeLabel(idade)} (safra {safraCodigo})</> : null}
               {busca.trim() ? <> · <strong>Pesquisa:</strong> {busca.trim()}</> : null}
               {campo ? <> · <strong>Campo:</strong> {campo}</> : null}
             </p>

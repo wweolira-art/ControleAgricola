@@ -2,6 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { periodoIrrigacao, resumoIrrigacao, type Agua } from "../../src/lib/laminaBiometria";
 import { resumirChuva } from "../../src/lib/chuvaBiometria";
+import { datasSafraBiometria, safraBiometria } from "../../src/lib/periodo-biometria";
+
+test("o seletor e as datas da aba usam a mesma safra", () => {
+  const hoje = "2026-12-19";
+  assert.equal(safraBiometria("2026-08-31"), "25/26");
+  assert.equal(safraBiometria("2026-09-01"), "26/27");
+  assert.deepEqual(datasSafraBiometria("25/26", hoje), {inicio:"2025-09-01",fim:"2026-08-31"});
+  const atual = datasSafraBiometria(safraBiometria(hoje), hoje);
+  assert.deepEqual(atual, {inicio:"2026-09-01",fim:hoje});
+  assert.deepEqual(periodoIrrigacao(atual.inicio, atual.fim, safraBiometria(atual.fim)), atual);
+});
 
 const lote = { FAZENDA:1,TALHAO:35,HECTARES:7.03 };
 const aplicacao = {...lote,DIA:"2026-09-01",NUMERO:1,ITEM:1,EQUIPAMENTO:9101,AREA:7.03,VOLUME:2460.5};
