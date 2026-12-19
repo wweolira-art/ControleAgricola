@@ -1,5 +1,6 @@
 import type { MesAgua } from "./laminaBiometria";
 import type { Chuva } from "./chuvaBiometria";
+import type { ChuvaMensalCampo } from "./chuvaCampo";
 
 export type ETo = {FAZENDA:number; DIA:string; ETO:number};
 export const fases = ["Inicial", "Desenvolvimento", "Pleno desenvolvimento", "Maturação"];
@@ -12,7 +13,7 @@ function somar(valores:Valor[]) {
 }
 
 export function balancoHidrico(meses:MesAgua[], inicio:string, fim:string, fazendas:Set<number>,
-  eto:ETo[], chuva:Chuva[], config:ConfigKc) {
+  eto:ETo[], chuva:Chuva[], config:ConfigKc, chuvaCampos?:Map<string,ChuvaMensalCampo>) {
   const diasEto = new Map<string,Map<number,number>>();
   const diasChuva = new Map<string,Set<number>>();
   for (const r of eto) {
@@ -44,12 +45,16 @@ export function balancoHidrico(meses:MesAgua[], inicio:string, fim:string, fazen
         ? [...dia.values()].reduce((s,v) => s+v,0) / dia.size : null);
       if (diasChuva.get(data)?.size !== fazendas.size) chuvaCompleta = false;
     }
+    const campo = chuvaCampos?.get(mes);
+    if (chuvaCampos) chuvaCompleta = campo?.completa ?? false;
+    const chuvaMes = chuvaCampos ? campo?.mm ?? null : m.chuva;
     const referencia = somar(leituras);
     const etc = referencia != null && kc != null ? referencia * kc : null;
     const irrigacao = m.operacoes.length ? m.mm : null;
-    const aporte = somar([m.chuva,irrigacao]);
+    const aporte = somar([chuvaMes,irrigacao]);
     const saldo = chuvaCompleta && aporte != null && etc != null ? aporte - etc : null;
-    return {mes, fase, kc, chuva:m.chuva, chuvaCompleta, irrigacao, aporte, eto:referencia, etc, saldo};
+    return {mes, fase, kc, chuva:chuvaMes, chuvaCompleta, irrigacao, aporte, eto:referencia, etc, saldo,
+      pontos:campo?.pontos ?? [], campos:campo?.campos ?? []};
   });
   const total = (campo:"chuva"|"irrigacao"|"aporte"|"eto"|"etc"|"saldo") => somar(linhas.map(m => m[campo]));
   return {linhas, chuva:total("chuva"), irrigacao:total("irrigacao"), aporte:total("aporte"),

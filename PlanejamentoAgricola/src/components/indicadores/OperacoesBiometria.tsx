@@ -9,6 +9,7 @@ import { periodoIrrigacao, resumoIrrigacao, type Agua } from "../../lib/laminaBi
 import { IrrigacaoBiometria } from "./IrrigacaoBiometria";
 import { BalancoHidricoBiometria } from "./BalancoHidricoBiometria";
 import type { ETo } from "../../lib/balancoHidrico";
+import { chuvaPonderadaCampos, type DiaCampo, type HistoricoCampo } from "../../lib/chuvaCampo";
 import { useApp } from "../../store";
 import { datasSafraBiometria, safraBiometria } from "../../lib/periodo-biometria";
 
@@ -85,6 +86,27 @@ function PainelIrrigacao(props: Props & {
     if (!chuvaCombinada.has(k) && r.chuva!=null) chuvaCombinada.set(k,{FAZENDA:r.fazenda,DIA:r.dia,MM:r.chuva});
   }
   const avisoMeteo=!carregou?"Consultando Open-Meteo…":meteo.avisos.join(" · ");
+  const chaveCampo=periodo.inicio+"|"+periodo.fim;
+  const [camposChuva,setCamposChuva]=useState<{
+    chave:string; historico:HistoricoCampo[]; dias:DiaCampo[]; aviso:string
+  }>({chave:"",historico:[],dias:[],aviso:"Consultando pluviômetros por Campo…"});
+  useEffect(()=>{
+    let ativo=true;
+    if (!periodo.inicio || !periodo.fim || periodo.inicio>periodo.fim) return;
+    api.chuvaCampoBiometria(periodo.inicio,periodo.fim).then(r=>{
+      if (ativo) setCamposChuva({...r,chave:chaveCampo,aviso:""});
+    }).catch(()=>{
+      if (ativo) setCamposChuva({chave:chaveCampo,historico:[],dias:[],aviso:"Consulta de pluviômetros indisponível."});
+    });
+    return ()=>{ativo=false;};
+  },[periodo.inicio,periodo.fim,chaveCampo]);
+  const campoAtual=camposChuva.chave===chaveCampo ? camposChuva : null;
+  const areasAgua=new Map(agua.itens.map(r=>[r.FAZENDA+":"+r.TALHAO,r.HECTARES]));
+  const lotesChuva=[...props.lotes].map(([chave,r])=>({
+    chave,area:areasAgua.get(chave) != null && areasAgua.get(chave)!>0 ? areasAgua.get(chave)! : r.areaHa
+  }));
+  const chuvaCampos=chuvaPonderadaCampos(campoAtual?.dias ?? [],campoAtual?.historico ?? [],
+    lotesChuva,periodo.inicio,periodo.fim);
   const {chuvaMensal} = resumirChuva(chuva.itens, fazendas, periodo.inicio, periodo.fim, props.hoje);
   const resumo = resumoIrrigacao(agua.itens, props.lotes, periodo.inicio, periodo.fim, chuvaMensal);
   const armazenamento = "biometria:kc:" + safra + ":" + [...props.lotes.keys()].sort().join(",");
@@ -94,6 +116,7 @@ function PainelIrrigacao(props: Props & {
     <BalancoHidricoBiometria key={armazenamento} armazenamento={armazenamento} meses={resumo.meses}
       {...periodo} safra={safra} fazendas={fazendas} chuva={[...chuvaCombinada.values()]} eto={eto}
       previsao={registros.some(r=>r.fonte==="forecast")}
+      chuvaCampos={chuvaCampos} avisoCampos={campoAtual?.aviso ?? "Consultando pluviômetros por Campo…"}
       aviso={agua.aviso} avisoEto={avisoMeteo} avisoChuva={chuva.aviso}/>
   </>;
 }

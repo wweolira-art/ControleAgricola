@@ -4,6 +4,7 @@ import type {} from "chartjs-plugin-datalabels";
 import {balancoHidrico, fases, type ETo, type ConfigKc} from "../../lib/balancoHidrico";
 import type {Chuva} from "../../lib/chuvaBiometria";
 import type {MesAgua} from "../../lib/laminaBiometria";
+import type {ChuvaMensalCampo} from "../../lib/chuvaCampo";
 
 const numero = new Intl.NumberFormat("pt-BR",{maximumFractionDigits:2});
 const mm = (n:number|null) => n == null ? "—" : numero.format(n) + " mm";
@@ -46,6 +47,7 @@ function Grafico({linhas,saldo=false}:{linhas:Linha[];saldo?:boolean}) {
           tooltip:{displayColors:false,backgroundColor:"#10362d",callbacks:{label:()=>"",beforeBody:items=>{
             const m=linhas[items[0].dataIndex];
             return ["Chuva registrada · "+mm(m.chuva),"Irrigação · "+mm(m.irrigacao),"Aporte · "+mm(m.aporte),
+              "Origem · "+(m.campos.join(", ") || "Campo indisponível")+" · "+m.pontos.length+" pontos",
               "ETo · "+mm(m.eto), (m.fase || "Fase não definida")+" · Kc "+(m.kc==null?"—":numero.format(m.kc)),
               "ETc · "+mm(m.etc),"Saldo · "+mm(m.saldo)];
           }}},
@@ -62,7 +64,8 @@ function Grafico({linhas,saldo=false}:{linhas:Linha[];saldo?:boolean}) {
 }
 
 type Props = { meses:MesAgua[]; inicio:string; fim:string; safra:string; fazendas:Set<number>;
-  chuva:Chuva[]; eto:ETo[]; aviso:string; avisoEto:string; avisoChuva:string; armazenamento:string; previsao?:boolean };
+  chuva:Chuva[]; eto:ETo[]; aviso:string; avisoEto:string; avisoChuva:string; armazenamento:string; previsao?:boolean;
+  chuvaCampos:Map<string,ChuvaMensalCampo>; avisoCampos:string };
 
 export function BalancoHidricoBiometria(p:Props) {
   const [config,setConfig] = useState<ConfigKc>(()=>{
@@ -78,7 +81,7 @@ export function BalancoHidricoBiometria(p:Props) {
     try {localStorage.setItem(p.armazenamento,JSON.stringify(proxima)); setErro(false);}
     catch {setErro(true);}
   }
-  const r = balancoHidrico(p.meses,p.inicio,p.fim,p.fazendas,p.eto,p.chuva,config);
+  const r = balancoHidrico(p.meses,p.inicio,p.fim,p.fazendas,p.eto,p.chuva,config,p.chuvaCampos);
   const parcial = r.linhas.some(m=>!m.chuvaCompleta);
   const mesesConfiguraveis = r.linhas.filter(m => m.eto != null && m.chuvaCompleta && m.irrigacao != null);
   const podeConfigurar = mesesConfiguraveis.length > 0;
@@ -96,10 +99,17 @@ export function BalancoHidricoBiometria(p:Props) {
       </div>)}</div>
       <div className="bio-balanco-notas" role="status">
         {r.eto==null && <div>{p.avisoEto ? "ETo · "+p.avisoEto : "ETo diária indisponível ou incompleta no Oracle. ETc e saldo dependem dessa leitura em cada fazenda."}</div>}
-        {parcial && <div>{p.avisoChuva ? "Chuva · "+p.avisoChuva : "Chuva com cobertura incompleta. O aporte considera apenas as leituras registradas. Meses incompletos ficam sem saldo."}</div>}
+        {p.avisoCampos && <div>{p.avisoCampos}</div>}
+        {parcial && <div>Chuva por Campo com cobertura incompleta. Meses sem leitura representativa ficam sem aporte e saldo.</div>}
         {r.irrigacao==null && <div>Há meses sem aplicação registrada ou sem área física válida.</div>}
         {mesesConfiguraveis.some(m=>m.kc==null) && <div>Defina a fase e o Kc dos meses com dados disponíveis para calcular a ETc.</div>}
       </div>
+      <details>
+        <summary>Origem da precipitação por mês</summary>
+        {r.linhas.map(m=><p key={m.mes}><strong>{mesNome(m.mes)}</strong> · {m.campos.join(", ") || "Campo não identificado"} ·
+          {" "}{m.pontos.length} pontos · {m.chuvaCompleta ? "Média por Campo, ponderada pela área agrícola" : "Indisponível"}
+          {m.pontos.length>0 && " · Pontos " + m.pontos.join(", ")}</p>)}
+      </details>
       {podeConfigurar && <details>
         <summary>Configurar Kc por fase de desenvolvimento</summary>
         <p>Informe os coeficientes e escolha a fase predominante de cada mês. A configuração vale para os talhões selecionados nesta safra e fica salva neste navegador.</p>
