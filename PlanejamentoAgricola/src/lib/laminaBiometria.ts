@@ -4,6 +4,7 @@ export type Agua = { FAZENDA:number; TALHAO:number; HECTARES:number | null } & (
 type Aplicacao = Extract<Agua, {DIA:string}>;
 export type MesAgua = {
   mes:string; area:number; mm:number | null; chuva:number | null; operacoes:Aplicacao[];
+  mmHa?:number | null;
 };
 
 export function periodoIrrigacao(inicio:string, fim:string, safra?:string) {
@@ -43,9 +44,13 @@ export function resumoIrrigacao(rows:Agua[], lotes:Map<string,{areaHa:number|nul
   let mm = 0;
   for (const mes of meses.values()) {
     const volume = mes.operacoes.reduce((s,r) => s + r.VOLUME, 0);
+    // A aba Irrigação apresenta a média da lâmina ponderada pela área aplicada.
+    mes.mmHa = mes.area > 0 ? volume / mes.area / 10 : null;
     mes.mm = completo ? volume / (10 * hectares) : null;
     mm += mes.mm ?? 0;
   }
   return {meses:[...meses.values()], hectares:completo ? hectares : null,
-    area, quantidade, mm:completo ? mm : null, talhoes:areas.size, semArea};
+    area, quantidade, mm:completo ? mm : null,
+    mmHa:area > 0 ? [...meses.values()].reduce((s,m)=>s+m.operacoes.reduce((v,r)=>v+r.VOLUME,0),0)/area/10 : null,
+    talhoes:areas.size, semArea};
 }

@@ -8,15 +8,16 @@ const fmt = (n:number|null) => n === null ? "—" : formato.format(n);
 const data = (iso:string) => iso.split("-").reverse().join("/");
 const nomes = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
 const titulos = {
-  lamina: "Lâmina de irrigação mensal (mm)",
+  lamina: "Lâmina de irrigação mensal (mm/ha)",
   area: "Área irrigada mensal (ha)",
   total: "Precipitação + irrigação (mm)",
 };
 type Tipo = keyof typeof titulos;
 
 function detalhes(m:MesAgua, combinado:boolean) {
-  const linhas = ["Irrigação · " + fmt(m.mm) + " mm", "Área aplicada · " + fmt(m.area) + " ha"];
+  const linhas = ["Lâmina média · " + fmt(m.mmHa ?? null) + " mm/ha", "Área aplicada · " + fmt(m.area) + " ha"];
   if (combinado) {
+    linhas.push("Lâmina acumulada na área física · " + fmt(m.mm) + " mm");
     linhas.push(m.chuva == null ? "Precipitação sem leitura" : "Precipitação · " + fmt(m.chuva) + " mm");
     if (m.mm != null && m.chuva != null) linhas.push("Total · " + fmt(m.mm + m.chuva) + " mm");
   }
@@ -34,7 +35,7 @@ function Colunas({meses,tipo}:{meses:MesAgua[];tipo:Tipo}) {
   const combinado = tipo === "total";
   useEffect(() => {
     if (!ref.current) return;
-    const irrigacao = meses.map(m => tipo === "area" ? m.area : m.mm);
+    const irrigacao = meses.map(m => tipo === "area" ? m.area : combinado ? m.mm : m.mmHa ?? null);
     const series = [{label:"Irrigação",data:irrigacao,backgroundColor:"#197cb7"}];
     if (combinado) series.push({label:"Precipitação",data:meses.map(m => m.chuva),backgroundColor:"#248356"});
     const chart = new Chart(ref.current, {
@@ -91,7 +92,7 @@ export function IrrigacaoBiometria({resumo:r, aviso, avisoChuva, periodo, filtro
     {aviso || !r.talhoes ? <p role="status">{aviso || "Sem talhões cadastrados para a seleção nesta safra."}</p> : <>
       <small>{data(periodo.inicio)} a {data(periodo.fim)} · {r.talhoes} {r.talhoes === 1 ? "talhão" : "talhões"}</small>
       <div className="bio-agua-cards">
-        <div>Lâmina acumulada<strong>{fmt(r.mm)} mm</strong><small>Ponderada pela área dos talhões</small></div>
+        <div>Lâmina média<strong>{fmt(r.mmHa)} mm/ha</strong><small>Volume ÷ área aplicada ÷ 10</small></div>
         <div>Área irrigada acumulada<strong>{fmt(r.area)} ha</strong><small>Inclui reaplicações</small></div>
         <div>Área total dos talhões<strong>{fmt(r.hectares)} ha</strong><small>Área física selecionada</small></div>
         <div>Irrigações realizadas<strong>{r.quantidade}</strong><small>Itens de apontamento por talhão</small></div>
