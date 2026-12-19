@@ -874,13 +874,12 @@ export function IndicadoresAnaliseBiometrica() {
       {data ? (
         <>
           <div className="bio-dashboard-content">
-          <div className="bio-kpis">
-            <Kpi label="TCH médio estimado" value={fmt(kpis.tch)} hint="Ponderado por área: Σ(TCH do talhão × ha) ÷ Σ ha" />
-            <Kpi label="Fazendas analisadas" value={fmtInt(kpis.fazendas)} />
-            <Kpi label="Talhões analisados" value={fmtInt(kpis.talhoes)} />
-          </div>
-
-          <OperacoesBiometria rows={filtered} inicio={inicio} fim={fim} revisao={data.atualizadoEm}>
+          <OperacoesBiometria rows={filtered} inicio={inicio} fim={fim} revisao={data.atualizadoEm}
+            kpisIniciais={<>
+              <Kpi label="TCH médio estimado" value={fmt(kpis.tch)} hint="Ponderado por área: Σ(TCH do talhão × ha) ÷ Σ ha" />
+              <Kpi label="Fazendas analisadas" value={fmtInt(kpis.fazendas)} />
+              <Kpi label="Talhões analisados" value={fmtInt(kpis.talhoes)} />
+            </>}>
           <div className="bio-grid">
             <ChartCard
               title="TCH por Fazenda"
