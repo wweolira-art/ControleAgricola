@@ -4,10 +4,22 @@ export function variacao(anterior: number | null, atual: number | null) {
   return anterior && atual != null ? (atual - anterior) / anterior * 100 : null;
 }
 
-export function resumirChuva(itens: Chuva[], fazendas: Set<number>, inicio: string, fim: string, hoje: string) {
+export function indiceMesSafra(data: string) {
+  return (Number(data.slice(5, 7)) + 3) % 12;
+}
+
+export function safrasChuva(hoje: string) {
   const ano = Number(hoje.slice(0, 4));
-  const corte = hoje.slice(5);
-  const corteAnterior = corte === "02-29" ? "02-28" : corte;
+  const inicio = hoje.slice(5) >= "09-01" ? ano : ano - 1;
+  return {
+    inicioAnterior: (inicio - 1) + "-09-01", inicioAtual: inicio + "-09-01",
+    safraAnterior: (inicio - 1) + "/" + inicio, safraAtual: inicio + "/" + (inicio + 1),
+    corte: hoje, corteAnterior: (ano - 1) + "-" + (hoje.slice(5) === "02-29" ? "02-28" : hoje.slice(5)),
+  };
+}
+
+export function resumirChuva(itens: Chuva[], fazendas: Set<number>, inicio: string, fim: string, hoje: string) {
+  const safras = safrasChuva(hoje);
   const totais = new Map<number, number>();
   const dias = new Map<string, {soma: number; n: number}>();
   for (const r of itens) {
@@ -28,13 +40,12 @@ export function resumirChuva(itens: Chuva[], fazendas: Set<number>, inicio: stri
   for (const [data, dia] of dias) {
     const mm = dia.soma / dia.n;
     if (data >= inicio && data <= fim) periodo = (periodo ?? 0) + mm;
-    const anoDia = Number(data.slice(0, 4));
-    if (anoDia < ano - 1 || data > hoje) continue;
-    const mes = Number(data.slice(5, 7)) - 1;
-    const serie = anoDia === ano ? atual : anterior;
+    if (data < safras.inicioAnterior || data > hoje) continue;
+    const mes = indiceMesSafra(data);
+    const serie = data >= safras.inicioAtual ? atual : anterior;
     serie[mes] = (serie[mes] ?? 0) + mm;
-    if (anoDia === ano) somaAtual = (somaAtual ?? 0) + mm;
-    else if (data.slice(5) <= corteAnterior) somaAnterior = (somaAnterior ?? 0) + mm;
+    if (data >= safras.inicioAtual) somaAtual = (somaAtual ?? 0) + mm;
+    else if (data <= safras.corteAnterior) somaAnterior = (somaAnterior ?? 0) + mm;
   }
-  return { totais, periodo, ano, anterior, atual, somaAnterior, somaAtual, corte, corteAnterior };
+  return { totais, periodo, ...safras, anterior, atual, somaAnterior, somaAtual };
 }

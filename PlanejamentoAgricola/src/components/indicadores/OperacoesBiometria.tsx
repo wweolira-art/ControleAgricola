@@ -1,7 +1,7 @@
 import { InsumosBiometria } from "./InsumosBiometria";
 import type { Produto } from "../../lib/insumosBiometria";
 import { ChuvaBiometria } from "./ChuvaBiometria";
-import { resumirChuva, type Chuva } from "../../lib/chuvaBiometria";
+import { resumirChuva, safrasChuva, type Chuva } from "../../lib/chuvaBiometria";
 import { useEffect, useState } from "react";
 import { api, type AnaliseBiometricaRegistro } from "../../api";
 import "./operacoesBiometria.css";
@@ -14,7 +14,6 @@ type Props = { rows:AnaliseBiometricaRegistro[]; inicio:string; fim:string; revi
   fazendas:string[]; talhao:string; restringirAmostra:boolean };
 const chave = (r:Lote) => Number(r.FAZENDA)+":"+Number(r.TALHAO);
 const num = (n?:number|null) => n==null || !Number.isFinite(n) ? "—" : n.toLocaleString("pt-BR",{maximumFractionDigits:2});
-const data = (s:string) => s.split("-").reverse().join("/");
 function useFonte<T>(fonte:string,{inicio,fim,revisao}:Props) {
   const [estado,set] = useState<{itens:T[];aviso:string}>({itens:[],aviso:"Consultando…"});
   useEffect(()=>{
@@ -31,9 +30,9 @@ function useFonte<T>(fonte:string,{inicio,fim,revisao}:Props) {
 export function OperacoesBiometria(props:React.PropsWithChildren<Props>) {
   const agua=useFonte<Agua>("irrigacao",props);
   const hoje = new Date().toLocaleDateString("sv-SE", {timeZone: "America/Sao_Paulo"});
-  const janeiro = (Number(hoje.slice(0,4)) - 1) + "-01-01";
+  const { inicioAnterior } = safrasChuva(hoje);
   const chuva = useFonte<Chuva>("chuva", {...props,
-    inicio: props.inicio < janeiro ? props.inicio : janeiro,
+    inicio: props.inicio < inicioAnterior ? props.inicio : inicioAnterior,
     fim: props.fim > hoje ? props.fim : hoje,
   });
   const solo=useFonte<Solo>("solo",props);
@@ -45,27 +44,22 @@ export function OperacoesBiometria(props:React.PropsWithChildren<Props>) {
   }
   const fazendas=new Set([...lotes.values()].map(r=>Number(r.fazenda)));
   const resumo = resumirChuva(chuva.itens, fazendas, props.inicio, props.fim, hoje);
-  const { totais } = resumo;
   const selecionadas = new Set(props.fazendas.map(Number));
   const apontamentos = agua.itens.filter(r =>
     selecionadas.has(+r.FAZENDA) &&
     (!props.talhao || Number(props.talhao) === +r.TALHAO) &&
     (!props.restringirAmostra || lotes.has(chave(r))));
-  const irrig = new Map(apontamentos.map(r => [chave(r), laminaAcumulada([r])]));
   const {area:ha, mm} = laminaAcumulada(apontamentos);
   const medidas=new Map(solo.itens.map(r=>[chave(r),r]));
   let soma=0,n=0;
-  const linhas=[...lotes].map(([k,r])=>{
-    const a=irrig.get(k), s=medidas.get(k);
+  for (const k of lotes.keys()) {
+    const s = medidas.get(k);
     if (s) {soma+=s.SOMA;n+=s.N;}
-    return <tr key={k}><td>{r.fazendaLabel}</td><td>{r.talhao}</td><td>{num(r.tch)}</td>
-      <td>{num(a?.mm)}</td><td>{num(a?.area || null)}</td>
-      <td>{num(totais.get(+r.fazenda))}</td><td>{s?data(s.DIA):"—"}</td><td>{num(s?s.SOMA/s.N:null)}</td></tr>;
-  });
+  }
   const aplicacoes=produtos.itens.filter(r=>lotes.has(chave(r)));
   const cards=[
     ["Lâmina acumulada",mm!=null?num(mm)+" mm/ha":"—",agua.aviso||"Volume ÷ área aplicada ÷ 10 nas fazendas da biometria"],
-    ["Área irrigada acumulada",irrig.size && ha?num(ha)+" ha":"—",agua.aviso||"Inclui reaplicações"],
+    ["Área irrigada acumulada",ha?num(ha)+" ha":"—",agua.aviso||"Inclui reaplicações"],
     ["Precipitação acumulada",resumo.periodo != null ? num(resumo.periodo)+" mm":"—",chuva.aviso||"Soma das médias diárias das fazendas com leitura"],
     ["Compactação média",n?num(soma/n)+" kPa":"—",solo.aviso||"Última avaliação de cada talhão até a data final"],
   ];
@@ -76,11 +70,6 @@ export function OperacoesBiometria(props:React.PropsWithChildren<Props>) {
     {lotes.size > 0 && <section className="bio-operacoes">
     <h3>Água, solo e manejo</h3>
     <ChuvaBiometria resumo={resumo} aviso={chuva.aviso} />
-    <article className="bio-table-section">
-      <h3>Resultados por talhão</h3>
-      <small>Última biometria do período. A chuva é medida por fazenda. O traço indica ausência de dados.</small>
-      <div className="bio-op-scroll"><table><thead><tr>{["Fazenda","Talhão","TCH (t/ha)","Lâmina (mm)","Irrigação (ha)","Chuva (mm)","Avaliação do solo","Média (kPa)"].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{linhas}</tbody></table></div>
-    </article>
     <InsumosBiometria itens={aplicacoes} aviso={produtos.aviso}
       fazenda={r => lotes.get(chave(r))?.fazendaLabel ?? String(r.FAZENDA)} />
     </section>}

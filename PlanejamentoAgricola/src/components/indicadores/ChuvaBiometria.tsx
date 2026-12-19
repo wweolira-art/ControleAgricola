@@ -1,18 +1,18 @@
 import { useEffect, useRef } from "react";
 import { Chart } from "chart.js";
 import type {} from "chartjs-plugin-datalabels";
-import { variacao, type resumirChuva } from "../../lib/chuvaBiometria";
+import { indiceMesSafra, variacao, type resumirChuva } from "../../lib/chuvaBiometria";
 
-const meses = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+const meses = ["Set", "Out", "Nov", "Dez", "Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago"];
 const numero = new Intl.NumberFormat("pt-BR", {maximumFractionDigits: 1});
 const mm = (valor: number | null) => valor == null ? "Sem leitura" : numero.format(valor) + " mm";
 const sinal = (n: number) => (n > 0 ? "+" : "") + numero.format(n);
 const percentual = (n: number | null) => n == null ? "—" : sinal(n) + "%";
-const diaMes = (s: string) => s.split("-").reverse().join("/");
+const data = (s: string) => s.split("-").reverse().join("/");
 
 export function ChuvaBiometria({resumo, aviso}: {resumo: ReturnType<typeof resumirChuva>; aviso: string}) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const {ano, anterior, atual, somaAnterior, somaAtual, corte, corteAnterior} = resumo;
+  const {safraAnterior, safraAtual, anterior, atual, somaAnterior, somaAtual, corte, corteAnterior} = resumo;
   const temDados = [...anterior, ...atual].some(n => n != null);
   const delta = variacao(somaAnterior, somaAtual);
   useEffect(() => {
@@ -22,8 +22,8 @@ export function ChuvaBiometria({resumo, aviso}: {resumo: ReturnType<typeof resum
       data: {
         labels: meses,
         datasets: [
-          { label: String(ano - 1), data: anterior, backgroundColor: "#87b864" },
-          { label: String(ano), data: atual, backgroundColor: "#166646" },
+          { label: safraAnterior, data: anterior, backgroundColor: "#87b864" },
+          { label: safraAtual, data: atual, backgroundColor: "#166646" },
         ],
       },
       options: {
@@ -51,8 +51,8 @@ export function ChuvaBiometria({resumo, aviso}: {resumo: ReturnType<typeof resum
                 const i = items[0].dataIndex;
                 const a = anterior[i], b = atual[i];
                 const dif = a == null || b == null ? "—" : sinal(b - a) + " mm";
-                const parcial = i + 1 === Number(corte.slice(0, 2)) ? " até " + diaMes(corte) : "";
-                return [ano - 1 + " · " + mm(a), ano + parcial + " · " + mm(b),
+                const parcial = i === indiceMesSafra(corte) ? " até " + data(corte) : "";
+                return [safraAnterior + " · " + mm(a), safraAtual + parcial + " · " + mm(b),
                   "Diferença · " + dif, "Variação · " + percentual(variacao(a,b))];
               },
             },
@@ -61,20 +61,20 @@ export function ChuvaBiometria({resumo, aviso}: {resumo: ReturnType<typeof resum
       },
     });
     return () => chart.destroy();
-  }, [ano, anterior, atual, corte, aviso]);
+  }, [safraAnterior, safraAtual, anterior, atual, corte, aviso]);
 
   return <article className="bio-table-section bio-chuva-anual">
-    <h3>Precipitação mensal — Comparativo anual</h3>
-    {aviso || !temDados ? <p role="status">{aviso || "Sem leituras de chuva para a seleção nos dois anos."}</p> : <>
-      <small>Leituras das fazendas dos talhões selecionados. O gráfico mostra o ano anterior completo e o atual até {diaMes(corte)}.</small>
+    <h3>Precipitação mensal — Comparativo por safra</h3>
+    {aviso || !temDados ? <p role="status">{aviso || "Sem leituras de chuva para a seleção nas duas safras."}</p> : <>
+      <small>Safra anterior completa, de setembro a agosto, e safra atual até {data(corte)}.</small>
       <div className="bio-chuva-scroll"><div>
-        <canvas ref={ref} role="img" aria-label={meses.map((m,i) => m + " " + (ano-1) + " " + mm(anterior[i]) + ", " + ano + " " + mm(atual[i])).join(". ")}/>
+        <canvas ref={ref} role="img" aria-label={meses.map((m,i) => m + " " + safraAnterior + " " + mm(anterior[i]) + ", " + safraAtual + " " + mm(atual[i])).join(". ")}/>
       </div></div>
       <div className="bio-chuva-cards">
-        <div>Acumulado de {ano - 1}<strong>{mm(somaAnterior)}</strong><small>01/01 a {diaMes(corteAnterior)}</small></div>
-        <div>Acumulado de {ano}<strong>{mm(somaAtual)}</strong><small>01/01 a {diaMes(corte)}</small></div>
-        <div>Variação anual<strong>{percentual(delta)}</strong>
-          <small>{somaAnterior === 0 ? "Base anterior igual a zero" : delta == null ? "Dados insuficientes" : "Em relação ao mesmo período de " + (ano - 1)}</small>
+        <div>Safra {safraAnterior}<strong>{mm(somaAnterior)}</strong><small>{data(resumo.inicioAnterior)} a {data(corteAnterior)}</small></div>
+        <div>Safra {safraAtual}<strong>{mm(somaAtual)}</strong><small>{data(resumo.inicioAtual)} a {data(corte)}</small></div>
+        <div>Variação entre safras<strong>{percentual(delta)}</strong>
+          <small>{somaAnterior === 0 ? "Base anterior igual a zero" : delta == null ? "Dados insuficientes" : "Em relação ao mesmo período de " + safraAnterior}</small>
         </div>
       </div>
     </>}
