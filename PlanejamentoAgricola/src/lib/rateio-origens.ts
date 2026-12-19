@@ -8,6 +8,7 @@ export function origensDaCelula(data: CustoMatrizSubprocessoData, linha: CustoMa
     if (!mesmaColuna) return false;
     if (linha.tipo === "total") return true;
     if (linha.tipo === "subtotal") return origem.secao === linha.secao;
+    if (linha.chave === "ins-241") return origem.linhaChave.startsWith("ins-241-classe-");
     return origem.linhaChave === linha.chave;
   }).sort((a, b) => Math.abs(b.valor) - Math.abs(a.valor));
 }

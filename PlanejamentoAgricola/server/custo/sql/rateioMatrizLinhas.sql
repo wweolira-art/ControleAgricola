@@ -216,6 +216,7 @@ exp AS (
 rateio AS (
     SELECT
         origem,
+        anomes,
         cod_item_custo,
         cod_empenho,
         cod_grupoempenho,
@@ -228,12 +229,50 @@ rateio AS (
       AND frac IS NOT NULL
     GROUP BY
         origem,
+        anomes,
         cod_item_custo,
         cod_empenho,
         cod_grupoempenho,
         orig_processo,
         neg_origem,
         dest_obj
+),
+-- O lançamento de custo identifica o talhão, não o material. Os valores das
+-- requisições fornecem os pesos por classe no mesmo objeto, item e mês.
+def_peso AS (
+    SELECT
+        r.cod_objetocusto AS objeto,
+        r.cod_item_custo AS item,
+        TO_CHAR(r.dataretirada, 'YYYYMM') AS mes,
+        CASE
+            WHEN UPPER(m.descricao) LIKE '%NEMAT%' OR UPPER(gm.descricao) LIKE '%NEMAT%' THEN 'Nematicidas'
+            WHEN gm.cod_grupomaterial = 3 THEN 'Herbicidas'
+            WHEN gm.cod_grupomaterial = 5 THEN 'Fungicidas'
+            WHEN gm.cod_grupomaterial = 6 THEN 'Inseticidas'
+            ELSE 'Outros defensivos'
+        END AS classe,
+        SUM(ABS(r.quantidade * NVL(r.vrcustounitario, 0))) AS peso
+    FROM material.itensrequisicaomaterial r
+    JOIN material.material m ON m.cod_material = r.cod_material
+    JOIN material.grupomaterial gm ON gm.cod_familia = m.cod_familia
+      AND gm.cod_grupomaterial = m.cod_grupomaterial
+    WHERE m.cod_familia = 44
+      AND gm.cod_grupomaterial NOT IN (1, 2, 10)
+      AND (:anomesInicio IS NULL OR r.dataretirada >= TO_DATE(:anomesInicio || '01', 'YYYYMMDD'))
+      AND (:anomesFim IS NULL OR r.dataretirada < ADD_MONTHS(TO_DATE(:anomesFim || '01', 'YYYYMMDD'), 1))
+    GROUP BY r.cod_objetocusto, r.cod_item_custo, TO_CHAR(r.dataretirada, 'YYYYMM'),
+        CASE
+            WHEN UPPER(m.descricao) LIKE '%NEMAT%' OR UPPER(gm.descricao) LIKE '%NEMAT%' THEN 'Nematicidas'
+            WHEN gm.cod_grupomaterial = 3 THEN 'Herbicidas'
+            WHEN gm.cod_grupomaterial = 5 THEN 'Fungicidas'
+            WHEN gm.cod_grupomaterial = 6 THEN 'Inseticidas'
+            ELSE 'Outros defensivos'
+        END
+),
+def_total AS (
+    SELECT objeto, item, mes, SUM(peso) AS peso
+    FROM def_peso
+    GROUP BY objeto, item, mes
 )
 SELECT
     r.origem AS origem_objeto,
@@ -246,18 +285,23 @@ SELECT
     ge.descricao AS grupo_empenho,
     r.cod_empenho,
     emp.descricao AS empenho_descricao,
+    dp.classe AS classe_defensivo,
     ic.cod_grupo_item_custo,
     gic.descricao AS grupo_item_descricao,
     r.cod_item_custo,
     ic.descricao AS item_descricao,
     r.neg_origem,
     r.orig_processo,
-    SUM(r.valor_rateado) AS valor
+    SUM(r.valor_rateado * CASE WHEN dt.peso > 0 THEN dp.peso / dt.peso ELSE 1 END) AS valor
 FROM rateio r
 JOIN custo.objetocusto dest ON dest.cod_objetocusto = r.dest_obj
 LEFT JOIN custo.objetocusto orig ON orig.cod_objetocusto = r.origem
 LEFT JOIN custo.empenho emp ON emp.cod_empenho = r.cod_empenho
 LEFT JOIN custo.grupoempenho ge ON ge.cod_grupoempenho = r.cod_grupoempenho
+LEFT JOIN def_total dt ON r.cod_empenho = 241 AND dt.objeto = r.origem
+   AND dt.item = r.cod_item_custo AND dt.mes = TO_CHAR(r.anomes)
+LEFT JOIN def_peso dp ON dp.objeto = dt.objeto AND dp.item = dt.item
+   AND dp.mes = dt.mes AND dt.peso > 0
 LEFT JOIN custo.item_custo ic
     ON ic.cod_item_custo = r.cod_item_custo
    AND r.cod_item_custo <> 0
@@ -274,6 +318,9 @@ GROUP BY
     ge.descricao,
     r.cod_empenho,
     emp.descricao,
+    dp.classe,
+    dp.peso,
+    dt.peso,
     ic.cod_grupo_item_custo,
     gic.descricao,
     r.cod_item_custo,

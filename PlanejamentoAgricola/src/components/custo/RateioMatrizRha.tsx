@@ -461,6 +461,8 @@ export function RateioMatrizRha({ data, printMeta }: Props) {
       colunas,
       origens,
       linhas: data.linhas.filter((linha) => linha.tipo === "total"
+        || (linha.chave.startsWith("ins-241-classe-") && data.linhas.some((pai) =>
+          pai.chave === "ins-241" && colunas.some((coluna) => Math.abs(pai.celulas[coluna.key]?.valor ?? 0) > 0.0001)))
         || colunas.some((coluna) => Math.abs(linha.celulas[coluna.key]?.valor ?? 0) > 0.0001)
         || origens?.some((origem) => linha.tipo === "subtotal" ? origem.secao === linha.secao : origem.linhaChave === linha.chave)),
     };
@@ -605,12 +607,12 @@ function RateioTabela({ data, printMeta, titulo }: Props & { titulo: string }) {
                     : "";
               return (
                 <Fragment key={row.chave}>
-                  <tr className={cls}>
+                  <tr className={cls} style={row.chave === "ins-241" ? { fontWeight: 700 } : undefined}>
                     <td
                       className="matriz-row-label"
                       style={{ paddingLeft: 8 + (row.indent ?? 0) * 16 }}
                     >
-                      {row.label}
+                      {row.chave === "ins-241" ? <strong>{row.label}</strong> : row.label}
                       {data.origens?.length ? <button
                         type="button"
                         className="matriz-origem-abrir no-print"
@@ -669,6 +671,12 @@ function RateioTabela({ data, printMeta, titulo }: Props & { titulo: string }) {
         </table>
       </div>
 
+      {data.linhas.some((linha) => linha.chave === "ins-241") && (
+        <p className="muted" style={{ fontSize: 12 }}>
+          As classes de Defensivos são distribuídas proporcionalmente aos valores das requisições
+          de materiais do mesmo objeto, item e mês. Valores sem correspondência ficam em Outros defensivos.
+        </p>
+      )}
       <details className="matriz-rha-details no-print">
         <summary>Unidades por coluna (R$/ha)</summary>
         <ul style={{ margin: "8px 0 0", paddingLeft: 20, fontSize: 13 }}>

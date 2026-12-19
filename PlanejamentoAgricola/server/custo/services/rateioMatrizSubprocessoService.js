@@ -160,6 +160,7 @@ function mapLinha(row) {
     grupoEmpenho: row.GRUPO_EMPENHO ?? row.grupo_empenho ?? null,
     codEmpenho: toNumber(row.COD_EMPENHO ?? row.cod_empenho),
     empenhoDescricao: row.EMPENHO_DESCRICAO ?? row.empenho_descricao ?? null,
+    classeDefensivo: row.CLASSE_DEFENSIVO ?? row.classe_defensivo ?? null,
     codGrupoItemCusto: toNumber(
       row.COD_GRUPO_ITEM_CUSTO ?? row.cod_grupo_item_custo
     ),
@@ -697,7 +698,12 @@ export function montarMatriz(linhas, ha, tons, totalPool = 0) {
   for (const lin of linhasRateio) {
     if (!(Math.abs(lin.valor) > 0.0001)) continue;
 
-    const meta = lin.conciliacao ? { ...metaAdm('Conciliação do período'), chave: 'conciliacao' } : classificarLinha(lin);
+    const base = lin.conciliacao ? { ...metaAdm('Conciliação do período'), chave: 'conciliacao' } : classificarLinha(lin);
+    const meta = lin.codEmpenho === 241
+      ? { secao: 'insumos', grupo: 'defensivo_classe',
+          chave: `ins-241-classe-${lin.classeDefensivo || 'Outros defensivos'}`,
+          label: lin.classeDefensivo || 'Outros defensivos', indent: 2 }
+      : base;
     const destino = destinoEstagio(lin, meta, colunaDestino(lin));
     estagioValores[destino] += lin.valor;
     const col = colunaRateioEstagio(destino);
@@ -722,6 +728,23 @@ export function montarMatriz(linhas, ha, tons, totalPool = 0) {
       item: lin.itemDescricao || null,
       valor: lin.valor,
     });
+  }
+
+  // O total de Defensivos é exibido acima das classes e entra uma única vez
+  // no subtotal de Insumos. As origens permanecem nas classes.
+  const classesDefensivos = [...rowMap.values()].filter((row) => row.grupo === 'defensivo_classe');
+  if (classesDefensivos.length) {
+    for (const label of ['Herbicidas', 'Inseticidas', 'Fungicidas', 'Nematicidas', 'Outros defensivos']) {
+      const chave = `ins-241-classe-${label}`;
+      if (!rowMap.has(chave)) classesDefensivos.push(ensureRow({
+        chave, label, secao: 'insumos', grupo: 'defensivo_classe', indent: 2,
+      }));
+    }
+    const defensivos = ensureRow({ chave: 'ins-241', label: 'Defensivos', secao: 'insumos',
+      grupo: 'defensivos', indent: 1 });
+    for (const classe of classesDefensivos) {
+      for (const col of COLUNAS_ROTEAMENTO) defensivos.celulas[col].valor += classe.celulas[col].valor;
+    }
   }
 
   const totalFormacao = COLUNAS_FORMACAO_PARTES.reduce(
@@ -815,7 +838,7 @@ export function montarMatriz(linhas, ha, tons, totalPool = 0) {
     let ins = 0;
     let adm = 0;
     for (const row of rowMap.values()) {
-      if (row.tipo === 'subtotal') continue;
+      if (row.tipo === 'subtotal' || row.grupo === 'defensivo_classe') continue;
       const v =
         col.key === 'formacao'
           ? celulaFormacao(row, totalFormacao, haFormacao).valor
@@ -848,9 +871,15 @@ export function montarMatriz(linhas, ha, tons, totalPool = 0) {
     if (subtotal) linhasOut.push(subtotal);
 
     const items = [...rowMap.values()]
-      .filter((r) => r.secao === sec.key && r.tipo !== 'subtotal')
+      .filter((r) => r.secao === sec.key && r.tipo !== 'subtotal' && r.grupo !== 'defensivo_classe')
       .sort(sortItensSecao);
-    linhasOut.push(...items);
+    const ordemDefensivos = ['Herbicidas', 'Inseticidas', 'Fungicidas', 'Nematicidas', 'Outros defensivos'];
+    for (const item of items) {
+      linhasOut.push(item);
+      if (item.grupo === 'defensivos') {
+        linhasOut.push(...classesDefensivos.sort((a, b) => ordemDefensivos.indexOf(a.label) - ordemDefensivos.indexOf(b.label)));
+      }
+    }
   }
 
   const stripInternalCells = (row) => ({
