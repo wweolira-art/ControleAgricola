@@ -23,7 +23,7 @@ export function periodosChuva(hoje: string, modo: ModoChuva) {
   };
 }
 
-export function resumirChuva(itens: Chuva[], fazendas: Set<number>, inicio: string, fim: string, hoje: string, modo: ModoChuva = "safra") {
+export function resumirChuva(itens: Chuva[], fazendas: Set<number>, inicio: string, fim: string, hoje: string, modo: ModoChuva = "safra", areas?:Map<number,number>) {
   const limites = periodosChuva(hoje, modo);
   const totais = new Map<number, number>();
   const chuvaMensal = new Map<string, number>();
@@ -33,8 +33,10 @@ export function resumirChuva(itens: Chuva[], fazendas: Set<number>, inicio: stri
     if (r.DIA >= inicio && r.DIA <= fim)
       totais.set(+r.FAZENDA, (totais.get(+r.FAZENDA) ?? 0) + r.MM);
     const dia = dias.get(r.DIA) ?? {soma: 0, n: 0};
-    dia.soma += r.MM;
-    dia.n++;
+    const peso=areas ? areas.get(+r.FAZENDA) ?? 0 : 1;
+    if (!(peso>0) || !Number.isFinite(r.MM) || r.MM<0) continue;
+    dia.soma += r.MM*peso;
+    dia.n+=peso;
     dias.set(r.DIA, dia);
   }
 

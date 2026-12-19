@@ -17,6 +17,7 @@ export function periodoIrrigacao(inicio:string, fim:string, safra?:string) {
 export function resumoIrrigacao(rows:Agua[], lotes:Map<string,{areaHa:number|null}>,
   inicio:string, fim:string, chuva:Map<string,number>) {
   const areas = new Map<string,number>();
+  for (const [chave,lote] of lotes) if (lote.areaHa != null && lote.areaHa > 0) areas.set(chave,lote.areaHa);
   const meses = new Map<string,MesAgua>();
   for (let anoMes = inicio.slice(0,7); anoMes <= fim.slice(0,7) && inicio <= fim;) {
     meses.set(anoMes, {mes:anoMes, area:0, mm:0, chuva:chuva.get(anoMes) ?? null, operacoes:[]});

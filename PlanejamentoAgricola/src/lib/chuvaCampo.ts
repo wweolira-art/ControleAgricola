@@ -4,7 +4,7 @@ export type DiaCampo = {campo:string; dia:string; mm:number; pontos:string[]};
 export type LoteCampo = {chave:string; area:number|null};
 export type ChuvaMensalCampo = {mm:number|null; completa:boolean; pontos:string[]; campos:string[]};
 
-function campoNaData(historico:HistoricoCampo[], dia:string) {
+export function campoNaData(historico:HistoricoCampo[], dia:string) {
   const campos=new Map<number,string>();
   for (const h of [...historico].sort((a,b)=>a.INICIO.localeCompare(b.INICIO))) {
     if (h.INICIO<=dia && (!h.FIM || h.FIM>=dia) && h.CAMPO?.trim())
@@ -34,6 +34,18 @@ export function agruparChuvaCampos(rows:LeituraPonto[], historico:HistoricoCampo
     d.soma+=p.mm; d.pontos.push(p.ponto); dias.set(k,d);
   }
   return [...dias.values()].map(d=>({campo:d.campo,dia:d.dia,mm:d.soma/d.pontos.length,pontos:d.pontos.sort()}));
+}
+
+// Uma leitura representativa por fazenda e dia, compartilhada pelos gráficos.
+export function chuvaPorFazenda(dias:DiaCampo[], historico:HistoricoCampo[]) {
+  const indice=new Map(dias.map(d=>[d.campo+"|"+d.dia,d.mm]));
+  const datas=[...new Set(dias.map(d=>d.dia))];
+  const result:{FAZENDA:number;DIA:string;MM:number}[]=[];
+  for (const dia of datas) for (const [fazenda,campo] of campoNaData(historico,dia)) {
+    const mm=indice.get(campo+"|"+dia);
+    if (mm!=null) result.push({FAZENDA:fazenda,DIA:dia,MM:mm});
+  }
+  return result;
 }
 
 export function chuvaPonderadaCampos(dias:DiaCampo[], historico:HistoricoCampo[],

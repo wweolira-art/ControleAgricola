@@ -8,8 +8,8 @@ import "./operacoesBiometria.css";
 import { periodoIrrigacao, resumoIrrigacao, type Agua } from "../../lib/laminaBiometria";
 import { IrrigacaoBiometria } from "./IrrigacaoBiometria";
 import { BalancoHidricoBiometria } from "./BalancoHidricoBiometria";
-import type { ETo } from "../../lib/balancoHidrico";
-import { chuvaPonderadaCampos, type DiaCampo, type HistoricoCampo } from "../../lib/chuvaCampo";
+import type { CicloCana } from "../../lib/balancoDiario";
+import { chuvaPorFazenda, type DiaCampo, type HistoricoCampo } from "../../lib/chuvaCampo";
 import { useApp } from "../../store";
 import { datasSafraBiometria, safraBiometria } from "../../lib/periodo-biometria";
 
@@ -35,6 +35,36 @@ function useFonte<T>(fonte:string,{inicio,fim,revisao}:Props,safra?:string, ativ
     return ()=>{ativo=false;};
   },[fonte,inicio,fim,revisao,safra,ativa]);
   return estado;
+}
+
+function useChuvaCampos(inicio:string,fim:string,revisao:string) {
+  const [estado,setEstado]=useState<{itens:Chuva[];aviso:string}>({itens:[],aviso:"Consultando pluviômetros…"});
+  useEffect(()=>{
+    let ativo=true;
+    if (!inicio || !fim || inicio>fim) {setEstado({itens:[],aviso:"Período inválido."});return;}
+    const partes:{inicio:string;fim:string}[]=[];
+    for (let t=Date.parse(inicio+"T00:00:00Z");t<=Date.parse(fim+"T00:00:00Z");t+=365*86400000) {
+      partes.push({inicio:new Date(t).toISOString().slice(0,10),
+        fim:new Date(Math.min(t+364*86400000,Date.parse(fim+"T00:00:00Z"))).toISOString().slice(0,10)});
+    }
+    setEstado({itens:[],aviso:"Consultando pluviômetros…"});
+    Promise.all(partes.map(p=>api.chuvaCampoBiometria(p.inicio,p.fim))).then(rs=>{
+      if (!ativo) return;
+      const historico=rs.flatMap(r=>r.historico), dias=rs.flatMap(r=>r.dias);
+      setEstado({itens:chuvaPorFazenda(dias,historico),aviso:""});
+    }).catch(()=>{if (ativo) setEstado({itens:[],aviso:"Consulta de pluviômetros indisponível."});});
+    return ()=>{ativo=false;};
+  },[inicio,fim,revisao]);
+  return estado;
+}
+
+function areasPorFazenda(lotes:{chave:string;area:number|null}[]) {
+  const areas=new Map<number,number>();
+  for (const l of lotes) {
+    const f=Number(l.chave.split(":")[0]);
+    if (l.area!=null && l.area>0) areas.set(f,(areas.get(f)??0)+l.area);
+  }
+  return areas;
 }
 
 function PainelIrrigacao(props: Props & {
@@ -79,13 +109,14 @@ function PainelIrrigacao(props: Props & {
   },[periodo.inicio,periodo.fim,codigos,chaveMeteo]);
   const carregou=meteo.chave===chaveMeteo;
   const registros=carregou?meteo.rows:[];
-  const eto:ETo[]=registros.filter(r=>r.eto!=null).map(r=>({FAZENDA:r.fazenda,DIA:r.dia,ETO:r.eto!}));
-  const chuvaCombinada=new Map(chuva.itens.map(r=>[r.FAZENDA+":"+r.DIA,r]));
-  for (const r of registros) {
-    const k=r.fazenda+":"+r.dia;
-    if (!chuvaCombinada.has(k) && r.chuva!=null) chuvaCombinada.set(k,{FAZENDA:r.fazenda,DIA:r.dia,MM:r.chuva});
-  }
   const avisoMeteo=!carregou?"Consultando Open-Meteo…":meteo.avisos.join(" · ");
+  const [ciclo,setCiclo]=useState<{safra:string;rows:CicloCana[];aviso:string}>({safra:"",rows:[],aviso:""});
+  useEffect(()=>{
+    let ativo=true;
+    api.ciclosBiometria(safra).then(rows=>{if (ativo) setCiclo({safra,rows,aviso:""});})
+      .catch(()=>{if (ativo) setCiclo({safra,rows:[],aviso:"Cadastro de plantio e corte indisponível."});});
+    return ()=>{ativo=false;};
+  },[safra,props.revisao]);
   const chaveCampo=periodo.inicio+"|"+periodo.fim;
   const [camposChuva,setCamposChuva]=useState<{
     chave:string; historico:HistoricoCampo[]; dias:DiaCampo[]; aviso:string
@@ -105,19 +136,19 @@ function PainelIrrigacao(props: Props & {
   const lotesChuva=[...props.lotes].map(([chave,r])=>({
     chave,area:areasAgua.get(chave) != null && areasAgua.get(chave)!>0 ? areasAgua.get(chave)! : r.areaHa
   }));
-  const chuvaCampos=chuvaPonderadaCampos(campoAtual?.dias ?? [],campoAtual?.historico ?? [],
-    lotesChuva,periodo.inicio,periodo.fim);
-  const {chuvaMensal} = resumirChuva(chuva.itens, fazendas, periodo.inicio, periodo.fim, props.hoje);
+  const {chuvaMensal} = resumirChuva(chuva.itens, fazendas, periodo.inicio, periodo.fim, props.hoje, "safra", areasPorFazenda(lotesChuva));
   const resumo = resumoIrrigacao(agua.itens, props.lotes, periodo.inicio, periodo.fim, chuvaMensal);
   const armazenamento = "biometria:kc:" + safra + ":" + [...props.lotes.keys()].sort().join(",");
   return <>
     <IrrigacaoBiometria resumo={resumo} aviso={agua.aviso} avisoChuva={chuva.aviso}
       periodo={periodo} filtroSafra={filtro} />
     <BalancoHidricoBiometria key={armazenamento} armazenamento={armazenamento} meses={resumo.meses}
-      {...periodo} safra={safra} fazendas={fazendas} chuva={[...chuvaCombinada.values()]} eto={eto}
-      previsao={registros.some(r=>r.fonte==="forecast")}
-      chuvaCampos={chuvaCampos} avisoCampos={campoAtual?.aviso ?? "Consultando pluviômetros por Campo…"}
-      aviso={agua.aviso} avisoEto={avisoMeteo} avisoChuva={chuva.aviso}/>
+      {...periodo} hoje={props.hoje} safra={safra}
+      lotes={lotesChuva} ciclos={ciclo.safra===safra?ciclo.rows:[]} meteo={registros}
+      historico={campoAtual?.historico ?? []} dias={campoAtual?.dias ?? []}
+      avisoCampos={campoAtual?.aviso ?? "Consultando pluviômetros por Campo…"}
+      avisoCiclo={ciclo.safra===safra?ciclo.aviso:"Consultando cadastro dos talhões…"}
+      aviso={agua.aviso} avisoEto={avisoMeteo}/>
   </>;
 }
 
@@ -128,7 +159,7 @@ export function OperacoesBiometria(props:React.PropsWithChildren<Props>) {
   const inicioAnterior = [periodosChuva(hoje, "safra").inicioAnterior, periodosChuva(hoje, "ano").inicioAnterior].sort()[0];
   const inicioChuva = props.inicio < inicioAnterior ? props.inicio : inicioAnterior;
   const fimChuva = props.fim > hoje ? props.fim : hoje;
-  const chuva = useFonte<Chuva>("chuva", {...props,inicio:inicioChuva,fim:fimChuva});
+  const chuva = useChuvaCampos(inicioChuva,fimChuva,props.revisao);
   const solo=useFonte<Solo>("solo",props);
   const produtos=useFonte<Produto>("produtos",props);
   const lotes=new Map<string,AnaliseBiometricaRegistro>();
@@ -137,7 +168,8 @@ export function OperacoesBiometria(props:React.PropsWithChildren<Props>) {
     if ((lotes.get(k)?.data ?? "")<r.data) lotes.set(k,r);
   }
   const fazendas=new Set([...lotes.values()].map(r=>Number(r.fazenda)));
-  const resumo = resumirChuva(chuva.itens, fazendas, props.inicio, props.fim, hoje, modoChuva);
+  const resumo = resumirChuva(chuva.itens, fazendas, props.inicio, props.fim, hoje, modoChuva,
+    areasPorFazenda([...lotes].map(([chave,r])=>({chave,area:r.areaHa}))));
   const medidas=new Map(solo.itens.map(r=>[chave(r),r]));
   let soma=0,n=0;
   for (const k of lotes.keys()) {

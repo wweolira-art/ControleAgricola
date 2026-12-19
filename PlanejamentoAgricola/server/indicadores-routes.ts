@@ -2,6 +2,7 @@ import { idadesPorTalhao } from "./indicadores/idade-media-cana.js";
 import { operacoesBiometria } from "./indicadores/biometria-operacoes.js";
 import { meteorologiaFazendas } from "./indicadores/open-meteo.js";
 import { chuvaPorCampo } from "./indicadores/chuva-campo.js";
+import { ciclosCana } from "./indicadores/ciclo-cana.js";
 import { listarParametrosEquipamentosIrrigacao, salvarParametrosEquipamentoIrrigacao } from "./indicadores/irrigacao-equipamentos-parametros.js";
 import { salvarTipoLocal, removerTipoLocal, removerTipoMaterialPadrao } from "./indicadores/gestao-manutencao-tipos.js";
 import {
@@ -560,6 +561,13 @@ export function registerIndicadoresRoutes(app: Express) {
   });
   app.get("/api/indicadores/analise-biometrica/operacoes", async (req,res) => {
     try {
+      if (queryStr(req,"fonte") === "ciclo-cana") {
+        const safra=queryStr(req,"safra") ?? "";
+        if (!/^\d{2,4}\/\d{2,4}$/.test(safra))
+          throw Object.assign(new Error("Informe uma safra válida."),{status:400});
+        res.json(await ciclosCana(safra));
+        return;
+      }
       if (queryStr(req,"fonte") === "chuva-campo") {
         const inicio=queryStr(req,"inicio") ?? "", fim=queryStr(req,"fim") ?? "";
         if (![inicio,fim].every(d=>/^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d))) ||

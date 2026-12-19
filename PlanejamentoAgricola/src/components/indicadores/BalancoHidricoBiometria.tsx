@@ -1,30 +1,34 @@
 import {useEffect, useRef, useState} from "react";
 import {Chart, type ChartDataset} from "chart.js";
 import type {} from "chartjs-plugin-datalabels";
-import {balancoHidrico, fases, type ETo, type ConfigKc} from "../../lib/balancoHidrico";
-import type {Chuva} from "../../lib/chuvaBiometria";
+import {fases, type ConfigKc} from "../../lib/balancoHidrico";
+import {balancoDiario, kcReferencia, type CicloCana, type MeteoDia, type ModoMeteo} from "../../lib/balancoDiario";
+
 import type {MesAgua} from "../../lib/laminaBiometria";
-import type {ChuvaMensalCampo} from "../../lib/chuvaCampo";
+import type {DiaCampo, HistoricoCampo} from "../../lib/chuvaCampo";
 
 const numero = new Intl.NumberFormat("pt-BR",{maximumFractionDigits:2});
 const mm = (n:number|null) => n == null ? "—" : numero.format(n) + " mm";
 const data = (s:string) => s.split("-").reverse().join("/");
 const mesNome = (mes:string) => new Date(mes+"-01T12:00:00Z").toLocaleDateString("pt-BR",
   {month:"short",year:"2-digit",timeZone:"UTC"}).replace(". de ","/");
-type Linha = ReturnType<typeof balancoHidrico>["linhas"][number];
+type Linha = ReturnType<typeof balancoDiario>["linhas"][number];
 
 function Grafico({linhas,saldo=false}:{linhas:Linha[];saldo?:boolean}) {
   const ref = useRef<HTMLCanvasElement>(null);
   const titulo = saldo ? "Saldo hídrico mensal (mm)" : "Água recebida e demanda da cultura (mm)";
-  const disponivel = linhas.some(m => saldo ? m.saldo != null : m.etc != null || m.chuva != null || m.irrigacao != null);
+  const disponivel = linhas.some(m => saldo ? m.saldo != null || m.saldoParcial != null : m.etc != null || m.chuvaRegistrada != null || m.irrigacao != null);
   useEffect(()=>{
     if (!ref.current) return;
     const datasets:ChartDataset<"line"|"bar">[] = saldo ? [
-      {type:"bar", label:"Saldo",data:linhas.map(m=>m.saldo),
-        backgroundColor:linhas.map(m=>m.saldo != null && m.saldo < 0 ? "#c33f42" : "#208153")},
+      {type:"bar", label:"Saldo",data:linhas.map(m=>m.saldo??m.saldoParcial),
+        backgroundColor:linhas.map(m=>{
+          const v=m.saldo??m.saldoParcial;
+          return v!=null && v<0 ? (m.saldo==null?"#c33f4280":"#c33f42") : (m.saldo==null?"#20815380":"#208153");
+        })},
     ] : [
       {type:"bar",label:"Irrigação",data:linhas.map(m=>m.irrigacao),backgroundColor:"#197cb7",stack:"aporte",order:2},
-      {type:"bar",label:"Chuva",data:linhas.map(m=>m.chuva),backgroundColor:"#248356",stack:"aporte",order:2},
+      {type:"bar",label:"Chuva registrada",data:linhas.map(m=>m.chuvaRegistrada),backgroundColor:"#248356",stack:"aporte",order:2},
     ];
     if (!saldo && linhas.some(m=>m.etc!=null)) datasets.push({
       type:"line",label:"Demanda (ETc)",data:linhas.map(m=>m.etc),borderColor:"#b86b00",
@@ -42,14 +46,16 @@ function Grafico({linhas,saldo=false}:{linhas:Linha[];saldo?:boolean}) {
         plugins:{
           legend:{display:!saldo,position:"top",align:"start",onClick:()=>{},
             labels:{usePointStyle:true,boxWidth:9,boxHeight:9}},
-          datalabels:{display:ctx=>saldo && linhas[ctx.dataIndex].saldo!=null,
+          datalabels:{display:ctx=>saldo && (linhas[ctx.dataIndex].saldo??linhas[ctx.dataIndex].saldoParcial)!=null,
             anchor:"end",align:"end",formatter:(v:number)=>numero.format(v),color:"#18392b",font:{weight:"bold"}},
           tooltip:{displayColors:false,backgroundColor:"#10362d",callbacks:{label:()=>"",beforeBody:items=>{
             const m=linhas[items[0].dataIndex];
-            return ["Chuva registrada · "+mm(m.chuva),"Irrigação · "+mm(m.irrigacao),"Aporte · "+mm(m.aporte),
+            return ["Chuva registrada · "+mm(m.chuvaRegistrada)+" ("+m.diasChuva+"/"+m.dias+" dias com leitura)",
+              "Cobertura completa · "+m.diasChuvaCompleta+" dias","Irrigação · "+mm(m.irrigacao),"Aporte completo · "+mm(m.aporte),
               "Origem · "+(m.campos.join(", ") || "Campo indisponível")+" · "+m.pontos.length+" pontos",
-              "ETo · "+mm(m.eto), (m.fase || "Fase não definida")+" · Kc "+(m.kc==null?"—":numero.format(m.kc)),
-              "ETc · "+mm(m.etc),"Saldo · "+mm(m.saldo)];
+              "ETo · "+mm(m.eto), "Fases · "+(m.fases.join(", ") || "Não identificadas"),
+              "ETc · "+mm(m.etc),"Saldo completo · "+mm(m.saldo),
+              "Saldo parcial · "+mm(m.saldoParcial)+" ("+m.diasComparaveis+" dias comparáveis)"];
           }}},
         },
       },
@@ -63,70 +69,73 @@ function Grafico({linhas,saldo=false}:{linhas:Linha[];saldo?:boolean}) {
   </section>;
 }
 
-type Props = { meses:MesAgua[]; inicio:string; fim:string; safra:string; fazendas:Set<number>;
-  chuva:Chuva[]; eto:ETo[]; aviso:string; avisoEto:string; avisoChuva:string; armazenamento:string; previsao?:boolean;
-  chuvaCampos:Map<string,ChuvaMensalCampo>; avisoCampos:string };
+type Props = { meses:MesAgua[]; inicio:string; fim:string; safra:string; hoje:string;
+  lotes:{chave:string;area:number|null}[]; ciclos:CicloCana[]; meteo:MeteoDia[];
+  historico:HistoricoCampo[]; dias:DiaCampo[]; aviso:string; avisoEto:string;
+  avisoCampos:string; avisoCiclo:string; armazenamento:string };
 
 export function BalancoHidricoBiometria(p:Props) {
+  const [modo,setModo] = useState<ModoMeteo>("historico");
   const [config,setConfig] = useState<ConfigKc>(()=>{
     try {
-      const salvo = JSON.parse(localStorage.getItem(p.armazenamento) || "null");
+      const salvo=JSON.parse(localStorage.getItem(p.armazenamento)||"null");
       if (salvo?.coeficientes && salvo?.faseMes) return salvo;
-    } catch { /* Sem acesso ao armazenamento local. */ }
+    } catch { /* Armazenamento indisponível. */ }
     return {coeficientes:{},faseMes:{}};
   });
-  const [erro,setErro] = useState(false);
+  const [erro,setErro]=useState(false);
   function editar(proxima:ConfigKc) {
     setConfig(proxima);
-    try {localStorage.setItem(p.armazenamento,JSON.stringify(proxima)); setErro(false);}
+    try {localStorage.setItem(p.armazenamento,JSON.stringify(proxima));setErro(false);}
     catch {setErro(true);}
   }
-  const r = balancoHidrico(p.meses,p.inicio,p.fim,p.fazendas,p.eto,p.chuva,config,p.chuvaCampos);
-  const parcial = r.linhas.some(m=>!m.chuvaCompleta);
-  const mesesConfiguraveis = r.linhas.filter(m => m.eto != null && m.chuvaCompleta && m.irrigacao != null);
-  const podeConfigurar = mesesConfiguraveis.length > 0;
-  const cards = [
-    ["Precipitação registrada",r.chuva],["Irrigação acumulada",r.irrigacao],["Aporte hídrico",r.aporte],
+  const r=balancoDiario({...p,modo,config,irrigacaoDisponivel:!p.aviso,chuvaDisponivel:!p.avisoCampos});
+  const cards=[
+    ["Precipitação registrada",r.chuvaRegistrada],["Irrigação acumulada",r.irrigacao],["Aporte hídrico",r.aporte],
     ["Evapotranspiração de referência · ETo",r.eto],["Evapotranspiração da cultura · ETc",r.etc],["Saldo hídrico simplificado",r.saldo],
   ] as const;
   return <article className="bio-table-section bio-agua bio-balanco">
     <h3>Balanço Hídrico Agrícola</h3>
-    <small>Safra {p.safra} · {data(p.inicio)} a {data(p.fim)} · Mesmo período da irrigação</small>
-    <small> ETo da Open-Meteo · {p.previsao ? "Inclui previsão meteorológica" : "Histórico de reanálise"}</small>
-    {p.aviso ? <p role="status">{p.aviso}</p> : <>
+    <small>Safra {p.safra} · {data(p.inicio)} a {data(p.fim)}</small>
+    <div className="bio-chart-mode" role="group" aria-label="Origem meteorológica">
+      {(["historico","previsao"] as const).map(m=><button key={m} type="button" aria-pressed={modo===m}
+        className={modo===m?"is-active":""} onClick={()=>setModo(m)}>{m==="historico"?"Histórico":"Previsão"}</button>)}
+    </div>
+    <small>{modo==="historico"?"Chuva observada por Campo · ETo histórica Open-Meteo":"Chuva e ETo previstas pela Open-Meteo · a partir de hoje"}</small>
+    {!r.linhas.length ? <p role="status">Nenhum dia deste tipo no período selecionado.</p> : <>
       <div className="bio-agua-cards">{cards.map(([nome,n])=><div key={nome}>{nome}
-        <strong style={nome.startsWith("Saldo") && n!=null ? {color:n<0?"#b72b38":"#176841"}:undefined}>{mm(n)}</strong>
-      </div>)}</div>
-      <div className="bio-balanco-notas" role="status">
-        {r.eto==null && <div>{p.avisoEto ? "ETo · "+p.avisoEto : "ETo diária indisponível ou incompleta no Oracle. ETc e saldo dependem dessa leitura em cada fazenda."}</div>}
-        {p.avisoCampos && <div>{p.avisoCampos}</div>}
-        {parcial && <div>Chuva por Campo com cobertura incompleta. Meses sem leitura representativa ficam sem aporte e saldo.</div>}
-        {r.irrigacao==null && <div>Há meses sem aplicação registrada ou sem área física válida.</div>}
-        {mesesConfiguraveis.some(m=>m.kc==null) && <div>Defina a fase e o Kc dos meses com dados disponíveis para calcular a ETc.</div>}
+        <strong style={nome.startsWith("Saldo") && n!=null?{color:n<0?"#b72b38":"#176841"}:undefined}>{mm(n)}</strong>
+        {nome==="Precipitação registrada" && <small>{r.diasChuva} de {r.dias} dias com leitura · {r.diasChuvaCompleta} com todos os Campos</small>}
+      </div>)}<div>Atendimento da demanda hídrica
+        <strong>{r.atendimento==null?"—":numero.format(r.atendimento)+"%"}</strong>
+        {r.atendimento==null && r.atendimentoParcial!=null && <small>Parcial · {numero.format(r.atendimentoParcial)}% em {r.diasComparaveis} dias comparáveis</small>}
       </div>
-      <details>
-        <summary>Origem da precipitação por mês</summary>
-        {r.linhas.map(m=><p key={m.mes}><strong>{mesNome(m.mes)}</strong> · {m.campos.join(", ") || "Campo não identificado"} ·
-          {" "}{m.pontos.length} pontos · {m.chuvaCompleta ? "Média por Campo, ponderada pela área agrícola" : "Indisponível"}
-          {m.pontos.length>0 && " · Pontos " + m.pontos.join(", ")}</p>)}
+        {r.saldo==null && r.saldoParcial!=null && <div>Saldo nos dias comparáveis
+          <strong>{mm(r.saldoParcial)}</strong><small>{r.diasComparaveis} dias com chuva, irrigação e ETc registradas</small></div>}
+      </div>
+      {(p.aviso || p.avisoEto || p.avisoCampos || p.avisoCiclo || r.linhas.some(m=>m.faltas.length>0)) &&
+        <div className="bio-balanco-notas" role="status">
+          {[p.aviso,p.avisoEto,p.avisoCampos,p.avisoCiclo].filter(Boolean).map(a=><div key={a}>{a}</div>)}
+          {r.linhas.filter(m=>m.faltas.length).map(m=><div key={m.mes}>{mesNome(m.mes)} · Faltam: {m.faltas.join("; ")}.
+            {m.datasIncompletas.length>0 && " Dias: "+m.datasIncompletas.map(d=>d.slice(8)).join(", ")+ "."}</div>)}
+        </div>}
+      <details><summary>Origem da precipitação por mês</summary>
+        {r.linhas.map(m=><p key={m.mes}>{mesNome(m.mes)} · {modo==="previsao"?"Open-Meteo":(m.campos.join(", ")||"Campo não identificado")+" · "+m.pontos.length+" pontos"}</p>)}
       </details>
-      {podeConfigurar && <details>
-        <summary>Configurar Kc por fase de desenvolvimento</summary>
-        <p>Informe os coeficientes e escolha a fase predominante de cada mês. A configuração vale para os talhões selecionados nesta safra e fica salva neste navegador.</p>
+      <details><summary>Configurar Kc por fase de desenvolvimento</summary>
+        <p>Fase estimada pelos dias desde o plantio ou último corte. Os limites de 60, 180 e 330 dias são indicativos. Ajuste a fase mensal quando necessário. Os coeficientes de referência podem ser alterados.</p>
         <div className="bio-kc">{fases.map(f=><label key={f}>{f}
-          <input type="text" inputMode="decimal" placeholder="Kc" value={config.coeficientes[f]??""}
-            aria-invalid={!!config.coeficientes[f] && !(Number(config.coeficientes[f].replace(",","."))>0)}
+          <input inputMode="decimal" placeholder={kcReferencia[f] || "Interpolado"} value={config.coeficientes[f]??""}
             onChange={e=>editar({...config,coeficientes:{...config.coeficientes,[f]:e.target.value}})}/>
         </label>)}</div>
-        <div className="bio-kc">{mesesConfiguraveis.map(m=><label key={m.mes}>{mesNome(m.mes)}
-          <select value={m.fase??""} onChange={e=>editar({...config,faseMes:{...config.faseMes,[m.mes]:e.target.value}})}>
-            <option value="">Escolha a fase</option>{fases.map(f=><option key={f}>{f}</option>)}
-          </select>
-        </label>)}</div>
-        {erro && <p role="alert">Não foi possível salvar no navegador. Os ajustes valem somente nesta sessão.</p>}
-      </details>}
+        <div className="bio-kc">{r.linhas.map(m=><label key={m.mes}>{mesNome(m.mes)}
+          <select value={config.faseMes[m.mes]??""} onChange={e=>editar({...config,faseMes:{...config.faseMes,[m.mes]:e.target.value}})}>
+            <option value="">Automática por talhão</option>{fases.map(f=><option key={f}>{f}</option>)}
+          </select></label>)}</div>
+        {erro && <p role="alert">Não foi possível salvar no navegador.</p>}
+      </details>
       <div className="bio-agua-graficos"><Grafico linhas={r.linhas}/><Grafico linhas={r.linhas} saldo/></div>
-      <small>Saldo = chuva + irrigação − ETc. Valores negativos indicam possível déficit, positivos indicam possível excedente. O cálculo não considera armazenamento de água no solo.</small>
+      <small>Chuva registrada é ponderada pela área com leitura em cada dia. Cobertura incompleta limita sua representatividade. Saldo = chuva + irrigação − ETc. Atendimento = aporte / ETc × 100. Barras de saldo claras representam somente dias comparáveis. O balanço não considera a reserva de água no solo.</small>
     </>}
   </article>;
 }

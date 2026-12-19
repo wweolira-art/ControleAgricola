@@ -4080,6 +4080,8 @@ export const api = {
   },
   idadesBiometria: (safra: string) =>
     get<{ fazenda: number; talhao: number; folha: string }[]>(`/api/indicadores/analise-biometrica/idades?${new URLSearchParams({ safra })}`),
+  ciclosBiometria: (safra:string) =>
+    get<import("./lib/balancoDiario").CicloCana[]>(`/api/indicadores/analise-biometrica/operacoes?${new URLSearchParams({fonte:"ciclo-cana",safra})}`),
   chuvaCampoBiometria: (inicio:string, fim:string) =>
     get<{historico:import("./lib/chuvaCampo").HistoricoCampo[]; dias:import("./lib/chuvaCampo").DiaCampo[]}>(
       `/api/indicadores/analise-biometrica/operacoes?${new URLSearchParams({fonte:"chuva-campo",inicio,fim})}`),
