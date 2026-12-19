@@ -9,19 +9,23 @@ export function montarComposicaoEstagioRateado(centros, totalPool) {
   const itens = ESTAGIOS.map(({ chave, label }) => ({ chave, label, valor: 0 }));
   let outros = 0;
   let transporte = 0;
+  let arrendamento = 0;
   for (const centro of centros ?? []) {
     const transporteCentro = Number(centro.transporteRateado) || 0;
+    const arrendamentoCentro = Number(centro.arrendamentoRateado) || 0;
     transporte += transporteCentro;
-    const valor = (Number(centro.totalRateado) || 0) - transporteCentro;
+    arrendamento += arrendamentoCentro;
+    const valor = (Number(centro.totalRateado) || 0) - transporteCentro - arrendamentoCentro;
     const idx = Number(centro.negocio) === 1
       ? ESTAGIOS.findIndex((estagio) => estagio.processo === Number(centro.processo))
       : -1;
     if (idx >= 0) itens[idx].valor += valor;
     else outros += valor;
   }
-  const totalRateado = itens.reduce((sum, item) => sum + item.valor, outros + transporte);
+  const totalRateado = itens.reduce((sum, item) => sum + item.valor, outros + transporte + arrendamento);
   const saldo = (Number(totalPool) || 0) - totalRateado;
   itens.push({ chave: 'transporte', label: 'Transporte', valor: transporte });
+  itens.push({ chave: 'arrendamento', label: 'Arrendamento', valor: arrendamento });
   itens.push({ chave: 'outros', label: 'Outros destinos', valor: outros });
   if (Math.abs(saldo) > 0.005) {
     itens.push({ chave: 'saldo_nao_rateado', label: 'Saldo não rateado', valor: saldo });
