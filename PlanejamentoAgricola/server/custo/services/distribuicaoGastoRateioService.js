@@ -100,11 +100,16 @@ function agregarPorDestino(linhas, metas) {
       subprocesso: meta.subprocesso ?? null,
       atividade: meta.atividade ?? null,
       custoTotal: 0,
+      transporteRateado: 0,
       porVia: {},
       porOrigemNegocio: {},
       qtdLinhas: 0,
     };
     cur.custoTotal += lin.valorRateado;
+    const origem = metas.get(lin.origem);
+    if (origem?.negocio === 3 && origem.processo === 1 && origem.subprocesso === 2) {
+      cur.transporteRateado += lin.valorRateado;
+    }
     cur.qtdLinhas += 1;
     cur.porVia[lin.via || 'outros'] =
       (cur.porVia[lin.via || 'outros'] || 0) + lin.valorRateado;
@@ -264,6 +269,7 @@ export async function consultarRateioDistribuicao(filtros = {}) {
     custoServicoTerceiro: 0,
     custoFuncionario: 0,
     totalRateado: d.custoTotal,
+    transporteRateado: d.transporteRateado,
     arrendamento: 0,
     outrosCustos: 0,
     totalCentro: d.custoTotal,
