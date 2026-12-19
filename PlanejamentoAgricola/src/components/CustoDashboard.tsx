@@ -164,6 +164,7 @@ export function CustoDashboard({ anomesFrom, anomesTo, safraLabel, safraId }: Pr
   const [dimensoes, setDimensoes] = useState<CustoDimensoesData | null>(null);
   const [objetos, setObjetos] = useState<{ codObjetoCusto: number; descricao: string }[]>([]);
   const [data, setData] = useState<CustoDashboardData | null>(null);
+  const [indicadores, setIndicadores] = useState<{ moagemLj: number; atr: number } | null>(null);
   const [matriz, setMatriz] = useState<CustoMatrizSubprocessoData | null>(null);
   const [loading, setLoading] = useState(false);
   const [matrizLoading, setMatrizLoading] = useState(false);
@@ -235,9 +236,15 @@ export function CustoDashboard({ anomesFrom, anomesTo, safraLabel, safraId }: Pr
     setMatrizLoading(false);
     setErr(null);
     setData(null);
+    setIndicadores(null);
     setMatriz(null);
     const params = buildFiltroParams(filtros, {}, safraId);
     setMatrizLoading(true);
+    void api.parametrosTecnicos(safraId, String(params.anomesInicio), String(params.anomesFim))
+      .then((row) => {
+        if (seq === consultSeq.current && row.armazenado) setIndicadores(row);
+      })
+      .catch(() => { /* Indicadores indisponíveis permanecem em branco. */ });
     try {
       // Dashboard e matriz sÃ£o independentes e cada um consulta o Oracle.
       // Executar em paralelo evita somar o tempo das duas etapas na tela.
@@ -465,6 +472,7 @@ export function CustoDashboard({ anomesFrom, anomesTo, safraLabel, safraId }: Pr
             <CustoCharts
               composicao={data.composicao}
               totalGeral={resumo.totalGeral}
+              indicadores={indicadores}
             />
           ) : null}
 

@@ -9,6 +9,7 @@ import {
   PieController,
   Tooltip,
   Legend,
+  type Plugin,
 } from "chart.js";
 import ChartDataLabels from "chartjs-plugin-datalabels";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -17,7 +18,6 @@ import {
   coresComposicaoTotal,
   estagioProducaoOptions,
 } from "../../lib/custoCharts";
-import { formatBRL } from "../../lib/format";
 
 ChartJS.register(
   CategoryScale,
@@ -41,6 +41,7 @@ type Composicao = {
 type Props = {
   composicao: Composicao;
   totalGeral: number;
+  indicadores: { moagemLj: number; atr: number } | null;
 };
 
 function destroyChartOnCanvas(canvas: HTMLCanvasElement | null) {
@@ -58,7 +59,7 @@ function canvasToPngBlob(canvas: HTMLCanvasElement) {
   });
 }
 
-function composeComposicaoImage(source: HTMLCanvasElement, totalLabel: string) {
+function composeComposicaoImage(source: HTMLCanvasElement) {
   const dpr = source.width / Math.max(source.clientWidth, 1);
   const pad = Math.round(16 * dpr);
   const titleH = Math.round(40 * dpr);
@@ -66,24 +67,58 @@ function composeComposicaoImage(source: HTMLCanvasElement, totalLabel: string) {
   out.width = source.width + pad * 2;
   out.height = source.height + titleH + pad * 2;
   const ctx = out.getContext("2d");
-  if (!ctx) throw new Error("Não foi possível copiar o gráfico.");
+  if (!ctx) throw new Error("N�o foi poss�vel copiar o gr�fico.");
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, out.width, out.height);
   ctx.fillStyle = "#1a2744";
   ctx.font = `700 ${Math.round(16 * dpr)}px Calibri, Arial, sans-serif`;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText("Composição do custo total", pad, pad + titleH / 2);
+  ctx.fillText("Composi��o do custo total", pad, pad + titleH / 2);
   ctx.drawImage(source, pad, pad + titleH);
-  const cx = pad + source.width / 2;
-  const cy = pad + titleH + source.height / 2;
-  ctx.textAlign = "center";
-  ctx.font = `700 ${Math.round(17 * dpr)}px Calibri, Arial, sans-serif`;
-  ctx.fillText(totalLabel, cx, cy - 8 * dpr);
-  ctx.font = `500 ${Math.round(12 * dpr)}px Calibri, Arial, sans-serif`;
-  ctx.fillStyle = "#5a6b7d";
-  ctx.fillText("Custo total", cx, cy + 14 * dpr);
   return out;
+}
+
+function numeroCentro(value: number | null, decimals: number) {
+  return value == null || !Number.isFinite(value)
+    ? "�"
+    : new Intl.NumberFormat("pt-BR", {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+      }).format(value);
+}
+
+function centroRosca(valorTon: number | null, valorAtr: number | null): Plugin<"doughnut"> {
+  return {
+    id: "custoCentroRosca",
+    afterDatasetsDraw(chart) {
+      const arc = chart.getDatasetMeta(0).data[0] as ArcElement | undefined;
+      if (!arc) return;
+      const { x, y, innerRadius } = arc;
+      const ctx = chart.ctx;
+      const size = Math.max(9, Math.min(24, innerRadius * 0.27));
+      const label = Math.max(8, size * 0.62);
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#17213a";
+      const draw = (text: string, dy: number, fontSize: number) => {
+        ctx.font = `700 ${fontSize}px Calibri, Arial, sans-serif`;
+        ctx.fillText(text, x, y + dy, innerRadius * 1.65);
+      };
+      draw(numeroCentro(valorTon, 1), -size * 1.45, size);
+      draw("R$/t", -size * 0.55, label);
+      ctx.strokeStyle = "#17213a";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x - innerRadius * 0.63, y);
+      ctx.lineTo(x + innerRadius * 0.63, y);
+      ctx.stroke();
+      draw(numeroCentro(valorAtr, 4), size * 1.05, size);
+      draw("R$/kg ATR", size * 1.95, label);
+      ctx.restore();
+    },
+  };
 }
 
 async function copyPngToClipboard(blob: Blob) {
@@ -93,7 +128,7 @@ async function copyPngToClipboard(blob: Blob) {
   await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
 }
 
-export function CustoCharts({ composicao, totalGeral }: Props) {
+export function CustoCharts({ composicao, totalGeral, indicadores }: Props) {
   const composicaoRef = useRef<HTMLCanvasElement>(null);
   const estagioRef = useRef<HTMLCanvasElement>(null);
   const [copyState, setCopyState] = useState<"idle" | "ok" | "err">("idle");
@@ -131,6 +166,11 @@ export function CustoCharts({ composicao, totalGeral }: Props) {
             ],
           },
           options: composicaoTotalOptions(operacaoVsInsumo),
+          plugins: [centroRosca(
+            indicadores && indicadores.moagemLj > 0 ? totalGeral / indicadores.moagemLj : null,
+            indicadores && indicadores.moagemLj > 0 && indicadores.atr > 0
+              ? totalGeral / (indicadores.moagemLj * indicadores.atr) : null,
+          )],
         }),
       );
     }
@@ -163,13 +203,13 @@ export function CustoCharts({ composicao, totalGeral }: Props) {
       destroyChartOnCanvas(composicaoRef.current);
       destroyChartOnCanvas(estagioRef.current);
     };
-  }, [operacaoVsInsumo, porEstagio]);
+  }, [operacaoVsInsumo, porEstagio, totalGeral, indicadores]);
 
   const copyComposicao = async () => {
     try {
       const source = composicaoRef.current;
       if (!source) throw new Error("Gráfico ainda não carregou.");
-      const image = composeComposicaoImage(source, formatBRL(totalGeral));
+      const image = composeComposicaoImage(source);
       await copyPngToClipboard(await canvasToPngBlob(image));
       setCopyState("ok");
     } catch {
@@ -194,10 +234,6 @@ export function CustoCharts({ composicao, totalGeral }: Props) {
         </header>
         <div className="chart-box chart-box-pie chart-box-composicao">
           <canvas ref={composicaoRef} />
-          <div className="chart-donut-center" aria-hidden="true">
-            <strong>{formatBRL(totalGeral)}</strong>
-            <span>Custo total</span>
-          </div>
         </div>
       </article>
 
