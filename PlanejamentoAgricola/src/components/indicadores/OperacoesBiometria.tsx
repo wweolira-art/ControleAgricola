@@ -1,7 +1,7 @@
 import { InsumosBiometria } from "./InsumosBiometria";
 import type { Produto } from "../../lib/insumosBiometria";
 import { ChuvaBiometria } from "./ChuvaBiometria";
-import { resumirChuva, safrasChuva, type Chuva } from "../../lib/chuvaBiometria";
+import { resumirChuva, periodosChuva, type Chuva, type ModoChuva } from "../../lib/chuvaBiometria";
 import { useEffect, useState } from "react";
 import { api, type AnaliseBiometricaRegistro } from "../../api";
 import "./operacoesBiometria.css";
@@ -30,7 +30,9 @@ function useFonte<T>(fonte:string,{inicio,fim,revisao}:Props) {
 export function OperacoesBiometria(props:React.PropsWithChildren<Props>) {
   const agua=useFonte<Agua>("irrigacao",props);
   const hoje = new Date().toLocaleDateString("sv-SE", {timeZone: "America/Sao_Paulo"});
-  const { inicioAnterior } = safrasChuva(hoje);
+  const [modoChuva, setModoChuva] = useState<ModoChuva>("safra");
+  // Carrega os dois comparativos juntos para alternar sem nova consulta ao Oracle.
+  const inicioAnterior = [periodosChuva(hoje, "safra").inicioAnterior, periodosChuva(hoje, "ano").inicioAnterior].sort()[0];
   const chuva = useFonte<Chuva>("chuva", {...props,
     inicio: props.inicio < inicioAnterior ? props.inicio : inicioAnterior,
     fim: props.fim > hoje ? props.fim : hoje,
@@ -43,7 +45,7 @@ export function OperacoesBiometria(props:React.PropsWithChildren<Props>) {
     if ((lotes.get(k)?.data ?? "")<r.data) lotes.set(k,r);
   }
   const fazendas=new Set([...lotes.values()].map(r=>Number(r.fazenda)));
-  const resumo = resumirChuva(chuva.itens, fazendas, props.inicio, props.fim, hoje);
+  const resumo = resumirChuva(chuva.itens, fazendas, props.inicio, props.fim, hoje, modoChuva);
   const selecionadas = new Set(props.fazendas.map(Number));
   const apontamentos = agua.itens.filter(r =>
     selecionadas.has(+r.FAZENDA) &&
@@ -69,7 +71,7 @@ export function OperacoesBiometria(props:React.PropsWithChildren<Props>) {
     {props.children}
     {lotes.size > 0 && <section className="bio-operacoes">
     <h3>Água, solo e manejo</h3>
-    <ChuvaBiometria resumo={resumo} aviso={chuva.aviso} />
+    <ChuvaBiometria resumo={resumo} aviso={chuva.aviso} onModo={setModoChuva} />
     <InsumosBiometria itens={aplicacoes} aviso={produtos.aviso}
       fazenda={r => lotes.get(chave(r))?.fazendaLabel ?? String(r.FAZENDA)} />
     </section>}

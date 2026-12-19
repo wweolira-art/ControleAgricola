@@ -4,22 +4,27 @@ export function variacao(anterior: number | null, atual: number | null) {
   return anterior && atual != null ? (atual - anterior) / anterior * 100 : null;
 }
 
-export function indiceMesSafra(data: string) {
-  return (Number(data.slice(5, 7)) + 3) % 12;
+export type ModoChuva = "ano" | "safra";
+
+export function indiceMes(data: string, modo: ModoChuva) {
+  const mes = Number(data.slice(5, 7)) - 1;
+  return modo === "ano" ? mes : (mes + 4) % 12;
 }
 
-export function safrasChuva(hoje: string) {
+export function periodosChuva(hoje: string, modo: ModoChuva) {
   const ano = Number(hoje.slice(0, 4));
-  const inicio = hoje.slice(5) >= "09-01" ? ano : ano - 1;
+  const primeiroDia = modo === "ano" ? "01-01" : "09-01";
+  const inicio = hoje.slice(5) >= primeiroDia ? ano : ano - 1;
+  const rotulo = (a: number) => modo === "ano" ? String(a) : a + "/" + (a + 1);
   return {
-    inicioAnterior: (inicio - 1) + "-09-01", inicioAtual: inicio + "-09-01",
-    safraAnterior: (inicio - 1) + "/" + inicio, safraAtual: inicio + "/" + (inicio + 1),
+    modo, inicioAnterior: (inicio - 1) + "-" + primeiroDia, inicioAtual: inicio + "-" + primeiroDia,
+    rotuloAnterior: rotulo(inicio - 1), rotuloAtual: rotulo(inicio),
     corte: hoje, corteAnterior: (ano - 1) + "-" + (hoje.slice(5) === "02-29" ? "02-28" : hoje.slice(5)),
   };
 }
 
-export function resumirChuva(itens: Chuva[], fazendas: Set<number>, inicio: string, fim: string, hoje: string) {
-  const safras = safrasChuva(hoje);
+export function resumirChuva(itens: Chuva[], fazendas: Set<number>, inicio: string, fim: string, hoje: string, modo: ModoChuva = "safra") {
+  const limites = periodosChuva(hoje, modo);
   const totais = new Map<number, number>();
   const dias = new Map<string, {soma: number; n: number}>();
   for (const r of itens) {
@@ -40,12 +45,12 @@ export function resumirChuva(itens: Chuva[], fazendas: Set<number>, inicio: stri
   for (const [data, dia] of dias) {
     const mm = dia.soma / dia.n;
     if (data >= inicio && data <= fim) periodo = (periodo ?? 0) + mm;
-    if (data < safras.inicioAnterior || data > hoje) continue;
-    const mes = indiceMesSafra(data);
-    const serie = data >= safras.inicioAtual ? atual : anterior;
+    if (data < limites.inicioAnterior || data > hoje) continue;
+    const mes = indiceMes(data, modo);
+    const serie = data >= limites.inicioAtual ? atual : anterior;
     serie[mes] = (serie[mes] ?? 0) + mm;
-    if (data >= safras.inicioAtual) somaAtual = (somaAtual ?? 0) + mm;
-    else if (data <= safras.corteAnterior) somaAnterior = (somaAnterior ?? 0) + mm;
+    if (data >= limites.inicioAtual) somaAtual = (somaAtual ?? 0) + mm;
+    else if (data <= limites.corteAnterior) somaAnterior = (somaAnterior ?? 0) + mm;
   }
-  return { totais, periodo, ...safras, anterior, atual, somaAnterior, somaAtual };
+  return { totais, periodo, ...limites, anterior, atual, somaAnterior, somaAtual };
 }

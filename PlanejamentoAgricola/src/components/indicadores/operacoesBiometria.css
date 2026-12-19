@@ -13,6 +13,8 @@
 .bio-op-scroll th { position: sticky; top: 0; background: #256742; color: white; }
 .bio-op-scroll tr:nth-child(even) td { background: #f3f8f4; }
 .bio-chuva-anual { background: white; color: #193829; }
+.bio-chuva-cabecalho { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.bio-chuva-cabecalho :is(h3, .bio-chart-mode) { margin: 0; }
 .bio-chuva-anual small { color: #496354; font-size: 13px; }
 .bio-chuva-scroll { overflow-x: auto; }
 .bio-chuva-scroll > div { position: relative; min-width: 560px; height: clamp(290px, 33vh, 360px); }

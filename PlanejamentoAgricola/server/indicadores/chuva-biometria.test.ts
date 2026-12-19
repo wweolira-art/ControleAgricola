@@ -43,12 +43,29 @@ test("vira a safra em setembro e limita apenas os cards ao período equivalente"
     leitura("2026-08-31", 3), leitura("2026-09-01", 4)];
   const resumo = (hoje: string) => resumirChuva(itens, new Set([1]), "2025-08-31", hoje, hoje);
   const agosto = resumo("2026-08-31");
-  assert.equal(agosto.safraAtual, "2025/2026");
+  assert.equal(agosto.rotuloAtual, "2025/2026");
   assert.equal(agosto.somaAtual, 5);
   const setembro = resumo("2026-09-01");
-  assert.equal(setembro.safraAtual, "2026/2027");
+  assert.equal(setembro.rotuloAtual, "2026/2027");
   assert.equal(setembro.anterior[11], 3);
   assert.equal(setembro.somaAnterior, 2);
   assert.equal(setembro.atual[0], 4);
   assert.equal(setembro.periodo, 10);
+});
+
+test("alternar ano e safra preserva a seleção e muda os meses e os acumulados", () => {
+  const itens = [leitura("2025-01-01", 10), leitura("2025-10-01", 20),
+    leitura("2026-01-01", 30), leitura("2026-09-01", 40), leitura("2026-09-01", 90, 2)];
+  const comparar = (modo: "ano" | "safra") =>
+    resumirChuva(itens, new Set([1]), "2026-09-01", "2026-09-30", "2026-09-30", modo);
+  const ano = comparar("ano"), safra = comparar("safra");
+  assert.equal(ano.rotuloAtual, "2026");
+  assert.equal(ano.atual[0], 30);
+  assert.equal(ano.atual[8], 40);
+  assert.equal(ano.somaAnterior, 10);
+  assert.equal(ano.somaAtual, 70);
+  assert.equal(safra.atual[0], 40);
+  assert.equal(safra.somaAnterior, null);
+  assert.equal(safra.somaAtual, 40);
+  assert.equal(ano.periodo, safra.periodo);
 });

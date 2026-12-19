@@ -1,18 +1,25 @@
 import { useEffect, useRef } from "react";
 import { Chart } from "chart.js";
 import type {} from "chartjs-plugin-datalabels";
-import { indiceMesSafra, variacao, type resumirChuva } from "../../lib/chuvaBiometria";
+import { indiceMes, variacao, type resumirChuva, type ModoChuva } from "../../lib/chuvaBiometria";
 
-const meses = ["Set", "Out", "Nov", "Dez", "Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago"];
+const calendario = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+const mesesSafra = [...calendario.slice(8), ...calendario.slice(0, 8)];
 const numero = new Intl.NumberFormat("pt-BR", {maximumFractionDigits: 1});
 const mm = (valor: number | null) => valor == null ? "Sem leitura" : numero.format(valor) + " mm";
 const sinal = (n: number) => (n > 0 ? "+" : "") + numero.format(n);
 const percentual = (n: number | null) => n == null ? "—" : sinal(n) + "%";
 const data = (s: string) => s.split("-").reverse().join("/");
 
-export function ChuvaBiometria({resumo, aviso}: {resumo: ReturnType<typeof resumirChuva>; aviso: string}) {
+export function ChuvaBiometria({resumo, aviso, onModo}: {
+  resumo: ReturnType<typeof resumirChuva>; aviso: string; onModo: (modo: ModoChuva) => void;
+}) {
+  const {modo} = resumo;
+  const anual = modo === "ano";
+  const meses = anual ? calendario : mesesSafra;
+  const nome = anual ? "Ano" : "Safra";
   const ref = useRef<HTMLCanvasElement>(null);
-  const {safraAnterior, safraAtual, anterior, atual, somaAnterior, somaAtual, corte, corteAnterior} = resumo;
+  const {rotuloAnterior, rotuloAtual, anterior, atual, somaAnterior, somaAtual, corte, corteAnterior} = resumo;
   const temDados = [...anterior, ...atual].some(n => n != null);
   const delta = variacao(somaAnterior, somaAtual);
   useEffect(() => {
@@ -22,8 +29,8 @@ export function ChuvaBiometria({resumo, aviso}: {resumo: ReturnType<typeof resum
       data: {
         labels: meses,
         datasets: [
-          { label: safraAnterior, data: anterior, backgroundColor: "#87b864" },
-          { label: safraAtual, data: atual, backgroundColor: "#166646" },
+          { label: rotuloAnterior, data: anterior, backgroundColor: "#87b864" },
+          { label: rotuloAtual, data: atual, backgroundColor: "#166646" },
         ],
       },
       options: {
@@ -51,8 +58,8 @@ export function ChuvaBiometria({resumo, aviso}: {resumo: ReturnType<typeof resum
                 const i = items[0].dataIndex;
                 const a = anterior[i], b = atual[i];
                 const dif = a == null || b == null ? "—" : sinal(b - a) + " mm";
-                const parcial = i === indiceMesSafra(corte) ? " até " + data(corte) : "";
-                return [safraAnterior + " · " + mm(a), safraAtual + parcial + " · " + mm(b),
+                const parcial = i === indiceMes(corte, modo) ? " até " + data(corte) : "";
+                return [rotuloAnterior + " · " + mm(a), rotuloAtual + parcial + " · " + mm(b),
                   "Diferença · " + dif, "Variação · " + percentual(variacao(a,b))];
               },
             },
@@ -61,20 +68,26 @@ export function ChuvaBiometria({resumo, aviso}: {resumo: ReturnType<typeof resum
       },
     });
     return () => chart.destroy();
-  }, [safraAnterior, safraAtual, anterior, atual, corte, aviso]);
+  }, [modo, meses, rotuloAnterior, rotuloAtual, anterior, atual, corte, aviso]);
 
   return <article className="bio-table-section bio-chuva-anual">
-    <h3>Precipitação mensal — Comparativo por safra</h3>
-    {aviso || !temDados ? <p role="status">{aviso || "Sem leituras de chuva para a seleção nas duas safras."}</p> : <>
-      <small>Safra anterior completa, de setembro a agosto, e safra atual até {data(corte)}.</small>
+    <div className="bio-chuva-cabecalho">
+      <h3>Precipitação mensal — Comparativo por {modo}</h3>
+      <div className="bio-chart-mode no-print" role="group" aria-label="Comparar precipitação por">
+        <button type="button" aria-pressed={anual} className={anual ? "is-active" : ""} onClick={() => onModo("ano")}>Ano</button>
+        <button type="button" aria-pressed={!anual} className={!anual ? "is-active" : ""} onClick={() => onModo("safra")}>Safra</button>
+      </div>
+    </div>
+    {aviso || !temDados ? <p role="status">{aviso || "Sem leituras de chuva para os períodos selecionados."}</p> : <>
+      <small>{anual ? "Ano anterior completo, de janeiro a dezembro, e ano atual" : "Safra anterior completa, de setembro a agosto, e safra atual"} até {data(corte)}.</small>
       <div className="bio-chuva-scroll"><div>
-        <canvas ref={ref} role="img" aria-label={meses.map((m,i) => m + " " + safraAnterior + " " + mm(anterior[i]) + ", " + safraAtual + " " + mm(atual[i])).join(". ")}/>
+        <canvas ref={ref} role="img" aria-label={meses.map((m,i) => m + " " + rotuloAnterior + " " + mm(anterior[i]) + ", " + rotuloAtual + " " + mm(atual[i])).join(". ")}/>
       </div></div>
       <div className="bio-chuva-cards">
-        <div>Safra {safraAnterior}<strong>{mm(somaAnterior)}</strong><small>{data(resumo.inicioAnterior)} a {data(corteAnterior)}</small></div>
-        <div>Safra {safraAtual}<strong>{mm(somaAtual)}</strong><small>{data(resumo.inicioAtual)} a {data(corte)}</small></div>
-        <div>Variação entre safras<strong>{percentual(delta)}</strong>
-          <small>{somaAnterior === 0 ? "Base anterior igual a zero" : delta == null ? "Dados insuficientes" : "Em relação ao mesmo período de " + safraAnterior}</small>
+        <div>{nome} {rotuloAnterior}<strong>{mm(somaAnterior)}</strong><small>{data(resumo.inicioAnterior)} a {data(corteAnterior)}</small></div>
+        <div>{nome} {rotuloAtual}<strong>{mm(somaAtual)}</strong><small>{data(resumo.inicioAtual)} a {data(corte)}</small></div>
+        <div>{anual ? "Variação anual" : "Variação entre safras"}<strong>{percentual(delta)}</strong>
+          <small>{somaAnterior === 0 ? "Base anterior igual a zero" : delta == null ? "Dados insuficientes" : "Em relação ao mesmo período de " + rotuloAnterior}</small>
         </div>
       </div>
     </>}
