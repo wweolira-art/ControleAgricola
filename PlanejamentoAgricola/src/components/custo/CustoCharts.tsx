@@ -13,6 +13,8 @@ import {
 } from "chart.js";
 import ChartDataLabels from "chartjs-plugin-datalabels";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { CustoMatrizSubprocessoData } from "../../api";
+import { InsumosCusto } from "./InsumosCusto";
 import {
   composicaoTotalOptions,
   coresComposicaoTotal,
@@ -40,6 +42,7 @@ type Composicao = {
 
 type Props = {
   composicao: Composicao;
+  matriz: CustoMatrizSubprocessoData | null;
   totalGeral: number;
   indicadores: { moagemTotal: number; atr: number } | null;
 };
@@ -128,7 +131,8 @@ async function copyPngToClipboard(blob: Blob) {
   await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
 }
 
-export function CustoCharts({ composicao, totalGeral, indicadores }: Props) {
+export function CustoCharts({ composicao, matriz, totalGeral, indicadores }: Props) {
+  const [detalheInsumos, setDetalheInsumos] = useState(false);
   const composicaoRef = useRef<HTMLCanvasElement>(null);
   const estagioRef = useRef<HTMLCanvasElement>(null);
   const [copyState, setCopyState] = useState<"idle" | "ok" | "err">("idle");
@@ -165,7 +169,18 @@ export function CustoCharts({ composicao, totalGeral, indicadores }: Props) {
               },
             ],
           },
-          options: composicaoTotalOptions(operacaoVsInsumo),
+          options: {
+            ...composicaoTotalOptions(operacaoVsInsumo),
+            onClick: (_event, elements) => {
+              if (elements.length && operacaoVsInsumo[elements[0].index]?.chave === "insumo") {
+                setDetalheInsumos(true);
+              }
+            },
+            onHover: (event, elements) => {
+              const target = event.native?.target as HTMLElement | null;
+              if (target) target.style.cursor = elements.length && operacaoVsInsumo[elements[0].index]?.chave === "insumo" ? "pointer" : "default";
+            },
+          },
           plugins: [centroRosca(
             indicadores && indicadores.moagemTotal > 0 ? totalGeral / indicadores.moagemTotal : null,
             indicadores && indicadores.moagemTotal > 0 && indicadores.atr > 0
@@ -203,7 +218,7 @@ export function CustoCharts({ composicao, totalGeral, indicadores }: Props) {
       destroyChartOnCanvas(composicaoRef.current);
       destroyChartOnCanvas(estagioRef.current);
     };
-  }, [operacaoVsInsumo, porEstagio, totalGeral, indicadores]);
+  }, [operacaoVsInsumo, porEstagio, totalGeral, indicadores, detalheInsumos]);
 
   const copyComposicao = async () => {
     try {
@@ -222,19 +237,23 @@ export function CustoCharts({ composicao, totalGeral, indicadores }: Props) {
     <div className="dashboard-grid custo-charts-responsivos">
       <article className="chart-card chart-card-composicao no-print">
         <header className="chart-card-head">
-          <h2>Composição do custo total</h2>
-          <button
+          <h2>{detalheInsumos ? "Composição dos insumos" : "Composição do custo total"}</h2>
+          {detalheInsumos ? <button type="button" className="btn no-print" onClick={() => setDetalheInsumos(false)}>Voltar</button> : <button
             type="button"
             className="btn no-print"
             onClick={() => void copyComposicao()}
             title="Copia o gráfico para colar no PowerPoint"
           >
             {copyState === "ok" ? "Copiado" : copyState === "err" ? "Falhou" : "Copiar gráfico"}
-          </button>
+          </button>}
         </header>
-        <div className="chart-box chart-box-pie chart-box-composicao">
-          <canvas ref={composicaoRef} />
-        </div>
+        {detalheInsumos ? (
+          <InsumosCusto matriz={matriz} totalGeral={totalGeral} moagemTotal={indicadores?.moagemTotal ?? 0} />
+        ) : <>
+          <div className="chart-box chart-box-pie chart-box-composicao">
+            <canvas ref={composicaoRef} />
+          </div>
+        </>}
       </article>
 
       <article className="chart-card chart-card-estagio">

@@ -1,0 +1,13 @@
+.insumos-custo { display: grid; gap: 1rem; padding: .8rem; color: #193d2c; }
+.insumos-custo-principal { display: flex; align-items: center; gap: 1.2rem; flex-wrap: wrap; }
+.insumos-custo-rosca { width: min(170px, 45%); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
+.insumos-custo-rosca > div { width: 62%; aspect-ratio: 1; border-radius: 50%; background: #fff; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.insumos-custo-rosca strong { font-size: 1.25rem; }
+.insumos-custo-legenda { flex: 1; min-width: 140px; display: grid; gap: .4rem; }
+.insumos-custo-legenda > div { display: flex; align-items: center; gap: .45rem; font-size: .85rem; }
+.insumos-custo-legenda i { width: .75rem; height: .75rem; border-radius: 50%; flex-shrink: 0; }
+.insumos-custo-legenda strong { margin-left: auto; white-space: nowrap; }
+.insumos-custo-defensivos { border-top: 1px solid #d7e4db; padding-top: .7rem; display: grid; gap: .55rem; }
+.insumos-custo-defensivos h3 { margin: 0; font-size: 1rem; }
+.insumos-custo-barra { display: flex; height: 12px; border-radius: 5px; overflow: hidden; }
+.insumos-custo small { color: #51665a; }

@@ -471,6 +471,7 @@ export function CustoDashboard({ anomesFrom, anomesTo, safraLabel, safraId }: Pr
           {data?.composicao ? (
             <CustoCharts
               composicao={data.composicao}
+              matriz={matriz}
               totalGeral={resumo.totalGeral}
               indicadores={indicadores}
             />
