@@ -19,6 +19,7 @@ type Campos = {
   areaIrrigacao: string;
   areaArrendada: string;
   moagemLj: string;
+  moagemTotal: string;
   tonelagemManual: string;
   atr: string;
   produtividade: string;
@@ -51,7 +52,12 @@ const CAMPOS: { key: keyof Campos; label: string; motivo: string }[] = [
   {
     key: "moagemLj",
     label: "Moagem LJ (t)",
-    motivo: "Divide o R$/ha do Sistema de colheita: custo total do objeto de custo ÷ esta moagem.",
+    motivo: "Moagem LJ do período.",
+  },
+  {
+    key: "moagemTotal",
+    label: "Moagem total (t)",
+    motivo: "Moagem total do período, em toneladas. Base dos indicadores R$/t e R$/kg ATR.",
   },
   {
     key: "tonelagemManual",
@@ -103,6 +109,7 @@ function camposDe(row: ParametrosTecnicos): Campos {
     areaIrrigacao: formatArea(row.areaIrrigacao),
     areaArrendada: formatArea(row.areaArrendada),
     moagemLj: formatArea(row.moagemLj),
+    moagemTotal: formatArea(row.moagemTotal),
     tonelagemManual: formatArea(row.tonelagemManual),
     atr: formatArea(row.atr),
     produtividade: formatArea(row.produtividade),
@@ -116,6 +123,7 @@ const CAMPOS_VAZIOS: Campos = {
   areaIrrigacao: "",
   areaArrendada: "",
   moagemLj: "",
+  moagemTotal: "",
   tonelagemManual: "",
   atr: "",
   produtividade: "",
@@ -348,6 +356,7 @@ export function EstagioProducaoPanel({ anomesFrom, anomesTo, safraLabel, safraId
       areaIrrigacao: parseArea(campos.areaIrrigacao),
       areaArrendada: parseArea(campos.areaArrendada),
       moagemLj: parseArea(campos.moagemLj),
+      moagemTotal: parseArea(campos.moagemTotal),
       tonelagemManual: parseArea(campos.tonelagemManual),
       atr: parseArea(campos.atr),
       produtividade: parseArea(campos.produtividade),

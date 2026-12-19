@@ -1299,6 +1299,7 @@ export interface ParametrosTecnicos {
   areaIrrigacao: number;
   areaArrendada: number;
   moagemLj: number;
+  moagemTotal: number;
   tonelagemManual: number;
   atr: number;
   produtividade: number;
@@ -3489,6 +3490,7 @@ export const api = {
     areaIrrigacao: number;
     areaArrendada: number;
     moagemLj: number;
+    moagemTotal: number;
     tonelagemManual: number;
     atr: number;
     produtividade: number;

@@ -10,6 +10,7 @@ export type ParametrosTecnicos = {
   areaIrrigacao: number;
   areaArrendada: number;
   moagemLj: number;
+  moagemTotal: number;
   tonelagemManual: number;
   atr: number;
   produtividade: number;
@@ -64,6 +65,9 @@ function ensureParametrosTecnicos() {
   if (!atuais.some((col) => col.name === "moagem_lj")) {
     db.exec("ALTER TABLE parametros_tecnicos ADD COLUMN moagem_lj REAL NOT NULL DEFAULT 0");
   }
+  if (!atuais.some((col) => col.name === "moagem_total")) {
+    db.exec("ALTER TABLE parametros_tecnicos ADD COLUMN moagem_total REAL NOT NULL DEFAULT 0");
+  }
   if (!atuais.some((col) => col.name === "tonelagem_manual")) {
     db.exec("ALTER TABLE parametros_tecnicos ADD COLUMN tonelagem_manual REAL NOT NULL DEFAULT 0");
   }
@@ -117,6 +121,7 @@ function vazio(safraId: number, anomesInicio: string | null, anomesFim: string |
     areaIrrigacao: 0,
     areaArrendada: 0,
     moagemLj: 0,
+    moagemTotal: 0,
     tonelagemManual: 0,
     atr: 0,
     produtividade: 0,
@@ -146,7 +151,7 @@ export function lerParametrosTecnicos(
   const fim = anomesOk(anomesFim);
   const row = db
     .prepare(
-      `SELECT safra_id, area_plantio, area_soca, area_irrigacao, area_arrendada, moagem_lj, tonelagem_manual,
+      `SELECT safra_id, area_plantio, area_soca, area_irrigacao, area_arrendada, moagem_lj, moagem_total, tonelagem_manual,
               atr, produtividade, preco_atr_consecana,
               anomes_inicio, anomes_fim, updated_at
          FROM parametros_tecnicos
@@ -162,6 +167,7 @@ export function lerParametrosTecnicos(
         area_irrigacao: number;
         area_arrendada: number;
         moagem_lj: number;
+        moagem_total: number;
         tonelagem_manual: number;
         atr: number;
         produtividade: number;
@@ -179,6 +185,7 @@ export function lerParametrosTecnicos(
     areaIrrigacao: Number(row.area_irrigacao) || 0,
     areaArrendada: Number(row.area_arrendada) || 0,
     moagemLj: Number(row.moagem_lj) || 0,
+    moagemTotal: Number(row.moagem_total) || 0,
     tonelagemManual: Number(row.tonelagem_manual) || 0,
     atr: Number(row.atr) || 0,
     produtividade: Number(row.produtividade) || 0,
@@ -215,6 +222,7 @@ export async function extrairParametrosTecnicos(
     areaIrrigacao: ha.irrigacao || 0,
     areaArrendada: areaArrendadaDaSafra(id),
     moagemLj: guardado.moagemLj,
+    moagemTotal: guardado.moagemTotal,
     tonelagemManual: guardado.tonelagemManual,
     atr: guardado.atr,
     produtividade: guardado.produtividade,
@@ -234,6 +242,7 @@ export function salvarParametrosTecnicos(
     areaIrrigacao?: unknown;
     areaArrendada?: unknown;
     moagemLj?: unknown;
+    moagemTotal?: unknown;
     tonelagemManual?: unknown;
     atr?: unknown;
     produtividade?: unknown;
@@ -248,7 +257,8 @@ export function salvarParametrosTecnicos(
   const areaSoca = asArea(body.areaSoca, "área de soqueira");
   const areaIrrigacao = asArea(body.areaIrrigacao, "área de irrigação");
   const areaArrendada = asArea(body.areaArrendada, "área arrendada");
-  const moagemLj = asArea(body.moagemLj, "moagem LJ");
+  const moagemLj = asArea(body.moagemLj ?? 0, "moagem LJ");
+  const moagemTotal = asArea(body.moagemTotal ?? 0, "moagem total");
   const tonelagemManual = asArea(body.tonelagemManual, "tonelagem manual");
   const atr = asArea(body.atr, "ATR");
   const produtividade = asArea(body.produtividade, "produtividade");
@@ -258,19 +268,20 @@ export function salvarParametrosTecnicos(
   const updatedAt = new Date().toISOString();
   db.prepare(
     `INSERT INTO parametros_tecnicos (
-       safra_id, anomes_inicio, anomes_fim, area_plantio, area_soca, area_irrigacao, area_arrendada, moagem_lj, tonelagem_manual, atr, produtividade, preco_atr_consecana, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       safra_id, anomes_inicio, anomes_fim, area_plantio, area_soca, area_irrigacao, area_arrendada, moagem_lj, moagem_total, tonelagem_manual, atr, produtividade, preco_atr_consecana, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(safra_id, anomes_inicio, anomes_fim) DO UPDATE SET
        area_plantio = excluded.area_plantio,
        area_soca = excluded.area_soca,
        area_irrigacao = excluded.area_irrigacao,
        area_arrendada = excluded.area_arrendada,
        moagem_lj = excluded.moagem_lj,
+       moagem_total = excluded.moagem_total,
        tonelagem_manual = excluded.tonelagem_manual,
        atr = excluded.atr,
        produtividade = excluded.produtividade,
        preco_atr_consecana = excluded.preco_atr_consecana,
        updated_at = excluded.updated_at`,
-  ).run(id, anomesInicio, anomesFim, areaPlantio, areaSoca, areaIrrigacao, areaArrendada, moagemLj, tonelagemManual, atr, produtividade, precoAtrConsecana, updatedAt);
+  ).run(id, anomesInicio, anomesFim, areaPlantio, areaSoca, areaIrrigacao, areaArrendada, moagemLj, moagemTotal, tonelagemManual, atr, produtividade, precoAtrConsecana, updatedAt);
   return lerParametrosTecnicos(id, anomesInicio, anomesFim);
 }

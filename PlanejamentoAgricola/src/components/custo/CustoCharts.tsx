@@ -41,7 +41,7 @@ type Composicao = {
 type Props = {
   composicao: Composicao;
   totalGeral: number;
-  indicadores: { moagemLj: number; atr: number } | null;
+  indicadores: { moagemTotal: number; atr: number } | null;
 };
 
 function destroyChartOnCanvas(canvas: HTMLCanvasElement | null) {
@@ -167,9 +167,9 @@ export function CustoCharts({ composicao, totalGeral, indicadores }: Props) {
           },
           options: composicaoTotalOptions(operacaoVsInsumo),
           plugins: [centroRosca(
-            indicadores && indicadores.moagemLj > 0 ? totalGeral / indicadores.moagemLj : null,
-            indicadores && indicadores.moagemLj > 0 && indicadores.atr > 0
-              ? totalGeral / (indicadores.moagemLj * indicadores.atr) : null,
+            indicadores && indicadores.moagemTotal > 0 ? totalGeral / indicadores.moagemTotal : null,
+            indicadores && indicadores.moagemTotal > 0 && indicadores.atr > 0
+              ? totalGeral / (indicadores.moagemTotal * indicadores.atr) : null,
           )],
         }),
       );

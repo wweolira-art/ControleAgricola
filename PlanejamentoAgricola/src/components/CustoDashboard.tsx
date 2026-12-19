@@ -164,7 +164,7 @@ export function CustoDashboard({ anomesFrom, anomesTo, safraLabel, safraId }: Pr
   const [dimensoes, setDimensoes] = useState<CustoDimensoesData | null>(null);
   const [objetos, setObjetos] = useState<{ codObjetoCusto: number; descricao: string }[]>([]);
   const [data, setData] = useState<CustoDashboardData | null>(null);
-  const [indicadores, setIndicadores] = useState<{ moagemLj: number; atr: number } | null>(null);
+  const [indicadores, setIndicadores] = useState<{ moagemTotal: number; atr: number } | null>(null);
   const [matriz, setMatriz] = useState<CustoMatrizSubprocessoData | null>(null);
   const [loading, setLoading] = useState(false);
   const [matrizLoading, setMatrizLoading] = useState(false);
