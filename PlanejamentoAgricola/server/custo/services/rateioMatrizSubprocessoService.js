@@ -113,6 +113,7 @@ const COLUNAS_FORMACAO_PARTES = [
 
 const SECOES = [
   { key: 'operacao', label: 'Operação' },
+  { key: 'irrigacao', label: 'Irrigação/Fertirrigação' },
   { key: 'insumos', label: 'Insumos' },
   { key: 'adm', label: 'Adm' },
 ];
@@ -201,11 +202,11 @@ function colunaDestino(linha) {
 
 function metaIrrigacao() {
   return {
-    secao: 'operacao',
+    secao: 'irrigacao',
     grupo: 'irrigacao',
     chave: 'irrigacao',
     label: 'Irrigação/Fertirrigação',
-    indent: 1,
+    indent: 0,
   };
 }
 
@@ -698,15 +699,18 @@ export function montarMatriz(linhas, ha, tons, totalPool = 0) {
   for (const lin of linhasRateio) {
     if (!(Math.abs(lin.valor) > 0.0001)) continue;
 
-    const base = lin.conciliacao ? { ...metaAdm('Conciliação do período'), chave: 'conciliacao' } : classificarLinha(lin);
-    const meta = lin.codEmpenho === 241
+    const base = lin.conciliacao ? { ...metaAdm('Conciliação do período'), chave: 'conciliacao' }
+      : isCustoIrrigacao(lin) ? metaIrrigacao() : classificarLinha(lin);
+    const meta = lin.codEmpenho === 241 && !isCustoIrrigacao(lin)
       ? { secao: 'insumos', grupo: 'defensivo_classe',
           chave: `ins-241-classe-${lin.classeDefensivo || 'Outros defensivos'}`,
           label: lin.classeDefensivo || 'Outros defensivos', indent: 2 }
       : base;
-    const destino = destinoEstagio(lin, meta, colunaDestino(lin));
+    const colunaDestinoRateio = colunaDestino(lin);
+    const destino = destinoEstagio(lin, meta, colunaDestinoRateio);
     estagioValores[destino] += lin.valor;
-    const col = colunaRateioEstagio(destino);
+    const col = isCustoIrrigacao(lin) && colunaDestinoRateio
+      ? colunaDestinoRateio : colunaRateioEstagio(destino);
     if (!col) continue;
 
     const row = ensureRow(meta);
