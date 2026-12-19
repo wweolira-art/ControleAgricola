@@ -32,6 +32,7 @@ type SortKey = keyof Pick<
   "fazenda" | "talhao" | "data" | "ponto" | "variedade" | "tamanhoCana" | "canaPorMetro" | "tamanhoEntrenos" | "pesoPorCana" | "diametro" | "tch"
 >;
 type TalhaoChartMode = "maiores" | "menores" | "todos";
+type FiltroIrrigacao = "" | "irrigada" | "sem-registro";
 type BiometriaFiltrosSalvos = {
   folha?: string;
   fazendasSelecionadas?: string[];
@@ -41,6 +42,7 @@ type BiometriaFiltrosSalvos = {
   fim?: string;
   busca?: string;
   visualizacao?: "dashboard" | "analitico";
+  irrigacao?: FiltroIrrigacao;
 };
 const BIOMETRIA_FILTERS_STORAGE_KEY = "indicadores.analiseBiometrica.filtros.v1";
 const idadeLabel = (v: string) => v === "sem" ? "Sem estágio definido" : v;
@@ -301,6 +303,11 @@ export function IndicadoresAnaliseBiometrica() {
   const [variedade, setVariedade] = useState(() => filtrosSalvos.variedade ?? "");
   const [campo, setCampo] = useState("");
   const [idade, setIdade] = useState(() => filtrosSalvos.folha ?? "");
+  const [irrigacaoFiltro,setIrrigacaoFiltro] = useState<FiltroIrrigacao>(() =>
+    filtrosSalvos.irrigacao === "irrigada" || filtrosSalvos.irrigacao === "sem-registro" ? filtrosSalvos.irrigacao : "");
+  const [statusIrrigacao,setStatusIrrigacao] = useState<{chave:string;talhoes:Set<string>|null;erro:boolean}>({
+    chave:"",talhoes:null,erro:false,
+  });
   const [idades, setIdades] = useState<Map<string,string> | null>(null);
   const [erroIdade, setErroIdade] = useState(false);
   useEffect(() => {
@@ -343,6 +350,26 @@ export function IndicadoresAnaliseBiometrica() {
   const [periodoInicial] = useState(() => periodoBiometria());
   const [inicio, setInicio] = useState(() => filtrosSalvos.inicio || periodoInicial.inicio);
   const [fim, setFim] = useState(() => filtrosSalvos.fim || periodoInicial.fim);
+  const chaveIrrigacao = [safra?.code ?? "",inicio,fim,data?.atualizadoEm ?? ""].join("|");
+  useEffect(() => {
+    if (!irrigacaoFiltro || !safra?.code || !inicio || !fim || inicio>fim) return;
+    let ativo=true;
+    const chave=chaveIrrigacao;
+    api.operacoesBiometria<{FAZENDA:number;TALHAO:number}>("irrigacao-status",inicio,fim,safra.code)
+      .then(rows => {
+        if (ativo) setStatusIrrigacao({chave,erro:false,talhoes:new Set(rows.map(r=>chaveBiometria(r.FAZENDA,r.TALHAO)))});
+      }).catch(() => {
+        if (ativo) setStatusIrrigacao({chave,erro:true,talhoes:null});
+      });
+    return () => { ativo=false; };
+  }, [irrigacaoFiltro,safra?.code,inicio,fim,chaveIrrigacao]);
+  const statusAtual=statusIrrigacao.chave===chaveIrrigacao ? statusIrrigacao : null;
+  const atendeIrrigacao=useCallback((row:{fazenda:string;talhao:string})=>{
+    if (!irrigacaoFiltro) return true;
+    if (!statusAtual?.talhoes) return false;
+    const irrigada=statusAtual.talhoes.has(chaveBiometria(row.fazenda,row.talhao));
+    return irrigacaoFiltro==="irrigada" ? irrigada : !irrigada;
+  },[irrigacaoFiltro,statusAtual]);
   useEffect(() => {
     let active = true;
     setCamposCarregados(false); setCamposError(""); setCamposPorTalhao(new Map()); setCampo("");
@@ -371,12 +398,12 @@ export function IndicadoresAnaliseBiometrica() {
   useEffect(() => {
     try {
       sessionStorage.setItem(BIOMETRIA_FILTERS_STORAGE_KEY, JSON.stringify({
-        fazendasSelecionadas, talhao, variedade, folha: idade, inicio, fim, busca, visualizacao,
+        fazendasSelecionadas, talhao, variedade, folha: idade, inicio, fim, busca, visualizacao, irrigacao:irrigacaoFiltro,
       } satisfies BiometriaFiltrosSalvos));
     } catch {
       // O relatório continua funcionando mesmo quando o navegador bloqueia o armazenamento da sessão.
     }
-  }, [fazendasSelecionadas, talhao, variedade, idade, inicio, fim, busca, visualizacao]);
+  }, [fazendasSelecionadas, talhao, variedade, idade, inicio, fim, busca, visualizacao,irrigacaoFiltro]);
 
   useEffect(() => {
     const preparar = () => flushSync(() => setImprimindo(true));
@@ -456,6 +483,7 @@ export function IndicadoresAnaliseBiometrica() {
   const filtered = useMemo(() => {
     const needle = busca.trim().toLowerCase();
     return (data?.registros ?? []).filter((row) => {
+      if (!atendeIrrigacao(row)) return false;
       if (!atendeIdade(row)) return false;
       if (fazendasSelecionadas.length && !fazendasSelecionadas.includes(row.fazenda)) return false;
       if (campo && !camposPorTalhao.get(chaveBiometria(row.fazenda, ""))?.has(campo)) return false;
@@ -466,11 +494,12 @@ export function IndicadoresAnaliseBiometrica() {
       if (!needle) return true;
       return [row.fazenda, row.fazendaNome, row.fazendaLabel, row.talhao, row.variedade, row.dataLabel].some((value) => String(value ?? "").toLowerCase().includes(needle));
     });
-  }, [data, fazendasSelecionadas, talhao, variedade, inicio, fim, busca, campo, camposPorTalhao, atendeIdade]);
+  }, [data, fazendasSelecionadas, talhao, variedade, inicio, fim, busca, campo, camposPorTalhao, atendeIdade,atendeIrrigacao]);
 
   const sortedRows = useMemo(() => {
     const needle = busca.trim().toLowerCase();
     const rows = (data?.pontos ?? []).filter((row) => {
+      if (!atendeIrrigacao(row)) return false;
       if (!atendeIdade(row)) return false;
       if (fazendasSelecionadas.length && !fazendasSelecionadas.includes(row.fazenda)) return false;
       if (campo && !camposPorTalhao.get(chaveBiometria(row.fazenda, ""))?.has(campo)) return false;
@@ -499,7 +528,7 @@ export function IndicadoresAnaliseBiometrica() {
       return String(av ?? "").localeCompare(String(bv ?? ""), "pt-BR", { numeric: true }) * dir;
     });
     return rows;
-  }, [data?.pontos, fazendasSelecionadas, talhao, variedade, inicio, fim, busca, sortKey, sortDir, imprimindo, campo, camposPorTalhao, atendeIdade]);
+  }, [data?.pontos, fazendasSelecionadas, talhao, variedade, inicio, fim, busca, sortKey, sortDir, imprimindo, campo, camposPorTalhao, atendeIdade,atendeIrrigacao]);
 
   const selectedTalhao = useMemo(() => {
     if (!filtered.length) return null;
@@ -856,6 +885,14 @@ export function IndicadoresAnaliseBiometrica() {
         <label>Talhão<select value={talhao} onChange={(e) => setTalhao(e.target.value)}><option value="">Todos</option>{talhoesDisponiveis.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
         <label>Variedade<select value={variedade} onChange={(e) => setVariedade(e.target.value)}><option value="">Todas</option>{variedadesDisponiveis.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
         <label>Campo<select value={campo} onChange={(e) => setCampo(e.target.value)} disabled={!camposCarregados}><option value="">{camposError ? "Campos indisponíveis" : camposCarregados ? "Todos" : "Carregando…"}</option>{camposDisponiveis.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+        <label>Condição de irrigação
+          <select value={irrigacaoFiltro} onChange={e=>setIrrigacaoFiltro(e.target.value as FiltroIrrigacao)}
+            title="Classificação pelos apontamentos de irrigação no período e na safra selecionados">
+            <option value="">Todas as áreas</option>
+            <option value="irrigada">Áreas irrigadas</option>
+            <option value="sem-registro">Áreas sem irrigação registrada</option>
+          </select>
+        </label>
         <label>Idade do canavial (folha)
           <select value={idade} onChange={e => setIdade(e.target.value)} disabled={!idades} title={`Estágio de colheita do talhão na safra ${safra?.code ?? ""}`}>
             <option value="">{erroIdade ? "Idades indisponíveis" : !safra?.code ? "Selecione a safra" : idades ? "Todas" : "Carregando…"}</option>
@@ -868,6 +905,11 @@ export function IndicadoresAnaliseBiometrica() {
       </form>
       <ConsultaProgressBar active={loading} label="Consultando análise biométrica..." className="consulta-progress--compact" />
       {err ? <p className="lead bio-error">{err}</p> : null}
+      {irrigacaoFiltro && (!safra?.code || !inicio || !fim || inicio>fim)
+        ? <p role="status">Selecione uma safra e um período válido para filtrar a irrigação.</p>
+        : irrigacaoFiltro && statusAtual?.erro
+          ? <p role="alert" className="lead bio-error">Não foi possível consultar os apontamentos de irrigação.</p>
+          : irrigacaoFiltro && !statusAtual?.talhoes ? <p role="status">Consultando irrigação…</p> : null}
       {mapaError ? <p className="lead bio-error">{mapaError}</p> : null}
       {camposError ? <p className="lead bio-error">Não foi possível carregar os campos do Oracle: {camposError}</p> : camposCarregados && !camposDisponiveis.length ? <p className="lead">Nenhum campo do Oracle corresponde às análises das fazendas selecionadas.</p> : null}
 
@@ -998,6 +1040,7 @@ export function IndicadoresAnaliseBiometrica() {
               {idade && idades ? <> · <strong>Idade do canavial (folha):</strong> {idadeLabel(idade)} (safra {safra?.code})</> : null}
               {busca.trim() ? <> · <strong>Pesquisa:</strong> {busca.trim()}</> : null}
               {campo ? <> · <strong>Campo:</strong> {campo}</> : null}
+              {irrigacaoFiltro ? <> · <strong>Irrigação:</strong> {irrigacaoFiltro==="irrigada"?"Áreas irrigadas":"Sem irrigação registrada"}</> : null}
             </p>
             <div className="table-wrap bio-table-wrap">
               <table className="data bio-table">
