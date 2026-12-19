@@ -1,5 +1,5 @@
 -- Composição do custo total (pool lancamento_custo).
--- Outros: negócio 5 / processo 1 | Insumo: grupo empenho 24 | Arrendamento: negócio 5 / processo 2
+-- Outros: negócio 5 / processo 1 | Insumo: grupo empenho 24 ou objeto 294 | Arrendamento: negócio 5 / processo 2
 -- Operação = total − outros − insumo − arrendamento (calculado no serviço).
 -- Exclui negócio 5 processo 3/4 e negócios 2, 98, 90, 6, 99, 8, 7.
 SELECT
@@ -11,7 +11,7 @@ SELECT
     ), 0) AS total_outros_custos,
     NVL(SUM(
         CASE
-            WHEN e.cod_grupoempenho = 24 THEN c.valor
+            WHEN e.cod_grupoempenho = 24 OR c.cod_objetocusto = 294 THEN c.valor
             ELSE 0
         END
     ), 0) AS total_insumo,

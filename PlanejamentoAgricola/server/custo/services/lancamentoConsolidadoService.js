@@ -74,7 +74,7 @@ export async function consultarTotalLancamentoConsolidado(filtros = {}) {
 }
 
 /**
- * Composição do custo total: outros (5/1), insumo (grupo 24), arrendamento (5/2), operação = restante.
+ * Composição do custo total: outros (5/1), insumo (grupo 24 ou objeto 294), arrendamento (5/2), operação = restante.
  */
 export async function consultarComposicaoCustoTotal(filtros = {}) {
   const result = await executeQuery(
