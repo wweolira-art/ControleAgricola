@@ -214,9 +214,9 @@ function isIrrigacaoDestino(linha) {
   return linha.destProcesso === 4;
 }
 
-/** Custo do processo irrigação (proc 4) — origem ou destino. */
+/** Custo próprio do processo de irrigação, identificado na origem. */
 function isCustoIrrigacao(linha) {
-  return linha.destProcesso === 4 || linha.origProcesso === 4;
+  return linha.origProcesso === 4;
 }
 
 function estagiosVazios() {
