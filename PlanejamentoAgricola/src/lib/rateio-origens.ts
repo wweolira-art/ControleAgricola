@@ -1,6 +1,6 @@
 import type { CustoMatrizLinha, CustoMatrizSubprocessoData } from "../api";
 
-const partesFormacao = new Set(["preparo", "plantio", "tratos_planta", "colheita_mudas", "irrigacao"]);
+const partesFormacao = new Set(["preparo", "plantio", "tratos_planta"]);
 
 export function origensDaCelula(data: CustoMatrizSubprocessoData, linha: CustoMatrizLinha, coluna: string) {
   return (data.origens ?? []).filter((origem) => {

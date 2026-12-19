@@ -455,8 +455,7 @@ export function RateioMatrizRha({ data, printMeta }: Props) {
   const separar = (outros: boolean): CustoMatrizSubprocessoData => {
     const colunas = data.colunas.filter((coluna) => adicionais.has(coluna.key) === outros);
     const chaves = new Set(colunas.map((coluna) => coluna.key));
-    const origens = data.origens?.filter((origem) => chaves.has(origem.coluna)
-      || (chaves.has("formacao") && ["colheita_mudas", "irrigacao"].includes(origem.coluna)));
+    const origens = data.origens?.filter((origem) => chaves.has(origem.coluna));
     return {
       ...data,
       colunas,

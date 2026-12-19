@@ -107,8 +107,6 @@ const COLUNAS_FORMACAO_PARTES = [
   'preparo',
   'plantio',
   'tratos_planta',
-  'colheita_mudas',
-  'irrigacao',
 ];
 
 const SECOES = [
@@ -436,7 +434,7 @@ export async function unidadesPorColuna(filtros = {}, { irrigacao = true, buscar
         sheetName,
         sheetTitle: sheet?.title,
         label: 'automotivo.itens_apontamento · op. 41 (área)',
-        nota: 'Na matriz, Formação inclui preparo, plantio, tratos planta, colheita de mudas e custos destinados à irrigação; R$/ha usa a área da op. 41',
+        nota: 'Na matriz, Formação soma preparo, plantio e tratos planta; R$/ha usa a área da op. 41',
       });
     } else if (col.key === 'tratos_soca') {
       units = rhaHa.soca || 0;
@@ -1077,9 +1075,9 @@ async function calcularMatrizSubprocesso(filtros, incluirEstagios, somenteEstagi
     },
     logica: {
       colunas:
-        'Preparo 1/1, plantio 1/2, tratos planta 1/3, colheita de mudas (1/1 semente/muda), manutenção de soqueira proc 2; sistema de colheita proc 3 separado; Formação na matriz inclui também os custos destinados à irrigação',
+        'Preparo 1/1, plantio 1/2, tratos planta 1/3, colheita de mudas (1/1 semente/muda), manutenção de soqueira proc 2; sistema de colheita proc 3 separado; Formação na matriz soma preparo, plantio e tratos planta',
       irrigacao:
-        'Na matriz, a linha Irrigação/Fertirrigação considera exclusivamente a origem no processo 4. Custos recebidos de outros processos mantêm sua classificação de origem',
+        'Na matriz, a linha Irrigação/Fertirrigação considera exclusivamente a origem no processo 4. No Estágio de produção, Irrigação permanece separada',
       maquina:
         'Equip. automotivo/industrial (grupo_item 4/5), transportes de terceiros (18), aluguel de máquinas, manutenção (20), materiais/consumo (21), combustíveis (25), energia fora irrigação (23) e demais aluguéis operacionais (17)',
       insumos: 'Empenho grupo 24 (produtos e insumos) — uma linha por empenho',
