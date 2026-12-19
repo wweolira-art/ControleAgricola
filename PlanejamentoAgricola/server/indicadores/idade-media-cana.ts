@@ -5,15 +5,15 @@ export async function idadesPorTalhao(safra: string) {
   return withOracle(async (conn) => {
     const codSafra = await resolveOracleCodSafra(conn, safra);
     if (codSafra == null) throw new Error("Safra Oracle não identificada.");
-    // A biometria identifica o talhão sem zona. Só atribuir uma idade inequívoca.
+    // A biometria não distingue zonas. Só atribuir um estágio quando o cadastro for inequívoco.
     const result = await conn.execute(
-      `SELECT t.cod_fazenda "fazenda", t.cod_talhao "talhao", MIN(i.corte) "idade"
+      `SELECT t.cod_fazenda "fazenda", t.cod_talhao "talhao", MIN(TRIM(i.descricao)) "folha"
          FROM agricola.talhao t
          LEFT JOIN agricola.idade_cana i ON TRIM(i.cod_idade_cana)=TRIM(t.numerocorte)
-           AND i.cod_cultura=1 AND i.corte BETWEEN 0 AND 30
+           AND i.cod_cultura=1 AND i.cod_idade_cana <> '999'
         WHERE t.cod_safra=:safra
         GROUP BY t.cod_fazenda, t.cod_talhao
-       HAVING COUNT(i.corte)=COUNT(*) AND MIN(i.corte)=MAX(i.corte)`,
+       HAVING COUNT(TRIM(i.descricao))=COUNT(*) AND COUNT(DISTINCT i.cod_idade_cana)=1`,
       { safra: codSafra },
     );
     return result.rows ?? [];

@@ -4079,7 +4079,7 @@ export const api = {
     return get<ControleEstoqueData>(`/api/indicadores/controle-estoque${suffix}`);
   },
   idadesBiometria: (safra: string) =>
-    get<{ fazenda: number; talhao: number; idade: number }[]>(`/api/indicadores/analise-biometrica/idades?${new URLSearchParams({ safra })}`),
+    get<{ fazenda: number; talhao: number; folha: string }[]>(`/api/indicadores/analise-biometrica/idades?${new URLSearchParams({ safra })}`),
   operacoesBiometria: <T,>(fonte: string, inicio: string, fim: string) =>
     get<T[]>(`/api/indicadores/analise-biometrica/operacoes?${new URLSearchParams({ fonte, inicio, fim })}`),
   indicadoresAnaliseBiometrica: (inicio: string, fim: string) => get<AnaliseBiometricaData>(`/api/indicadores/analise-biometrica?${new URLSearchParams({ inicio, fim })}`),
