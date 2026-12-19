@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { OperacoesBiometria } from "./OperacoesBiometria";
 import { flushSync } from "react-dom";
 import {
   ArcElement,
@@ -945,6 +946,7 @@ export function IndicadoresAnaliseBiometrica() {
               ))}
             </section>
           ) : null}
+          <OperacoesBiometria rows={filtered} inicio={inicio} fim={fim} revisao={data.atualizadoEm} />
           </div>
 
           <section className="bio-table-section" hidden={visualizacao !== "analitico"}>

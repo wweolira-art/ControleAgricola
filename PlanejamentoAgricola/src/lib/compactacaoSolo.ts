@@ -127,3 +127,36 @@ export function gruposCompactacao(pontos: CompactacaoPonto[], por: "fazenda" | "
     pontos: list.length, mediaKpa: mediaCompactacao(list), compactados: list.filter((p) => p.descompactar > 0).length,
   })).sort((a, b) => (b.mediaKpa ?? 0) - (a.mediaKpa ?? 0) || a.nome.localeCompare(b.nome, "pt-BR"));
 }
+
+export function ultimaCompactacao(pontos: CompactacaoPonto[], geojson: CompactacaoContornos | undefined, fim: string) {
+    const lotes = geojson?.features.filter(f => String(f.properties.camada ?? "LOTES").toUpperCase()==="LOTES") ?? [];
+    const limites = lotes.map(f => {
+      const xy = f.geometry.type === "Polygon"
+        ? (f.geometry.coordinates as number[][][]).flat()
+        : (f.geometry.coordinates as number[][][][]).flat(2);
+      let oeste=Infinity, leste=-Infinity, sul=Infinity, norte=-Infinity;
+      for (const [x,y] of xy) {
+        oeste=Math.min(oeste,x); leste=Math.max(leste,x);
+        sul=Math.min(sul,y); norte=Math.max(norte,y);
+      }
+      return {f,oeste,leste,sul,norte};
+    });
+    const grupos = new Map<string,{FAZENDA:number;TALHAO:number;DIA:string;SOMA:number;N:number}>();
+    for (const ponto of pontos) {
+      const p = limites.find(({f,oeste,leste,sul,norte}) =>
+        ponto.longitude>=oeste && ponto.longitude<=leste && ponto.latitude>=sul && ponto.latitude<=norte
+        && contemPonto(f,ponto))?.f.properties;
+      const FAZENDA = Number(p?.Cod_fazend ?? p?.cod_fazend ?? p?.cod_fazenda);
+      const TALHAO = Number(p?.Lote ?? p?.lote ?? p?.cod_talhao);
+      const DIA = ponto.dataHora.slice(0,10);
+      if (!FAZENDA || !Number.isFinite(TALHAO) || !DIA || DIA>fim) continue;
+      const key = FAZENDA+":"+TALHAO;
+      let g = grupos.get(key);
+      if (!g || g.DIA<DIA) {
+        g = {FAZENDA,TALHAO,DIA,SOMA:0,N:0};
+        grupos.set(key,g);
+      }
+      if (g.DIA===DIA) for (const l of ponto.leituras) { g.SOMA+=l.kpa; g.N++; }
+    }
+    return [...grupos.values()];
+}

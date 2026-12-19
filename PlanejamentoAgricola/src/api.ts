@@ -4078,6 +4078,8 @@ export const api = {
     const suffix = q.toString() ? `?${q}` : "";
     return get<ControleEstoqueData>(`/api/indicadores/controle-estoque${suffix}`);
   },
+  operacoesBiometria: <T,>(fonte: string, inicio: string, fim: string) =>
+    get<T[]>(`/api/indicadores/analise-biometrica/operacoes?${new URLSearchParams({ fonte, inicio, fim })}`),
   indicadoresAnaliseBiometrica: (inicio: string, fim: string) => get<AnaliseBiometricaData>(`/api/indicadores/analise-biometrica?${new URLSearchParams({ inicio, fim })}`),
   indicadoresAnaliseBiometricaPontoSave: (body: AnaliseBiometricaPontoUpdate) =>
     send<{ ok: boolean; atualizados: number }>("/api/indicadores/analise-biometrica/ponto", "PUT", body),

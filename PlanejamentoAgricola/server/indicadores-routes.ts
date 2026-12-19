@@ -1,3 +1,4 @@
+import { operacoesBiometria } from "./indicadores/biometria-operacoes.js";
 import { listarParametrosEquipamentosIrrigacao, salvarParametrosEquipamentoIrrigacao } from "./indicadores/irrigacao-equipamentos-parametros.js";
 import { salvarTipoLocal, removerTipoLocal, removerTipoMaterialPadrao } from "./indicadores/gestao-manutencao-tipos.js";
 import {
@@ -544,6 +545,11 @@ export function registerIndicadoresRoutes(app: Express) {
     }
   });
 
+  app.get("/api/indicadores/analise-biometrica/operacoes", async (req,res) => {
+    try {
+      res.json(await operacoesBiometria(queryStr(req,"fonte") ?? "",queryStr(req,"inicio") ?? "",queryStr(req,"fim") ?? ""));
+    } catch (e) { sendError(res,e); }
+  });
   app.get("/api/indicadores/analise-biometrica", async (req, res) => {
     try {
       res.json(await gerarAnaliseBiometrica(queryStr(req, "inicio"), queryStr(req, "fim")));
