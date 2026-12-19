@@ -12,10 +12,14 @@
 .bio-op-scroll :is(th,td):first-child { text-align: left; }
 .bio-op-scroll th { position: sticky; top: 0; background: #256742; color: white; }
 .bio-op-scroll tr:nth-child(even) td { background: #f3f8f4; }
-.bio-chuva { display: flex; align-items: end; overflow-x: auto; gap: 4px; margin: 12px 0 20px; padding-bottom: 8px; }
-.bio-chuva > div { flex: 1 0 48px; max-width: 84px; text-align: center; font-size: 13px; }
-.bio-chuva i { display: block; margin: 4px auto; background: #2381aa; width: 60%; border-radius: 3px 3px 0 0; }
-.bio-chuva span { display: block; border-top: 1px solid #b4ced9; padding-top: 5px; }
+.bio-chuva-anual { background: white; color: #193829; }
+.bio-chuva-anual small { color: #496354; font-size: 13px; }
+.bio-chuva-scroll { overflow-x: auto; }
+.bio-chuva-scroll > div { position: relative; min-width: 560px; height: clamp(290px, 33vh, 360px); }
+.bio-chuva-cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,215px),1fr)); gap: 12px; margin-top: 12px; }
+.bio-chuva-cards > div { display: grid; gap: 4px; background: #f4faf6; padding: 12px 16px; border: 1px solid #d3e4d9; border-radius: 10px; font-weight: 600; font-size: 14px; }
+.bio-chuva-cards strong { font-size: 22px; color: #166646; }
+.bio-chuva-cards small { font-weight: 400; }
 
 .bio-insumos { background: white; color: #193829; font-size: 14px; }
 .bio-ins-linha { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }

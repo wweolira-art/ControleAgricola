@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { resumirChuva, variacao } from "../../src/lib/chuvaBiometria";
+
+const leitura = (DIA: string, MM: number, FAZENDA = 1) => ({ DIA, MM, FAZENDA });
+
+test("compara até a mesma data e preserva o período da biometria", () => {
+  const r = resumirChuva([
+    leitura("2025-01-10", 10), leitura("2025-03-11", 30), leitura("2025-12-31", 35),
+    leitura("2026-01-02", 5), leitura("2026-03-10", 10), leitura("2026-03-11", 20),
+  ], new Set([1]), "2026-03-01", "2026-03-10", "2026-03-10");
+  assert.equal(r.anterior[11], 35);
+  assert.equal(r.atual[2], 10);
+  assert.equal(r.atual.length, 12);
+  assert.equal(r.somaAnterior, 10);
+  assert.equal(r.somaAtual, 15);
+  assert.equal(variacao(r.somaAnterior, r.somaAtual), 50);
+  assert.equal(r.periodo, 10);
+  assert.equal(r.totais.get(1), 10);
+});
+
+test("usa somente fazendas da seleção e distingue zero de mês sem leitura", () => {
+  const r = resumirChuva([leitura("2026-01-01", 10), leitura("2026-01-01", 20, 2),
+    leitura("2026-01-01", 100, 3), leitura("2026-01-02", 5), leitura("2026-02-01", 0)],
+    new Set([1, 2]), "2026-01-01", "2026-03-31", "2026-03-31");
+  assert.equal(r.atual[0], 20);
+  assert.equal(r.atual[1], 0);
+  assert.equal(r.atual[2], null);
+  assert.equal(variacao(0, 2), null);
+  assert.equal(variacao(10, 0), -100);
+  assert.equal(variacao(null, 0), null);
+});
+
+test("ajusta o corte de 29 de fevereiro para o último dia do mês anterior de referência", () => {
+  const r = resumirChuva([leitura("2023-02-28", 10), leitura("2023-03-01", 20)],
+    new Set([1]), "2024-01-01", "2024-02-29", "2024-02-29");
+  assert.equal(r.corteAnterior, "02-28");
+  assert.equal(r.somaAnterior, 10);
+});
