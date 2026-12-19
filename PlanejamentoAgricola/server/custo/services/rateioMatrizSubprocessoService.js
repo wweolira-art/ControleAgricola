@@ -308,6 +308,8 @@ function metaAdm(label = 'Administrativo') {
 }
 
 function classificarLinha(linha) {
+  // A origem no processo 4 prevalece sobre as regras de máquina e mão de obra.
+  if (isCustoIrrigacao(linha)) return metaIrrigacao();
   // A linha Fertilizantes é definida pelo empenho 243, independentemente do
   // objeto de custo de origem. Não usar texto genérico de "adubação", pois o
   // empenho 199 representa serviço de adubação, não compra de fertilizante.
@@ -700,7 +702,7 @@ export function montarMatriz(linhas, ha, tons, totalPool = 0) {
     if (!(Math.abs(lin.valor) > 0.0001)) continue;
 
     const base = lin.conciliacao ? { ...metaAdm('Conciliação do período'), chave: 'conciliacao' }
-      : isCustoIrrigacao(lin) ? metaIrrigacao() : classificarLinha(lin);
+      : classificarLinha(lin);
     const meta = lin.codEmpenho === 241 && !isCustoIrrigacao(lin)
       ? { secao: 'insumos', grupo: 'defensivo_classe',
           chave: `ins-241-classe-${lin.classeDefensivo || 'Outros defensivos'}`,
