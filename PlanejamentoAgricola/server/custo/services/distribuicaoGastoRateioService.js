@@ -102,6 +102,7 @@ function agregarPorDestino(linhas, metas) {
       custoTotal: 0,
       transporteRateado: 0,
       arrendamentoRateado: 0,
+      apoioAdmRateado: 0,
       porVia: {},
       porOrigemNegocio: {},
       qtdLinhas: 0,
@@ -113,6 +114,10 @@ function agregarPorDestino(linhas, metas) {
     }
     if (origem?.negocio === 5 && origem.processo === 2) {
       cur.arrendamentoRateado += lin.valorRateado;
+    }
+    if ((origem?.negocio === 5 && origem.processo === 1)
+      || (origem?.negocio === 3 && !(origem.processo === 1 && origem.subprocesso === 2))) {
+      cur.apoioAdmRateado += lin.valorRateado;
     }
     cur.qtdLinhas += 1;
     cur.porVia[lin.via || 'outros'] =
@@ -275,6 +280,7 @@ export async function consultarRateioDistribuicao(filtros = {}) {
     totalRateado: d.custoTotal,
     transporteRateado: d.transporteRateado,
     arrendamentoRateado: d.arrendamentoRateado,
+    apoioAdmRateado: d.apoioAdmRateado,
     arrendamento: 0,
     outrosCustos: 0,
     totalCentro: d.custoTotal,
