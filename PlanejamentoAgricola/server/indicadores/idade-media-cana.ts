@@ -1,6 +1,25 @@
 import { withOracle } from "../oracle.js";
 import { resolveOracleCodSafra } from "../colheita/oracle-safra.js";
 
+export async function idadesPorTalhao(safra: string) {
+  return withOracle(async (conn) => {
+    const codSafra = await resolveOracleCodSafra(conn, safra);
+    if (codSafra == null) throw new Error("Safra Oracle não identificada.");
+    // A biometria identifica o talhão sem zona. Só atribuir uma idade inequívoca.
+    const result = await conn.execute(
+      `SELECT t.cod_fazenda "fazenda", t.cod_talhao "talhao", MIN(i.corte) "idade"
+         FROM agricola.talhao t
+         LEFT JOIN agricola.idade_cana i ON TRIM(i.cod_idade_cana)=TRIM(t.numerocorte)
+           AND i.cod_cultura=1 AND i.corte BETWEEN 0 AND 30
+        WHERE t.cod_safra=:safra
+        GROUP BY t.cod_fazenda, t.cod_talhao
+       HAVING COUNT(i.corte)=COUNT(*) AND MIN(i.corte)=MAX(i.corte)`,
+      { safra: codSafra },
+    );
+    return result.rows ?? [];
+  });
+}
+
 export async function consultarIdadeMediaCana(safra: string) {
   return withOracle(async (conn) => {
     const codSafra = await resolveOracleCodSafra(conn, safra);

@@ -1,3 +1,4 @@
+import { idadesPorTalhao } from "./indicadores/idade-media-cana.js";
 import { operacoesBiometria } from "./indicadores/biometria-operacoes.js";
 import { listarParametrosEquipamentosIrrigacao, salvarParametrosEquipamentoIrrigacao } from "./indicadores/irrigacao-equipamentos-parametros.js";
 import { salvarTipoLocal, removerTipoLocal, removerTipoMaterialPadrao } from "./indicadores/gestao-manutencao-tipos.js";
@@ -545,6 +546,16 @@ export function registerIndicadoresRoutes(app: Express) {
     }
   });
 
+  app.get("/api/indicadores/analise-biometrica/idades", async (req, res) => {
+    const safra = queryStr(req, "safra");
+    if (!safra || !/^\d{2}\/\d{2}$/.test(safra)) {
+      res.status(400).json({ error: "Informe a safra no formato 26/27." });
+      return;
+    }
+    try {
+      res.json(await idadesPorTalhao(safra));
+    } catch (e) { sendError(res, e); }
+  });
   app.get("/api/indicadores/analise-biometrica/operacoes", async (req,res) => {
     try {
       res.json(await operacoesBiometria(queryStr(req,"fonte") ?? "",queryStr(req,"inicio") ?? "",queryStr(req,"fim") ?? ""));

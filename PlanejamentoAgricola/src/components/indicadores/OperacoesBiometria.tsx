@@ -32,7 +32,7 @@ function useFonte<T>(fonte:string,{inicio,fim,revisao}:Props) {
   return estado;
 }
 
-export function OperacoesBiometria(props:Props) {
+export function OperacoesBiometria(props:React.PropsWithChildren<Props>) {
   const agua=useFonte<Agua>("irrigacao",props);
   const chuva=useFonte<Chuva>("chuva",props);
   const solo=useFonte<Solo>("solo",props);
@@ -42,7 +42,6 @@ export function OperacoesBiometria(props:Props) {
     const k=Number(r.fazenda)+":"+Number(r.talhao);
     if ((lotes.get(k)?.data ?? "")<r.data) lotes.set(k,r);
   }
-  if (!lotes.size) return null;
   const fazendas=new Set([...lotes.values()].map(r=>Number(r.fazenda)));
   const porDia=new Map<string,number[]>();
   const totais=new Map<number,number>();
@@ -75,10 +74,12 @@ export function OperacoesBiometria(props:Props) {
     ["Precipitação acumulada",dias.length?num(dias.reduce((v,d)=>v+d.mm,0))+" mm":"—",chuva.aviso||"Soma das médias diárias das fazendas com leitura"],
     ["Compactação média",n?num(soma/n)+" kPa":"—",solo.aviso||"Última avaliação de cada talhão até a data final"],
   ];
-  return <section className="bio-operacoes">
+  return <>
+    {lotes.size > 0 && <div className="bio-kpis" aria-label="Água, solo e manejo">{cards.map(([nome,valor,nota])=><article className="bio-kpi" key={nome}>
+      <span>{nome}</span><strong>{valor}</strong><small>{nota}</small></article>)}</div>}
+    {props.children}
+    {lotes.size > 0 && <section className="bio-operacoes">
     <h3>Água, solo e manejo</h3>
-    <div className="bio-kpis">{cards.map(([nome,valor,nota])=><article className="bio-kpi" key={nome}>
-      <span>{nome}</span><strong>{valor}</strong><small>{nota}</small></article>)}</div>
     <article className="bio-table-section">
       <h3>Precipitação diária (mm)</h3>
       {dias.length?<div className="bio-chuva">{dias.map(d=><div key={d.dia} title={data(d.dia)+" · "+d.n+" fazenda(s) com leitura"}>
@@ -100,5 +101,6 @@ export function OperacoesBiometria(props:Props) {
           </table></div>}</details>;
       })}
     </article>
-  </section>;
+    </section>}
+  </>;
 }

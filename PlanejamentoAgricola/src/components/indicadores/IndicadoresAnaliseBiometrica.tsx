@@ -33,6 +33,7 @@ type SortKey = keyof Pick<
 >;
 type TalhaoChartMode = "maiores" | "menores" | "todos";
 type BiometriaFiltrosSalvos = {
+  idade?: string;
   fazendasSelecionadas?: string[];
   talhao?: string;
   variedade?: string;
@@ -42,6 +43,7 @@ type BiometriaFiltrosSalvos = {
   visualizacao?: "dashboard" | "analitico";
 };
 const BIOMETRIA_FILTERS_STORAGE_KEY = "indicadores.analiseBiometrica.filtros.v1";
+const idadeLabel = (v: string) => v === "sem" ? "Sem idade definida" : v === "0" ? "Plantio" : v === "1" ? "1 ano" : v + " anos";
 
 function carregarFiltrosBiometria(): BiometriaFiltrosSalvos {
   try {
@@ -298,6 +300,33 @@ export function IndicadoresAnaliseBiometrica() {
   const [talhao, setTalhao] = useState(() => filtrosSalvos.talhao ?? "");
   const [variedade, setVariedade] = useState(() => filtrosSalvos.variedade ?? "");
   const [campo, setCampo] = useState("");
+  const [idade, setIdade] = useState(() => filtrosSalvos.idade ?? "");
+  const [idades, setIdades] = useState<Map<string,string> | null>(null);
+  const [erroIdade, setErroIdade] = useState(false);
+  useEffect(() => {
+    let ativo = true;
+    setIdades(null);
+    setErroIdade(false);
+    if (!safra?.code) return;
+    api.idadesBiometria(safra.code).then(rows => {
+      if (ativo) setIdades(new Map(rows.map(r => [chaveBiometria(r.fazenda,r.talhao), String(r.idade)])));
+    }).catch(() => {
+      if (ativo) { setErroIdade(true); setIdade(""); }
+    });
+    return () => { ativo = false; };
+  }, [safra?.code]);
+  const opcoesIdade = useMemo(() => {
+    if (!idades) return [];
+    const valores = new Set((data?.registros ?? [])
+      .filter(r => (!fazendasSelecionadas.length || fazendasSelecionadas.includes(r.fazenda)) && (!talhao || r.talhao === talhao))
+      .map(r => idades.get(chaveBiometria(r.fazenda,r.talhao)) ?? "sem"));
+    return [...valores].sort((a,b) => a.localeCompare(b,"pt-BR",{numeric:true}));
+  }, [idades,data,fazendasSelecionadas,talhao]);
+  useEffect(() => {
+    if (idades && data && idade && !opcoesIdade.includes(idade)) setIdade("");
+  }, [idades,data,idade,opcoesIdade]);
+  const atendeIdade = useCallback((r: {fazenda:string; talhao:string}) =>
+    !idade || !idades || (idades.get(chaveBiometria(r.fazenda,r.talhao)) ?? "sem") === idade, [idades,idade]);
   const [mapaGeojson, setMapaGeojson] = useState<IndicadoresMapaFazendasData["geojson"] | null>(null);
   const [mapaError, setMapaError] = useState("");
   const [camposError, setCamposError] = useState("");
@@ -342,12 +371,12 @@ export function IndicadoresAnaliseBiometrica() {
   useEffect(() => {
     try {
       sessionStorage.setItem(BIOMETRIA_FILTERS_STORAGE_KEY, JSON.stringify({
-        fazendasSelecionadas, talhao, variedade, inicio, fim, busca, visualizacao,
+        fazendasSelecionadas, talhao, variedade, idade, inicio, fim, busca, visualizacao,
       } satisfies BiometriaFiltrosSalvos));
     } catch {
       // O relatório continua funcionando mesmo quando o navegador bloqueia o armazenamento da sessão.
     }
-  }, [fazendasSelecionadas, talhao, variedade, inicio, fim, busca, visualizacao]);
+  }, [fazendasSelecionadas, talhao, variedade, idade, inicio, fim, busca, visualizacao]);
 
   useEffect(() => {
     const preparar = () => flushSync(() => setImprimindo(true));
@@ -427,6 +456,7 @@ export function IndicadoresAnaliseBiometrica() {
   const filtered = useMemo(() => {
     const needle = busca.trim().toLowerCase();
     return (data?.registros ?? []).filter((row) => {
+      if (!atendeIdade(row)) return false;
       if (fazendasSelecionadas.length && !fazendasSelecionadas.includes(row.fazenda)) return false;
       if (campo && !camposPorTalhao.get(chaveBiometria(row.fazenda, ""))?.has(campo)) return false;
       if (talhao && row.talhao !== talhao) return false;
@@ -436,11 +466,12 @@ export function IndicadoresAnaliseBiometrica() {
       if (!needle) return true;
       return [row.fazenda, row.fazendaNome, row.fazendaLabel, row.talhao, row.variedade, row.dataLabel].some((value) => String(value ?? "").toLowerCase().includes(needle));
     });
-  }, [data, fazendasSelecionadas, talhao, variedade, inicio, fim, busca, campo, camposPorTalhao]);
+  }, [data, fazendasSelecionadas, talhao, variedade, inicio, fim, busca, campo, camposPorTalhao, atendeIdade]);
 
   const sortedRows = useMemo(() => {
     const needle = busca.trim().toLowerCase();
     const rows = (data?.pontos ?? []).filter((row) => {
+      if (!atendeIdade(row)) return false;
       if (fazendasSelecionadas.length && !fazendasSelecionadas.includes(row.fazenda)) return false;
       if (campo && !camposPorTalhao.get(chaveBiometria(row.fazenda, ""))?.has(campo)) return false;
       if (talhao && row.talhao !== talhao) return false;
@@ -468,7 +499,7 @@ export function IndicadoresAnaliseBiometrica() {
       return String(av ?? "").localeCompare(String(bv ?? ""), "pt-BR", { numeric: true }) * dir;
     });
     return rows;
-  }, [data?.pontos, fazendasSelecionadas, talhao, variedade, inicio, fim, busca, sortKey, sortDir, imprimindo, campo, camposPorTalhao]);
+  }, [data?.pontos, fazendasSelecionadas, talhao, variedade, inicio, fim, busca, sortKey, sortDir, imprimindo, campo, camposPorTalhao, atendeIdade]);
 
   const selectedTalhao = useMemo(() => {
     if (!filtered.length) return null;
@@ -492,7 +523,6 @@ export function IndicadoresAnaliseBiometrica() {
       tch: weightedTch(filtered),
       fazendas: uniqueCount(filtered.map((row) => row.fazenda)),
       talhoes: uniqueCount(filtered.map((row) => `${row.fazenda}-${row.talhao}`)),
-      analises: filtered.length,
     }),
     [filtered],
   );
@@ -826,6 +856,12 @@ export function IndicadoresAnaliseBiometrica() {
         <label>Talhão<select value={talhao} onChange={(e) => setTalhao(e.target.value)}><option value="">Todos</option>{talhoesDisponiveis.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
         <label>Variedade<select value={variedade} onChange={(e) => setVariedade(e.target.value)}><option value="">Todas</option>{variedadesDisponiveis.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
         <label>Campo<select value={campo} onChange={(e) => setCampo(e.target.value)} disabled={!camposCarregados}><option value="">{camposError ? "Campos indisponíveis" : camposCarregados ? "Todos" : "Carregando…"}</option>{camposDisponiveis.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+        <label>Idade do canavial
+          <select value={idade} onChange={e => setIdade(e.target.value)} disabled={!idades} title={`Idade pelo corte na safra ${safra?.code ?? ""}`}>
+            <option value="">{erroIdade ? "Idades indisponíveis" : !safra?.code ? "Selecione a safra" : idades ? "Todas" : "Carregando…"}</option>
+            {opcoesIdade.map(v => <option key={v} value={v}>{idadeLabel(v)}</option>)}
+          </select>
+        </label>
         <label>Data inicial<input type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} /></label>
         <label>Data final<input type="date" value={fim} onChange={(e) => setFim(e.target.value)} /></label>
         <label>Pesquisar<input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Fazenda, talhão, variedade..." /></label>
@@ -842,9 +878,9 @@ export function IndicadoresAnaliseBiometrica() {
             <Kpi label="TCH médio estimado" value={fmt(kpis.tch)} hint="Ponderado por área: Σ(TCH do talhão × ha) ÷ Σ ha" />
             <Kpi label="Fazendas analisadas" value={fmtInt(kpis.fazendas)} />
             <Kpi label="Talhões analisados" value={fmtInt(kpis.talhoes)} />
-            <Kpi label="Análises realizadas" value={fmtInt(kpis.analises)} hint={`${fmtInt(data.registros.length)} no total`} />
           </div>
 
+          <OperacoesBiometria rows={filtered} inicio={inicio} fim={fim} revisao={data.atualizadoEm}>
           <div className="bio-grid">
             <ChartCard
               title="TCH por Fazenda"
@@ -946,7 +982,7 @@ export function IndicadoresAnaliseBiometrica() {
               ))}
             </section>
           ) : null}
-          <OperacoesBiometria rows={filtered} inicio={inicio} fim={fim} revisao={data.atualizadoEm} />
+          </OperacoesBiometria>
           </div>
 
           <section className="bio-table-section" hidden={visualizacao !== "analitico"}>
@@ -960,6 +996,7 @@ export function IndicadoresAnaliseBiometrica() {
               {" · "}<strong>Fazendas:</strong> {fazendasSelecionadas.length ? data.fazendas.filter((item) => fazendasSelecionadas.includes(item.codigo)).map((item) => item.label).join(", ") : "Todas"}
               {" · "}<strong>Talhão:</strong> {talhao || "Todos"}
               {" · "}<strong>Variedade:</strong> {variedade || "Todas"}
+              {idade && idades ? <> · <strong>Idade do canavial:</strong> {idadeLabel(idade)} (safra {safra?.code})</> : null}
               {busca.trim() ? <> · <strong>Pesquisa:</strong> {busca.trim()}</> : null}
               {campo ? <> · <strong>Campo:</strong> {campo}</> : null}
             </p>

@@ -1,3 +1,6 @@
+.bio-dashboard-content > .bio-kpis:first-child {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
 .bio-operacoes { margin-top: 20px; min-width: 0; color: #173b2b; }
 .bio-operacoes h3 { margin: 0 0 10px; font-size: 16px; }
 .bio-operacoes .bio-table-section { margin: 12px 0; padding: 16px; min-width: 0; }
