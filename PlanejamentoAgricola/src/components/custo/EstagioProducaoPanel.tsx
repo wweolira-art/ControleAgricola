@@ -232,10 +232,10 @@ function IndicadorIcone({ tipo }: { tipo: "produtividade" | "idade" | "qualidade
   );
 }
 
-function IndicadoresEstagio({ produtividade, atr }: { produtividade: number | null; atr: number | null }) {
+function IndicadoresEstagio({ produtividade, atr, idade }: { produtividade: number | null; atr: number | null; idade: number | null }) {
   const cards: { tipo: "produtividade" | "idade" | "qualidade"; valor: string; unidade: string; titulo: string; descricao: string; inline?: boolean }[] = [
     { tipo: "produtividade" as const, valor: formatIndicador(produtividade), unidade: "t/ha", titulo: "Produtividade", descricao: "Produtividade informada nos parâmetros técnicos do período." },
-    { tipo: "idade" as const, valor: "—", unidade: "anos", inline: true, titulo: "Idade média", descricao: "Fonte de idade média ainda não configurada." },
+    { tipo: "idade" as const, valor: formatIndicador(idade), unidade: "anos", inline: true, titulo: "Idade média", descricao: "Média ponderada pela área de produção e pelo corte cadastrado na safra. Áreas sem idade válida entram no denominador." },
     { tipo: "qualidade" as const, valor: formatIndicador(atr), unidade: "kg/t", titulo: "Quali. Cana própria", descricao: "ATR informado nos parâmetros técnicos do período." },
   ];
   return (
@@ -252,9 +252,20 @@ function IndicadoresEstagio({ produtividade, atr }: { produtividade: number | nu
 }
 
 export function EstagioProducaoPanel({ anomesFrom, anomesTo, safraLabel, safraId }: Props) {
+  const [idadeMedia, setIdadeMedia] = useState<number | null>(null);
   const canEdit = useCanEditItems();
   const [safraConfigurada, setSafraConfigurada] = useState(safraId);
   const [labelConfigurada, setLabelConfigurada] = useState(safraLabel);
+  useEffect(() => {
+    let ativo = true;
+    setIdadeMedia(null);
+    if (labelConfigurada) {
+      void api.idadeMediaCana(labelConfigurada)
+        .then((row) => { if (ativo) setIdadeMedia(row.idade); })
+        .catch(() => { if (ativo) setIdadeMedia(null); });
+    }
+    return () => { ativo = false; };
+  }, [labelConfigurada]);
   const [revisaoPeriodos, setRevisaoPeriodos] = useState(0);
   const [inicio, setInicio] = useState(() => anomesToInput(anomesFrom));
   const [fim, setFim] = useState(() => anomesToInput(anomesTo));
@@ -501,6 +512,7 @@ export function EstagioProducaoPanel({ anomesFrom, anomesTo, safraLabel, safraId
         </p>
       ) : null}
       <IndicadoresEstagio
+        idade={idadeMedia}
         produtividade={produtividadeIndicador != null && Number.isFinite(produtividadeIndicador) ? produtividadeIndicador : null}
         atr={atrIndicador != null && Number.isFinite(atrIndicador) ? atrIndicador : null}
       />

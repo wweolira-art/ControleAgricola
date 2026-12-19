@@ -1,4 +1,5 @@
 import { registerAgroControlBiometriaRoutes } from "./agrocontrol-biometria.js";
+import { consultarIdadeMediaCana } from "./indicadores/idade-media-cana.js";
 import "./uv-threadpool.js";
 import express from "express";
 import { existsSync } from "node:fs";
@@ -1859,6 +1860,18 @@ app.get("/api/ficha-estagio", (req, res) => {
     const filtrar = /^\d{6}$/.test(inicio) && /^\d{6}$/.test(fim) && Number.isFinite(anoSafra);
     res.json(lerFichaEstagio(filtrar ? mesesDoPeriodo(Number(inicio), Number(fim), anoSafra) : undefined));
   } catch (e) { res.status(500).json({ error: e instanceof Error ? e.message : "Não foi possível ler a ficha." }); }
+});
+app.get("/api/idade-media-cana", async (req, res) => {
+  const safra = String(req.query.safra ?? "").trim();
+  if (!safra || safra.length > 40) {
+    res.status(400).json({ error: "Informe a safra." });
+    return;
+  }
+  try {
+    res.json(await consultarIdadeMediaCana(safra));
+  } catch (e) {
+    res.status(500).json({ error: e instanceof Error ? e.message : "Falha ao consultar idade média." });
+  }
 });
 app.get("/api/parametros-tecnicos/periodos", (_req, res) => {
   try { res.json({ periodos: listarPeriodosParametrosTecnicos() }); }

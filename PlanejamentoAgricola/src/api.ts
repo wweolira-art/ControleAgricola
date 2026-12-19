@@ -3475,6 +3475,8 @@ export const api = {
     send<EstimativaDetalhadaEnergiaLinha[]>("/api/estimativa-detalhada/energia-eletrica", "PUT", { safraId, linhas }),
   harvestAreas: (safraId?: number) =>
     get<HarvestAreasData>(safraId ? `/api/areas?safraId=${safraId}` : "/api/areas"),
+  idadeMediaCana: (safra: string) =>
+    get<{ idade: number | null; area: number; areaSemIdade: number }>(`/api/idade-media-cana?${new URLSearchParams({ safra })}`),
   periodosParametrosTecnicos: () => get<{ periodos: { safraId: number; safraLabel: string; anomesInicio: string; anomesFim: string }[] }>("/api/parametros-tecnicos/periodos"),
   parametrosTecnicos: (safraId: number | undefined, anomesInicio: string, anomesFim: string) => {
     const q = new URLSearchParams({ anomesInicio, anomesFim });
