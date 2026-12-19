@@ -17,7 +17,7 @@ type Linha = ReturnType<typeof balancoDiario>["linhas"][number];
 function Grafico({linhas,saldo=false}:{linhas:Linha[];saldo?:boolean}) {
   const ref = useRef<HTMLCanvasElement>(null);
   const titulo = saldo ? "Saldo hídrico mensal (mm)" : "Água recebida e demanda da cultura (mm)";
-  const disponivel = linhas.some(m => saldo ? m.saldo != null || m.saldoParcial != null : m.etc != null || m.chuvaRegistrada != null || m.irrigacao != null);
+  const disponivel = linhas.some(m => saldo ? m.saldo != null || m.saldoParcial != null : m.etc != null || m.chuva != null || m.irrigacao != null);
   useEffect(()=>{
     if (!ref.current) return;
     const datasets:ChartDataset<"line"|"bar">[] = saldo ? [
@@ -28,7 +28,7 @@ function Grafico({linhas,saldo=false}:{linhas:Linha[];saldo?:boolean}) {
         })},
     ] : [
       {type:"bar",label:"Irrigação",data:linhas.map(m=>m.irrigacao),backgroundColor:"#197cb7",stack:"aporte",order:2},
-      {type:"bar",label:"Chuva registrada",data:linhas.map(m=>m.chuvaRegistrada),backgroundColor:"#248356",stack:"aporte",order:2},
+      {type:"bar",label:"Chuva (observada + estimada)",data:linhas.map(m=>m.chuva),backgroundColor:linhas.map(m=>m.diasEstimados?"#71a888":"#248356"),stack:"aporte",order:2},
     ];
     if (!saldo && linhas.some(m=>m.etc!=null)) datasets.push({
       type:"line",label:"Demanda (ETc)",data:linhas.map(m=>m.etc),borderColor:"#b86b00",
@@ -50,8 +50,8 @@ function Grafico({linhas,saldo=false}:{linhas:Linha[];saldo?:boolean}) {
             anchor:"end",align:"end",formatter:(v:number)=>numero.format(v),color:"#18392b",font:{weight:"bold"}},
           tooltip:{displayColors:false,backgroundColor:"#10362d",callbacks:{label:()=>"",beforeBody:items=>{
             const m=linhas[items[0].dataIndex];
-            return ["Chuva registrada · "+mm(m.chuvaRegistrada)+" ("+m.diasChuva+"/"+m.dias+" dias com leitura)",
-              "Cobertura completa · "+m.diasChuvaCompleta+" dias","Irrigação · "+mm(m.irrigacao),"Aporte completo · "+mm(m.aporte),
+            return ["Chuva · "+mm(m.chuva)+(m.diasEstimados?" (inclui estimativas)":""),"Dias com estimativa · "+m.diasEstimados,
+              "Cobertura após complemento · "+m.diasChuvaCompleta+"/"+m.dias+" dias","Irrigação · "+mm(m.irrigacao),"Aporte completo · "+mm(m.aporte),
               "Origem · "+(m.campos.join(", ") || "Campo indisponível")+" · "+m.pontos.length+" pontos",
               "ETo · "+mm(m.eto), "Fases · "+(m.fases.join(", ") || "Não identificadas"),
               "ETc · "+mm(m.etc),"Saldo completo · "+mm(m.saldo),
@@ -79,9 +79,10 @@ export function BalancoHidricoBiometria(p:Props) {
   const [config,setConfig] = useState<ConfigKc>(()=>{
     try {
       const salvo=JSON.parse(localStorage.getItem(p.armazenamento)||"null");
-      if (salvo?.coeficientes && salvo?.faseMes) return salvo;
+      if (salvo?.coeficientes && salvo?.faseMes)
+        return {...salvo,coeficientes:{...kcReferencia,...Object.fromEntries(Object.entries(salvo.coeficientes).filter(([,v])=>typeof v==="string" && Number(v.replace(",","."))>0))}};
     } catch { /* Armazenamento indisponível. */ }
-    return {coeficientes:{},faseMes:{}};
+    return {coeficientes:{...kcReferencia},faseMes:{}};
   });
   const [erro,setErro]=useState(false);
   function editar(proxima:ConfigKc) {
@@ -91,7 +92,7 @@ export function BalancoHidricoBiometria(p:Props) {
   }
   const r=balancoDiario({...p,modo,config,irrigacaoDisponivel:!p.aviso,chuvaDisponivel:!p.avisoCampos});
   const cards=[
-    ["Precipitação registrada",r.chuvaRegistrada],["Irrigação acumulada",r.irrigacao],["Aporte hídrico",r.aporte],
+    ["Precipitação",r.chuva],["Irrigação acumulada",r.irrigacao],["Aporte hídrico",r.aporte],
     ["Evapotranspiração de referência · ETo",r.eto],["Evapotranspiração da cultura · ETc",r.etc],["Saldo hídrico simplificado",r.saldo],
   ] as const;
   return <article className="bio-table-section bio-agua bio-balanco">
@@ -105,22 +106,29 @@ export function BalancoHidricoBiometria(p:Props) {
     {!r.linhas.length ? <p role="status">Nenhum dia deste tipo no período selecionado.</p> : <>
       <div className="bio-agua-cards">{cards.map(([nome,n])=><div key={nome}>{nome}
         <strong style={nome.startsWith("Saldo") && n!=null?{color:n<0?"#b72b38":"#176841"}:undefined}>{mm(n)}</strong>
-        {nome==="Precipitação registrada" && <small>{r.diasChuva} de {r.dias} dias com leitura · {r.diasChuvaCompleta} com todos os Campos</small>}
+        {r.diasEstimados>0 && ["Precipitação","Aporte hídrico","Saldo hídrico simplificado"].includes(nome) && <small>Inclui estimativas</small>}
       </div>)}<div>Atendimento da demanda hídrica
         <strong>{r.atendimento==null?"—":numero.format(r.atendimento)+"%"}</strong>
+        {r.atendimento!=null && r.diasEstimados>0 && <small>Inclui estimativas</small>}
         {r.atendimento==null && r.atendimentoParcial!=null && <small>Parcial · {numero.format(r.atendimentoParcial)}% em {r.diasComparaveis} dias comparáveis</small>}
       </div>
-        {r.saldo==null && r.saldoParcial!=null && <div>Saldo nos dias comparáveis
-          <strong>{mm(r.saldoParcial)}</strong><small>{r.diasComparaveis} dias com chuva, irrigação e ETc registradas</small></div>}
+        {r.saldoParcial!=null && <div>Saldo nos dias comparáveis
+          <strong>{mm(r.saldoParcial)}</strong><small>{r.diasComparaveis} dias com chuva observada em todos os Campos e ETc disponível</small></div>}
       </div>
+      {modo==="historico" && <div className="bio-cobertura-chuva">
+        <strong>Cobertura pluviométrica observada · {r.coberturaPluviometrica==null?"—":numero.format(r.coberturaPluviometrica)+"%"}</strong>
+        <progress max={100} value={r.coberturaPluviometrica??0} aria-label="Cobertura pluviométrica observada"/>
+        <small>{r.diasEstimados} de {r.dias} dias com complemento Open-Meteo · cobertura após complemento {r.coberturaComplementada==null?"—":numero.format(r.coberturaComplementada)+"%"} · ponderada pela área</small>
+      </div>}
+      <div className="bio-agua-graficos"><Grafico linhas={r.linhas}/><Grafico linhas={r.linhas} saldo/></div>
       {(p.aviso || p.avisoEto || p.avisoCampos || p.avisoCiclo || r.linhas.some(m=>m.faltas.length>0)) &&
-        <div className="bio-balanco-notas" role="status">
+        <details><summary>Disponibilidade dos dados</summary><div className="bio-balanco-notas">
           {[p.aviso,p.avisoEto,p.avisoCampos,p.avisoCiclo].filter(Boolean).map(a=><div key={a}>{a}</div>)}
           {r.linhas.filter(m=>m.faltas.length).map(m=><div key={m.mes}>{mesNome(m.mes)} · Faltam: {m.faltas.join("; ")}.
             {m.datasIncompletas.length>0 && " Dias: "+m.datasIncompletas.map(d=>d.slice(8)).join(", ")+ "."}</div>)}
-        </div>}
+        </div></details>}
       <details><summary>Origem da precipitação por mês</summary>
-        {r.linhas.map(m=><p key={m.mes}>{mesNome(m.mes)} · {modo==="previsao"?"Open-Meteo":(m.campos.join(", ")||"Campo não identificado")+" · "+m.pontos.length+" pontos"}</p>)}
+        {r.linhas.map(m=><p key={m.mes}>{mesNome(m.mes)} · {modo==="previsao"?"Open-Meteo":(m.campos.join(", ")||"Campo não identificado")+" · "+m.pontos.length+" pontos · "+m.diasEstimados+" dias complementados"}</p>)}
       </details>
       <details><summary>Configurar Kc por fase de desenvolvimento</summary>
         <p>Fase estimada pelos dias desde o plantio ou último corte. Os limites de 60, 180 e 330 dias são indicativos. Ajuste a fase mensal quando necessário. Os coeficientes de referência podem ser alterados.</p>
@@ -134,8 +142,7 @@ export function BalancoHidricoBiometria(p:Props) {
           </select></label>)}</div>
         {erro && <p role="alert">Não foi possível salvar no navegador.</p>}
       </details>
-      <div className="bio-agua-graficos"><Grafico linhas={r.linhas}/><Grafico linhas={r.linhas} saldo/></div>
-      <small>Chuva registrada é ponderada pela área com leitura em cada dia. Cobertura incompleta limita sua representatividade. Saldo = chuva + irrigação − ETc. Atendimento = aporte / ETc × 100. Barras de saldo claras representam somente dias comparáveis. O balanço não considera a reserva de água no solo.</small>
+      <small>Chuva estimada pela Open-Meteo onde falta medição. Sem apontamento de irrigação no histórico, considera-se zero registrado. Saldo = chuva + irrigação − ETc. Atendimento = aporte / ETc × 100. Barras de saldo claras representam somente dias comparáveis. O balanço não considera a reserva de água no solo.</small>
     </>}
   </article>;
 }

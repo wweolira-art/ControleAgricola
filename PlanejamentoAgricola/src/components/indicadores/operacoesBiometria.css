@@ -69,3 +69,6 @@
 .bio-ins-trilho > div { height: 10px; background: #288153; border-radius: inherit; }
 .bio-ins-dica { position: fixed; z-index: 10000; pointer-events: none; box-sizing: border-box; width: min(360px,100vw - 16px); background: #103624; color: white; border-radius: 9px; padding: 12px; font-size: 13px; line-height: 1.45; box-shadow: 0 5px 18px #10291c33; }
 .bio-ins-dica > div { border-top: 1px solid #ffffff40; margin-top: 6px; padding-top: 6px; }
+.bio-cobertura-chuva { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 9px 12px; border: 1px solid #d3e4d9; border-radius: 8px; background: #f4faf6; font-size: 13px; }
+.bio-cobertura-chuva progress { width: 110px; height: 9px; accent-color: #248356; }
+.bio-balanco .bio-balanco-notas { background: #f5f8f6; border-color: #a5b8ab; color: #355142; }

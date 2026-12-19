@@ -14,7 +14,7 @@ const entrada={
   ciclos:[ciclo,{...ciclo,FAZENDA:2}],config,irrigacaoDisponivel:true,chuvaDisponivel:true,
   historico:[{FAZENDA:1,CAMPO:"A",INICIO:inicio,FIM:null},{FAZENDA:2,CAMPO:"A",INICIO:inicio,FIM:null}],
   dias:[inicio,fim].map(dia=>({campo:"A",dia,mm:5,pontos:["p1","p2"]})),
-  meteo:[1,2].flatMap(fazenda=>[inicio,fim].map(dia=>({fazenda,dia,fonte:"archive",eto:4,chuva:99}))),
+  meteo:[1,2].flatMap(fazenda=>[inicio,fim].map(dia=>({fazenda,dia,fonte:"archive",eto:4,chuva:null}))),
 };
 test("pondera água na área física e usa chuva do Campo uma única vez",()=>{
   const r=balancoDiario(entrada);
@@ -48,4 +48,19 @@ test("separa previsão de histórico e permite fase manual sem cadastro",()=>{
   assert.ok(Math.abs(r.etc!-3.2)<1e-9);
   assert.equal(balancoDiario({...entrada,modo:"previsao",hoje:inicio}).eto,null);
   assert.equal(kcDoCiclo(inicio,undefined,config).kc,null);
+});
+test("complementa somente lacunas históricas, preserva chuva zero e separa saldo observado",()=>{
+  const r=balancoDiario({...entrada,dias:[{...entrada.dias[0],mm:0}],
+    meteo:entrada.meteo.map(m=>({...m,chuva:7}))});
+  assert.equal(r.chuva,7);
+  assert.equal(r.coberturaPluviometrica,50);
+  assert.equal(r.coberturaComplementada,100);
+  assert.equal(r.diasEstimados,1);
+  assert.equal(r.diasComparaveis,1);
+  assert.ok(Math.abs(r.saldo!-4.8)<1e-9);
+  assert.ok(Math.abs(r.saldoParcial!-(-0.6))<1e-9);
+});
+test("Kc de desenvolvimento usa 0,80 e fase muda conforme o ciclo de cada talhão",()=>{
+  assert.equal(kcDoCiclo("2026-11-15",ciclo,{coeficientes:{},faseMes:{}}).kc,0.8);
+  assert.equal(kcDoCiclo("2026-09-02",ciclo,{coeficientes:{},faseMes:{}}).kc,0.4);
 });

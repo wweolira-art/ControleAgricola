@@ -6,14 +6,13 @@ export type CicloCana = {FAZENDA:number; TALHAO:number; PLANTIO:string|null; ULT
 export type MeteoDia = {fazenda:number; dia:string; fonte:string; eto:number|null; chuva:number|null};
 export type ModoMeteo = "historico" | "previsao";
 export const kcReferencia:Record<string,string> = {
-  Inicial:"0,40", Desenvolvimento:"", "Pleno desenvolvimento":"1,25", Maturação:"0,75",
+  Inicial:"0,40", Desenvolvimento:"0,80", "Pleno desenvolvimento":"1,25", Maturação:"0,75",
 };
 const diaMs=86400000;
 const valido=(v:number|null|undefined):v is number=>v!=null && Number.isFinite(v) && v>=0;
 const soma=(v:(number|null)[])=>v.length && v.every(x=>x!=null) ? (v as number[]).reduce((a,b)=>a+b,0) : null;
 
-// Durações indicativas, ajustáveis por fase mensal no painel. O desenvolvimento
-// interpola entre os coeficientes inicial e pleno, como no método de Kc simples.
+// Durações indicativas, ajustáveis por fase mensal no painel.
 export function kcDoCiclo(dia:string, ciclo:CicloCana|undefined, config:ConfigKc) {
   const inicio=[ciclo?.PLANTIO,ciclo?.ULTIMO_CORTE].filter((s):s is string=>
     !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && s>"1900-01-01" && s<=dia).sort().at(-1);
@@ -24,11 +23,7 @@ export function kcDoCiclo(dia:string, ciclo:CicloCana|undefined, config:ConfigKc
     const v=Number((config.coeficientes[f] || kcReferencia[f] || "").replace(",","."));
     return Number.isFinite(v) && v>0 ? v : null;
   };
-  let kc=fase ? coef(fase) : null;
-  if (fase===fases[1] && !config.coeficientes[fases[1]]) {
-    const a=coef(fases[0]), b=coef(fases[2]);
-    kc=a!=null && b!=null ? a+(b-a)*Math.max(0,Math.min(1,((idade??120)-60)/120)) : null;
-  }
+  const kc=fase ? coef(fase) : null;
   return {fase,kc,idade};
 }
 
@@ -49,6 +44,7 @@ export function balancoDiario(p:Entrada) {
     const faltas=new Set<string>(), chuvas:(number|null)[]=[], chuvasRegistradas:number[]=[], etos:(number|null)[]=[], etcs:(number|null)[]=[];
     const campos=new Set<string>(), pontos=new Set<string>(), fasesUsadas=new Set<string>();
     let dias=0;
+    let coberturaObservada=0,diasEstimados=0,areaDiasEstimada=0,coberturaTotal=0;
     const datasIncompletas:string[]=[];
     const saldosComparaveis:number[]=[], aportesComparaveis:number[]=[], etcsComparaveis:number[]=[];
     for (let t=Date.parse(p.inicio+"T00:00:00Z");t<=Date.parse(p.fim+"T00:00:00Z");t+=diaMs) {
@@ -56,7 +52,7 @@ export function balancoDiario(p:Entrada) {
       if (dia.slice(0,7)!==m.mes || (p.modo==="historico" ? dia>=p.hoje : dia<p.hoje)) continue;
       dias++;
       const mapaCampo=campoNaData(p.historico,dia);
-      let c=0,pesoChuva=0,e=0,et=0, chuvaOk=areaValida, etoOk=areaValida, etcOk=areaValida;
+      let c=0,pesoChuva=0,pesoObservado=0,pesoEstimado=0,e=0,et=0, chuvaOk=areaValida, etoOk=areaValida, etcOk=areaValida;
       if (!areaValida) faltas.add("Área física de um ou mais talhões");
       for (const lote of p.lotes) {
         if (!(lote.area!=null && lote.area>0)) continue;
@@ -67,12 +63,18 @@ export function balancoDiario(p:Entrada) {
           const campo=mapaCampo.get(fazenda);
           const leitura=campo ? chuva.get(campo+"|"+dia) : undefined;
           if (campo) campos.add(campo);
-          if (!leitura || !valido(leitura.mm)) {
+          if (leitura && valido(leitura.mm)) {
+            c+=leitura.mm*peso; pesoChuva+=peso; pesoObservado+=peso;
+            leitura.pontos.forEach(x=>pontos.add(x));
+          } else if (valido(met?.chuva)) {
+            c+=met.chuva*peso; pesoChuva+=peso; pesoEstimado+=peso;
+          } else {
             chuvaOk=false;
-            faltas.add(!p.chuvaDisponivel ? "Consulta de pluviômetros" : !campo ? "Vínculo Campo/fazenda: "+fazenda : "Leitura de chuva: "+campo);
-          } else {c+=leitura.mm*peso; pesoChuva+=peso; leitura.pontos.forEach(x=>pontos.add(x));}
+            faltas.add(!p.chuvaDisponivel ? "Consulta de pluviômetros e chuva Open-Meteo: "+fazenda :
+              !campo ? "Vínculo Campo/fazenda e chuva Open-Meteo: "+fazenda : "Chuva observada e Open-Meteo: "+campo+" / "+fazenda);
+          }
         } else if (!valido(met?.chuva)) {chuvaOk=false;faltas.add("Previsão de chuva: fazenda "+fazenda);}
-        else {c+=met.chuva*peso;pesoChuva+=peso;}
+        else {c+=met.chuva*peso;pesoChuva+=peso;pesoEstimado+=peso;}
         if (!valido(met?.eto)) {etoOk=false;etcOk=false;faltas.add("ETo "+fonte+": fazenda "+fazenda);continue;}
         e+=met.eto*peso;
         const ciclo=kcDoCiclo(dia,ciclos.get(lote.chave),p.config);
@@ -81,9 +83,12 @@ export function balancoDiario(p:Entrada) {
         else et+=met.eto*ciclo.kc*peso;
       }
       if (!chuvaOk || !etoOk || !etcOk) datasIncompletas.push(dia);
+      if (areaValida) coberturaObservada+=pesoObservado;
+      if (areaValida) coberturaTotal+=pesoChuva;
+      if (pesoEstimado>0) {diasEstimados++;areaDiasEstimada+=pesoEstimado;}
       if (areaValida && pesoChuva>0) chuvasRegistradas.push(c/pesoChuva);
       const aplicacoesDia=m.operacoes.filter(o=>o.DIA===dia);
-      if (p.irrigacaoDisponivel && chuvaOk && etcOk && aplicacoesDia.length) {
+      if (p.modo==="historico" && p.irrigacaoDisponivel && chuvaOk && pesoEstimado===0 && etcOk) {
         const aguaDia=aplicacoesDia.reduce((s,o)=>s+o.VOLUME,0)/(10*area);
         aportesComparaveis.push(c+aguaDia);
         etcsComparaveis.push(et);
@@ -96,12 +101,12 @@ export function balancoDiario(p:Entrada) {
     const saldoParcial=saldosComparaveis.length ? saldosComparaveis.reduce((a,b)=>a+b,0) : null;
     const aporteParcial=aportesComparaveis.reduce((a,b)=>a+b,0), etcParcial=etcsComparaveis.reduce((a,b)=>a+b,0);
     const operacoes=m.operacoes.filter(o=>p.modo==="historico" ? o.DIA<p.hoje : o.DIA>=p.hoje);
-    const irrigacao=p.irrigacaoDisponivel && areaValida && operacoes.length
+    const irrigacao=p.irrigacaoDisponivel && areaValida && (operacoes.length || p.modo==="historico")
       ? operacoes.reduce((s,o)=>s+o.VOLUME,0)/(10*area) : null;
     if (dias && irrigacao==null) faltas.add("Irrigação registrada ou área física");
     const aporte=soma([chuvaMes,irrigacao]);
     const saldo=aporte!=null && etc!=null ? aporte-etc : null;
-    return {mes:m.mes,dias,chuva:chuvaMes,chuvaRegistrada,diasChuva:chuvasRegistradas.length,
+    return {mes:m.mes,dias,coberturaObservada,coberturaTotal,diasEstimados,areaDiasEstimada,chuva:chuvaMes,chuvaRegistrada,diasChuva:chuvasRegistradas.length,
       diasChuvaCompleta:chuvas.filter(v=>v!=null).length,
       saldoParcial,diasComparaveis:saldosComparaveis.length,aporteComparavel:aporteParcial,etcComparavel:etcParcial,
       atendimentoParcial:etcParcial>0 ? aporteParcial/etcParcial*100 : null,irrigacao,eto,etc,aporte,saldo,
@@ -115,6 +120,9 @@ export function balancoDiario(p:Entrada) {
   const aporteComparavel=linhas.reduce((s,m)=>s+m.aporteComparavel,0);
   const etcComparavel=linhas.reduce((s,m)=>s+m.etcComparavel,0);
   return {linhas,chuva:total("chuva"),chuvaRegistrada,diasChuva:linhas.reduce((s,m)=>s+m.diasChuva,0),
+    coberturaPluviometrica:linhas.length ? 100*linhas.reduce((s,m)=>s+m.coberturaObservada,0)/linhas.reduce((s,m)=>s+m.dias,0) : null,
+    coberturaComplementada:linhas.length ? 100*linhas.reduce((s,m)=>s+m.coberturaTotal,0)/linhas.reduce((s,m)=>s+m.dias,0) : null,
+    diasEstimados:linhas.reduce((s,m)=>s+m.diasEstimados,0),
     diasChuvaCompleta:linhas.reduce((s,m)=>s+m.diasChuvaCompleta,0),
     saldoParcial,diasComparaveis:linhas.reduce((s,m)=>s+m.diasComparaveis,0),
     atendimentoParcial:etcComparavel>0 ? aporteComparavel/etcComparavel*100 : null,
