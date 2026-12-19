@@ -56,11 +56,35 @@ function PainelIrrigacao(props: Props & {
     </select>
   </label>;
   const agua = useFonte<Agua>("irrigacao",{...props,...periodo},safra);
-  const eto = useFonte<ETo>("eto",{...props,...periodo});
   const fora = periodo.inicio < props.inicioChuva || periodo.fim > props.fimChuva;
   const historico = useFonte<Chuva>("chuva",{...props,...periodo},undefined,fora);
   const chuva = fora ? historico : props.chuva;
   const fazendas = new Set([...props.lotes.values()].map(r => Number(r.fazenda)));
+  const codigos = [...fazendas].sort((a,b)=>a-b).join(",");
+  const [meteo,setMeteo] = useState<{
+    rows:Awaited<ReturnType<typeof api.meteoBiometria>>["rows"]; avisos:string[]; chave:string
+  }>({rows:[],avisos:[],chave:""});
+  const chaveMeteo = periodo.inicio+"|"+periodo.fim+"|"+codigos;
+  useEffect(()=>{
+    let ativo=true;
+    if (!codigos || !periodo.inicio || !periodo.fim || periodo.inicio>periodo.fim) return;
+    const lista=codigos.split(",").map(Number);
+    Promise.all(Array.from({length:Math.ceil(lista.length/20)},(_,i)=>
+      api.meteoBiometria(periodo.inicio,periodo.fim,lista.slice(i*20,i*20+20))
+        .catch(()=>({rows:[],avisos:["Falha ao consultar Open-Meteo."]})))).then(resultados=>{
+          if (ativo) setMeteo({rows:resultados.flatMap(r=>r.rows),avisos:resultados.flatMap(r=>r.avisos),chave:chaveMeteo});
+        });
+    return ()=>{ativo=false;};
+  },[periodo.inicio,periodo.fim,codigos,chaveMeteo]);
+  const carregou=meteo.chave===chaveMeteo;
+  const registros=carregou?meteo.rows:[];
+  const eto:ETo[]=registros.filter(r=>r.eto!=null).map(r=>({FAZENDA:r.fazenda,DIA:r.dia,ETO:r.eto!}));
+  const chuvaCombinada=new Map(chuva.itens.map(r=>[r.FAZENDA+":"+r.DIA,r]));
+  for (const r of registros) {
+    const k=r.fazenda+":"+r.dia;
+    if (!chuvaCombinada.has(k) && r.chuva!=null) chuvaCombinada.set(k,{FAZENDA:r.fazenda,DIA:r.dia,MM:r.chuva});
+  }
+  const avisoMeteo=!carregou?"Consultando Open-Meteo…":meteo.avisos.join(" · ");
   const {chuvaMensal} = resumirChuva(chuva.itens, fazendas, periodo.inicio, periodo.fim, props.hoje);
   const resumo = resumoIrrigacao(agua.itens, props.lotes, periodo.inicio, periodo.fim, chuvaMensal);
   const armazenamento = "biometria:kc:" + safra + ":" + [...props.lotes.keys()].sort().join(",");
@@ -68,8 +92,9 @@ function PainelIrrigacao(props: Props & {
     <IrrigacaoBiometria resumo={resumo} aviso={agua.aviso} avisoChuva={chuva.aviso}
       periodo={periodo} filtroSafra={filtro} />
     <BalancoHidricoBiometria key={armazenamento} armazenamento={armazenamento} meses={resumo.meses}
-      {...periodo} safra={safra} fazendas={fazendas} chuva={chuva.itens} eto={eto.itens}
-      aviso={agua.aviso} avisoEto={eto.aviso} avisoChuva={chuva.aviso}/>
+      {...periodo} safra={safra} fazendas={fazendas} chuva={[...chuvaCombinada.values()]} eto={eto}
+      previsao={registros.some(r=>r.fonte==="forecast")}
+      aviso={agua.aviso} avisoEto={avisoMeteo} avisoChuva={chuva.aviso}/>
   </>;
 }
 

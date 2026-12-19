@@ -62,7 +62,7 @@ function Grafico({linhas,saldo=false}:{linhas:Linha[];saldo?:boolean}) {
 }
 
 type Props = { meses:MesAgua[]; inicio:string; fim:string; safra:string; fazendas:Set<number>;
-  chuva:Chuva[]; eto:ETo[]; aviso:string; avisoEto:string; avisoChuva:string; armazenamento:string };
+  chuva:Chuva[]; eto:ETo[]; aviso:string; avisoEto:string; avisoChuva:string; armazenamento:string; previsao?:boolean };
 
 export function BalancoHidricoBiometria(p:Props) {
   const [config,setConfig] = useState<ConfigKc>(()=>{
@@ -87,6 +87,7 @@ export function BalancoHidricoBiometria(p:Props) {
   return <article className="bio-table-section bio-agua bio-balanco">
     <h3>Balanço Hídrico Agrícola</h3>
     <small>Safra {p.safra} · {data(p.inicio)} a {data(p.fim)} · Mesmo período da irrigação</small>
+    <small> ETo da Open-Meteo · {p.previsao ? "Inclui previsão meteorológica" : "Histórico de reanálise"}</small>
     {p.aviso ? <p role="status">{p.aviso}</p> : <>
       <div className="bio-agua-cards">{cards.map(([nome,n])=><div key={nome}>{nome}
         <strong style={nome.startsWith("Saldo") && n!=null ? {color:n<0?"#b72b38":"#176841"}:undefined}>{mm(n)}</strong>

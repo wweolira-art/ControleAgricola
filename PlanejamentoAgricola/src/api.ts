@@ -4080,6 +4080,9 @@ export const api = {
   },
   idadesBiometria: (safra: string) =>
     get<{ fazenda: number; talhao: number; folha: string }[]>(`/api/indicadores/analise-biometrica/idades?${new URLSearchParams({ safra })}`),
+  meteoBiometria: (inicio:string, fim:string, fazendas:number[]) =>
+    get<{rows:{fazenda:number;latitude:number;longitude:number;dia:string;fonte:string;consultado_em:string;eto:number|null;chuva:number|null}[];avisos:string[]}>(
+      `/api/indicadores/analise-biometrica/operacoes?${new URLSearchParams({fonte:"meteo",inicio,fim,fazendas:fazendas.join(",")})}`),
   operacoesBiometria: <T,>(fonte: string, inicio: string, fim: string, safra = "") =>
     get<T[]>(`/api/indicadores/analise-biometrica/operacoes?${new URLSearchParams({ fonte, inicio, fim, safra })}`),
   indicadoresAnaliseBiometrica: (inicio: string, fim: string) => get<AnaliseBiometricaData>(`/api/indicadores/analise-biometrica?${new URLSearchParams({ inicio, fim })}`),

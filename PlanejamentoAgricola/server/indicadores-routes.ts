@@ -1,5 +1,6 @@
 import { idadesPorTalhao } from "./indicadores/idade-media-cana.js";
 import { operacoesBiometria } from "./indicadores/biometria-operacoes.js";
+import { meteorologiaFazendas } from "./indicadores/open-meteo.js";
 import { listarParametrosEquipamentosIrrigacao, salvarParametrosEquipamentoIrrigacao } from "./indicadores/irrigacao-equipamentos-parametros.js";
 import { salvarTipoLocal, removerTipoLocal, removerTipoMaterialPadrao } from "./indicadores/gestao-manutencao-tipos.js";
 import {
@@ -558,6 +559,17 @@ export function registerIndicadoresRoutes(app: Express) {
   });
   app.get("/api/indicadores/analise-biometrica/operacoes", async (req,res) => {
     try {
+      if (queryStr(req,"fonte") === "meteo") {
+        const inicio = queryStr(req,"inicio") ?? "", fim = queryStr(req,"fim") ?? "";
+        const fazendas = (queryStr(req,"fazendas") ?? "").split(",").filter(Boolean).map(Number);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(inicio) || !/^\d{4}-\d{2}-\d{2}$/.test(fim) ||
+          !Number.isFinite(Date.parse(inicio)) || !Number.isFinite(Date.parse(fim)) ||
+          Date.parse(fim)<Date.parse(inicio) || Date.parse(fim)-Date.parse(inicio)> 366*86400000 ||
+          !fazendas.length || fazendas.some(n=>!Number.isSafeInteger(n) || n<=0) || fazendas.length>200)
+          throw Object.assign(new Error("Período ou fazendas inválidos."),{status:400});
+        res.json(await meteorologiaFazendas(fazendas,inicio,fim));
+        return;
+      }
       res.json(await operacoesBiometria(queryStr(req,"fonte") ?? "",queryStr(req,"inicio") ?? "",queryStr(req,"fim") ?? "", queryStr(req,"safra") ?? undefined));
     } catch (e) { sendError(res,e); }
   });
