@@ -40,6 +40,12 @@
 .bio-agua-scroll > div { position: relative; height: 250px; }
 .bio-agua-total { grid-column: 1 / -1; }
 .bio-agua-total .bio-agua-scroll > div { height: 285px; }
+.bio-balanco .bio-agua-cards { grid-template-columns: repeat(auto-fit,minmax(min(100%,max(200px,30%)),1fr)); }
+.bio-balanco-notas:not(:empty) { padding: 10px 14px; margin: 12px 0; background: #fff8e8; border-left: 3px solid #bb841c; color: #624506; font-size: 14px; line-height: 1.55; }
+.bio-kc { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr)); margin-top: 12px; }
+.bio-kc label { display: grid; gap: 4px; align-content: end; font-size: 14px; color: #193829; }
+.bio-kc :is(input,select) { width: 100%; min-width: 0; padding: 8px; border: 1px solid #adcbbb; border-radius: 6px; background: white; color: #193829; }
+.bio-kc input[aria-invalid=true] { border-color: #c33f42; }
 
 .bio-insumos { background: white; color: #193829; font-size: 14px; }
 .bio-ins-linha { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; }

@@ -96,7 +96,7 @@ export function IrrigacaoBiometria({resumo:r, aviso, avisoChuva, periodo, filtro
         <div>Área total dos talhões<strong>{fmt(r.hectares)} ha</strong><small>Área física selecionada</small></div>
         <div>Irrigações realizadas<strong>{r.quantidade}</strong><small>Itens de apontamento por talhão</small></div>
       </div>
-      {r.hectares == null && <p>Área física incompleta. Lâmina e total de água indisponíveis.</p>}
+      {r.hectares == null && <p>Área física indisponível para fazenda/talhão {r.semArea.join(", ")}. Lâmina e total de água indisponíveis.</p>}
       <div className="bio-agua-graficos">
         <Colunas tipo="lamina" meses={r.meses}/>
         <Colunas tipo="area" meses={r.meses}/>

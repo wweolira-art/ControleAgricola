@@ -17,16 +17,25 @@ test("o seletor e as datas da aba usam a mesma safra", () => {
 const lote = { FAZENDA:1,TALHAO:35,HECTARES:7.03 };
 const aplicacao = {...lote,DIA:"2026-09-01",NUMERO:1,ITEM:1,EQUIPAMENTO:9101,AREA:7.03,VOLUME:2460.5};
 const lotes = new Map([["1:35",{areaHa:7.03}],["1:36",{areaHa:12.97}]]);
-const resumo = (rows:Agua[]) => resumoIrrigacao(rows,lotes,"2026-09-01","2026-12-19",new Map());
+const resumo = (rows:Agua[], selecao=lotes) => resumoIrrigacao(rows,selecao,"2026-09-01","2026-12-19",new Map());
 
 test("acumula reaplicações sem repetir a área física", () => {
   const r = resumo([35,45,60,45].map((mm,i) => ({...aplicacao,NUMERO:i+1,
-    DIA:"2026-" + String(i+9).padStart(2,"0") + "-01",VOLUME:mm*70.3})));
+    DIA:"2026-" + String(i+9).padStart(2,"0") + "-01",VOLUME:mm*70.3})),new Map([["1:35", {areaHa:7.03}]]));
   assert.equal(r.quantidade,4);
   assert.equal(r.hectares,7.03);
   assert.equal(r.area,28.12);
   assert.equal(r.mm?.toFixed(2),"185.00");
   assert.deepEqual(r.meses.map(m=>Math.round(m.mm!)),[35,45,60,45]);
+});
+
+test("área zerada usa o cadastro biométrico e talhão ausente não reduz o divisor silenciosamente", () => {
+  const rows = [{...aplicacao,HECTARES:0}];
+  const r = resumo(rows,new Map([["1:35",{areaHa:7.03}]]));
+  assert.equal(r.hectares,7.03);
+  assert.equal(r.mm?.toFixed(2),"35.00");
+  assert.equal(resumo(rows).mm,null);
+  assert.deepEqual(resumo(rows).semArea,["1:36"]);
 });
 
 test("pondera pela área dos talhões mesmo com aplicações parciais e exclui outras fazendas", () => {

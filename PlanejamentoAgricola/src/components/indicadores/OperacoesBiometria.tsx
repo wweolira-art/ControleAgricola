@@ -7,17 +7,21 @@ import { api, type AnaliseBiometricaRegistro } from "../../api";
 import "./operacoesBiometria.css";
 import { periodoIrrigacao, resumoIrrigacao, type Agua } from "../../lib/laminaBiometria";
 import { IrrigacaoBiometria } from "./IrrigacaoBiometria";
+import { BalancoHidricoBiometria } from "./BalancoHidricoBiometria";
+import type { ETo } from "../../lib/balancoHidrico";
+import { useApp } from "../../store";
+import { datasSafraBiometria, safraBiometria } from "../../lib/periodo-biometria";
 
 type Lote = { FAZENDA:number; TALHAO:number };
 
 type Solo = Lote & { DIA:string; SOMA:number; N:number };
-type Props = { rows:AnaliseBiometricaRegistro[]; inicio:string; fim:string; revisao:string;
-  safra:string; filtroSafra:React.ReactNode };
+type Props = { rows:AnaliseBiometricaRegistro[]; inicio:string; fim:string; revisao:string };
 const chave = (r:Lote) => Number(r.FAZENDA)+":"+Number(r.TALHAO);
 const num = (n?:number|null) => n==null || !Number.isFinite(n) ? "—" : n.toLocaleString("pt-BR",{maximumFractionDigits:2});
-function useFonte<T>(fonte:string,{inicio,fim,revisao}:Props,safra?:string) {
+function useFonte<T>(fonte:string,{inicio,fim,revisao}:Props,safra?:string, ativa=true) {
   const [estado,set] = useState<{itens:T[];aviso:string}>({itens:[],aviso:"Consultando…"});
   useEffect(()=>{
+    if (!ativa) return;
     if (!inicio || !fim || inicio > fim) {
       set({itens:[],aviso:"Confira as datas inicial e final nos filtros da análise."});
       return;
@@ -28,21 +32,55 @@ function useFonte<T>(fonte:string,{inicio,fim,revisao}:Props,safra?:string) {
       if (ativo) set({itens,aviso:""});
     }).catch(()=>{if (ativo) set({itens:[],aviso:"Consulta indisponível"});});
     return ()=>{ativo=false;};
-  },[fonte,inicio,fim,revisao,safra]);
+  },[fonte,inicio,fim,revisao,safra,ativa]);
   return estado;
 }
 
+function PainelIrrigacao(props: Props & {
+  hoje:string; chuva:{itens:Chuva[];aviso:string}; inicioChuva:string; fimChuva:string;
+  lotes:Map<string,AnaliseBiometricaRegistro>;
+}) {
+  const {safras} = useApp();
+  const [escolha, setEscolha] = useState("");
+  const automatica = safraBiometria(props.fim || props.hoje);
+  const safra = escolha || automatica;
+  const periodo = escolha ? datasSafraBiometria(escolha, props.hoje)
+    : periodoIrrigacao(props.inicio, props.fim, automatica);
+  const atual = safraBiometria(props.hoje);
+  const anterior = safraBiometria(datasSafraBiometria(atual, props.hoje).inicio.slice(0,4) + "-08-31");
+  const opcoes = [...new Set([...safras.map(s => s.code), atual, anterior, safra, automatica])].sort().reverse();
+  const filtro = <label>Safra da irrigação
+    <select value={escolha} onChange={e => setEscolha(e.target.value)}>
+      <option value="">Período da aba ({automatica})</option>
+      {opcoes.map(codigo => <option key={codigo} value={codigo}>{codigo}</option>)}
+    </select>
+  </label>;
+  const agua = useFonte<Agua>("irrigacao",{...props,...periodo},safra);
+  const eto = useFonte<ETo>("eto",{...props,...periodo});
+  const fora = periodo.inicio < props.inicioChuva || periodo.fim > props.fimChuva;
+  const historico = useFonte<Chuva>("chuva",{...props,...periodo},undefined,fora);
+  const chuva = fora ? historico : props.chuva;
+  const fazendas = new Set([...props.lotes.values()].map(r => Number(r.fazenda)));
+  const {chuvaMensal} = resumirChuva(chuva.itens, fazendas, periodo.inicio, periodo.fim, props.hoje);
+  const resumo = resumoIrrigacao(agua.itens, props.lotes, periodo.inicio, periodo.fim, chuvaMensal);
+  const armazenamento = "biometria:kc:" + safra + ":" + [...props.lotes.keys()].sort().join(",");
+  return <>
+    <IrrigacaoBiometria resumo={resumo} aviso={agua.aviso} avisoChuva={chuva.aviso}
+      periodo={periodo} filtroSafra={filtro} />
+    <BalancoHidricoBiometria key={armazenamento} armazenamento={armazenamento} meses={resumo.meses}
+      {...periodo} safra={safra} fazendas={fazendas} chuva={chuva.itens} eto={eto.itens}
+      aviso={agua.aviso} avisoEto={eto.aviso} avisoChuva={chuva.aviso}/>
+  </>;
+}
+
 export function OperacoesBiometria(props:React.PropsWithChildren<Props>) {
-  const periodo = periodoIrrigacao(props.inicio, props.fim, props.safra);
-  const agua=useFonte<Agua>("irrigacao",{...props,...periodo},props.safra);
   const hoje = new Date().toLocaleDateString("sv-SE", {timeZone: "America/Sao_Paulo"});
   const [modoChuva, setModoChuva] = useState<ModoChuva>("safra");
   // Carrega os dois comparativos juntos para alternar sem nova consulta ao Oracle.
   const inicioAnterior = [periodosChuva(hoje, "safra").inicioAnterior, periodosChuva(hoje, "ano").inicioAnterior].sort()[0];
-  const chuva = useFonte<Chuva>("chuva", {...props,
-    inicio: props.inicio < inicioAnterior ? props.inicio : inicioAnterior,
-    fim: props.fim > hoje ? props.fim : hoje,
-  });
+  const inicioChuva = props.inicio < inicioAnterior ? props.inicio : inicioAnterior;
+  const fimChuva = props.fim > hoje ? props.fim : hoje;
+  const chuva = useFonte<Chuva>("chuva", {...props,inicio:inicioChuva,fim:fimChuva});
   const solo=useFonte<Solo>("solo",props);
   const produtos=useFonte<Produto>("produtos",props);
   const lotes=new Map<string,AnaliseBiometricaRegistro>();
@@ -52,12 +90,6 @@ export function OperacoesBiometria(props:React.PropsWithChildren<Props>) {
   }
   const fazendas=new Set([...lotes.values()].map(r=>Number(r.fazenda)));
   const resumo = resumirChuva(chuva.itens, fazendas, props.inicio, props.fim, hoje, modoChuva);
-  const lotesSafra = new Map(props.rows.filter(r => r.data >= periodo.inicio && r.data <= periodo.fim)
-    .map(r => [Number(r.fazenda)+":"+Number(r.talhao), r]));
-  const fazendasSafra = new Set([...lotesSafra.values()].map(r => Number(r.fazenda)));
-  const chuvaSafra = periodo.inicio === props.inicio && periodo.fim === props.fim ? resumo :
-    resumirChuva(chuva.itens, fazendasSafra, periodo.inicio, periodo.fim, hoje);
-  const irrigacao = resumoIrrigacao(agua.itens, lotesSafra, periodo.inicio, periodo.fim, chuvaSafra.chuvaMensal);
   const medidas=new Map(solo.itens.map(r=>[chave(r),r]));
   let soma=0,n=0;
   for (const k of lotes.keys()) {
@@ -75,7 +107,7 @@ export function OperacoesBiometria(props:React.PropsWithChildren<Props>) {
     {props.children}
     {lotes.size > 0 && <section className="bio-operacoes">
     <h3>Água, solo e manejo</h3>
-    <IrrigacaoBiometria resumo={irrigacao} aviso={agua.aviso} avisoChuva={chuva.aviso} periodo={periodo} filtroSafra={props.filtroSafra} />
+    <PainelIrrigacao {...props} hoje={hoje} lotes={lotes} chuva={chuva} inicioChuva={inicioChuva} fimChuva={fimChuva} />
     <ChuvaBiometria resumo={resumo} aviso={chuva.aviso} onModo={setModoChuva} />
     <InsumosBiometria itens={aplicacoes} aviso={produtos.aviso}
       fazenda={r => lotes.get(chave(r))?.fazendaLabel ?? String(r.FAZENDA)} />

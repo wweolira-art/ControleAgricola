@@ -4,6 +4,12 @@ import { carregarCompactacaoSolo } from "./compactacao-solo.js";
 import { ultimaCompactacao } from "../../src/lib/compactacaoSolo.js";
 
 const periodo = (col: string) => `${col} >= TO_DATE(:inicio,'YYYY-MM-DD') AND ${col} < TO_DATE(:fim,'YYYY-MM-DD')+1`;
+const meteorologia = `FROM agricola.lancamento_meteorologico m JOIN agricola.localizacao_ponto_coleta l
+      ON l.cod_grupoempresa=m.cod_grupoempresa AND l.cod_empresa=m.cod_empresa
+      AND l.cod_filial=m.cod_filial AND l.cod_pontocoleta=m.cod_pontocoleta
+      AND (l.data_inicio IS NULL OR m.data_coleta>=TRUNC(l.data_inicio))
+      AND (l.data_termino IS NULL OR m.data_coleta<TRUNC(l.data_termino)+1)
+    WHERE ${periodo("m.data_coleta")}`;
 export const consultasBiometria = {
   irrigacao: `WITH sequencias AS (
     SELECT cod_grupoempresa,cod_empresa,cod_filial,ano,numero,item,cod_fazenda,cod_talhao,
@@ -18,21 +24,24 @@ export const consultasBiometria = {
       SUM(area) area,SUM(volume) volume
     FROM sequencias GROUP BY cod_grupoempresa,cod_empresa,cod_filial,ano,numero,item,cod_fazenda,cod_talhao
   ), lotes AS (
-    SELECT cod_fazenda,cod_talhao,SUM(areaproducao) hectares FROM agricola.talhao
+    SELECT cod_fazenda,cod_talhao,
+      SUM(CASE WHEN areaproducao > 0 THEN areaproducao WHEN areaplantada > 0 THEN areaplantada END) hectares
+    FROM agricola.talhao
     WHERE cod_safra=:safra GROUP BY cod_fazenda,cod_talhao
   )
   SELECT cod_fazenda fazenda,cod_talhao talhao,hectares,TO_CHAR(dia,'YYYY-MM-DD') dia,
     numero,item,equipamento,area,volume
-  FROM lotes LEFT JOIN operacoes USING (cod_fazenda,cod_talhao) ORDER BY dia,numero,item`,
+  FROM lotes FULL OUTER JOIN operacoes USING (cod_fazenda,cod_talhao) ORDER BY dia,numero,item`,
+  eto: `SELECT fazenda,TO_CHAR(dia,'YYYY-MM-DD') dia,AVG(eto) eto FROM (
+    SELECT l.cod_fazenda fazenda,TRUNC(m.data_coleta) dia,MAX(m.evapotranspiracao_et0) eto
+    ${meteorologia} AND m.evapotranspiracao_et0 >= 0
+    GROUP BY l.cod_fazenda,TRUNC(m.data_coleta),m.cod_grupoempresa,m.cod_empresa,m.cod_filial,m.cod_pontocoleta
+    HAVING COUNT(DISTINCT m.evapotranspiracao_et0)=1
+    ) GROUP BY fazenda,dia ORDER BY dia`,
   chuva: `SELECT fazenda,TO_CHAR(dia,'YYYY-MM-DD') dia,AVG(mm) mm FROM (
     SELECT l.cod_fazenda fazenda,TRUNC(m.data_coleta) dia,m.cod_grupoempresa,m.cod_empresa,
       m.cod_filial,m.cod_pontocoleta,SUM(m.precipitacao) mm
-    FROM agricola.lancamento_meteorologico m JOIN agricola.localizacao_ponto_coleta l
-      ON l.cod_grupoempresa=m.cod_grupoempresa AND l.cod_empresa=m.cod_empresa
-      AND l.cod_filial=m.cod_filial AND l.cod_pontocoleta=m.cod_pontocoleta
-      AND (l.data_inicio IS NULL OR m.data_coleta>=TRUNC(l.data_inicio))
-      AND (l.data_termino IS NULL OR m.data_coleta<TRUNC(l.data_termino)+1)
-    WHERE ${periodo("m.data_coleta")} AND m.precipitacao>=0
+    ${meteorologia} AND m.precipitacao>=0
     GROUP BY l.cod_fazenda,TRUNC(m.data_coleta),m.cod_grupoempresa,m.cod_empresa,m.cod_filial,m.cod_pontocoleta
     ) GROUP BY fazenda,dia ORDER BY dia`,
   produtos: `SELECT cod_fazenda fazenda,cod_talhao talhao,TO_CHAR(data,'YYYY-MM-DD') dia,
