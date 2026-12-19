@@ -17312,6 +17312,9 @@ html[data-theme="dark"] .gm-root .gm-metas-btn.active {
   gap: 16px;
   margin: 16px 0;
   max-width: 1040px;
+  background: #ffffff;
+  padding: 12px;
+  border-radius: 16px;
 }
 .estagio-kpi {
   min-height: 86px;
@@ -17324,7 +17327,7 @@ html[data-theme="dark"] .gm-root .gm-metas-btn.active {
   padding: 7px 12px 6px;
   border: 1px solid rgba(72, 69, 43, .1);
   border-radius: 20px;
-  background: #ffffff;
+  background: #f0efdf;
   box-shadow: 0 3px 4px rgba(25, 25, 20, .24);
   color: #101010;
 }
