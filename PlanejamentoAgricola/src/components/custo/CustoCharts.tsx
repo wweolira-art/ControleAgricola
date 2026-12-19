@@ -140,7 +140,7 @@ export function CustoCharts({ composicao, totalGeral, indicadores }: Props) {
   const porEstagio = useMemo(
     () =>
       [...(composicao.porEstagio ?? [])]
-        .filter((i) => (i.valor ?? 0) > 0)
+        .filter((i) => Math.abs(i.valor ?? 0) > 0.005)
         .sort((a, b) => b.valor - a.valor),
     [composicao.porEstagio],
   );

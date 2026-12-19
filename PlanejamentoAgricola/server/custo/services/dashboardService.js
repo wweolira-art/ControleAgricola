@@ -1,7 +1,7 @@
 import { consultarRateioDistribuicao } from './distribuicaoGastoRateioService.js';
+import { montarComposicaoEstagioRateado } from './composicaoEstagioRateado.js';
 import {
   consultarComposicaoCustoTotal,
-  consultarComposicaoPorEstagio,
   negociosParaConsulta,
 } from './lancamentoConsolidadoService.js';
 import { expandNegociosCana, normalizeNegocios } from '../utils/filtros.js';
@@ -41,10 +41,9 @@ export async function consultarDashboard(filtros = {}) {
       negociosExpandidos?.length === 1 ? negociosExpandidos[0] : null,
   };
 
-  const [rateio, composicaoTotal, porEstagio] = await Promise.all([
+  const [rateio, composicaoTotal] = await Promise.all([
     consultarRateioDistribuicao(filtrosEff),
     consultarComposicaoCustoTotal(filtrosEff),
-    consultarComposicaoPorEstagio(filtrosEff),
   ]);
   const res = rateio.resumo || {};
   const totalGeral = composicaoTotal.total || res.totalLancamentoConsolidado || res.totalGeral || 0;
@@ -120,7 +119,7 @@ export async function consultarDashboard(filtros = {}) {
         label: labelVia(row.via),
         valor: row.valor,
       })),
-      porEstagio,
+      porEstagio: montarComposicaoEstagioRateado(rateio.centrosCusto, totalGeral),
     },
     centrosCusto,
     atividades,
