@@ -282,7 +282,7 @@ function cellCopyText(cell: HTMLTableCellElement) {
 }
 
 function composeTableImage(table: HTMLTableElement, title: string) {
-  const measure = document.createElement("canvas").getContext("2d");
+  const tableRect = table.getBoundingClientRect();
   const cells: Array<{
     cell: HTMLTableCellElement;
     row: HTMLTableRowElement;
@@ -293,32 +293,23 @@ function composeTableImage(table: HTMLTableElement, title: string) {
     text: string;
     fontPx: number;
   }> = [];
-  let contentW = Math.max(table.scrollWidth, table.offsetWidth, 48);
-  let contentH = 0;
+  const contentW = Math.max(tableRect.width, 48);
+  const contentH = Math.max(tableRect.height, 48);
   for (const row of table.rows) {
-    const rowH = Math.max(row.offsetHeight, 22);
-    let x = 0;
     for (const cell of row.cells) {
       const text = cellCopyText(cell);
       const style = window.getComputedStyle(cell);
       const computed = parseFloat(style.fontSize) || 13;
-      const fontPx = Math.max(15, computed);
-      let w = Math.max(cell.offsetWidth, 1);
-      if (measure && text && !cell.querySelector(".lub-dot")) {
-        measure.font = `700 ${fontPx}px Calibri, Arial, sans-serif`;
-        w = Math.max(w, Math.ceil(measure.measureText(text).width) + 16);
-      }
-      const h = Math.max(cell.offsetHeight, rowH);
-      cells.push({ cell, row, x, y: contentH, w, h, text, fontPx });
-      x += w;
+      const rect = cell.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      // Preserve the browser's column boundaries across every row, including spans.
+      cells.push({ cell, row, x: rect.left - tableRect.left, y: rect.top - tableRect.top,
+        w: rect.width, h: rect.height, text, fontPx: computed });
     }
-    contentW = Math.max(contentW, x);
-    contentH += rowH;
   }
-  contentH = Math.max(contentH, table.scrollHeight, table.offsetHeight, 48);
   const maxW = MAX_CANVAS_EDGE - 24;
   const maxH = MAX_CANVAS_EDGE - HEADER_H - 24;
-  const scale = Math.max(1, Math.min(EXPORT_SCALE, maxW / contentW, maxH / contentH));
+  const scale = Math.min(EXPORT_SCALE, maxW / contentW, maxH / contentH);
   const pad = 8 * scale;
   const headerH = title ? HEADER_H * scale : 0;
   const { out, ctx } = makeCanvas(contentW * scale + pad * 2, contentH * scale + headerH + pad * 2);
@@ -362,6 +353,7 @@ function composeTableImage(table: HTMLTableElement, title: string) {
       text,
       align === "right" ? x + w - 8 * scale : align === "left" ? x + 8 * scale : x + w / 2,
       y + h / 2,
+      Math.max(1, w - 12 * scale),
     );
   }
   return out;
