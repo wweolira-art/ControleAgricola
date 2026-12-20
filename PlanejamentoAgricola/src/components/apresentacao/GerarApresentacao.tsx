@@ -34,6 +34,8 @@ export function GerarApresentacao() {
     if(grupo) {
       add("Indicador CTT · Indicadores – Colhedora e tratores",{kind:"siteGroup",groupId:grupo.id,
         section:"agricola",tabKey:"colheita-producao",subPath:["desempenho-e-producao","indicador-ctt"]});
+      add("Indicador CTT · Perdas na colheita",{kind:"siteGroup",groupId:grupo.id,
+        section:"agricola",tabKey:"colheita-producao",subPath:["qualidade-colheita"]});
       for(const sec of INDICADORES_GROUPS) for(const rel of sec.reports)
         if(rel.native && !grupo.hiddenNativeTabs?.includes(rel.id))
           add(sec.title+" · "+rel.label,{kind:"siteGroup",groupId:grupo.id,section:sec.id,tabKey:rel.id});

@@ -121,6 +121,7 @@ export function IndicadoresColheitaProducao({
   const [frotaData, setFrotaData] = useState<IndicadoresColheitaProducaoData | null>(null);
   const [periodData, setPeriodData] = useState<IndicadoresColheitaProducaoData | null>(null);
   const [qualidadeData, setQualidadeData] = useState<IndicadoresColheitaQualidadeData | null>(null);
+  const [periodoQualidadeAplicado,setPeriodoQualidadeAplicado]=useState<{inicio:string;fim:string}|null>(null);
   const [relatorioDiarioData, setRelatorioDiarioData] = useState<RelatorioDiarioProducaoData | null>(null);
   const [producaoData, setProducaoData] = useState<IndicadoresColheitaProducaoData | null>(null);
   const [horasData, setHorasData] = useState<IndicadoresColheitaProducaoData | null>(null);
@@ -260,6 +261,7 @@ export function IndicadoresColheitaProducao({
           : base;
         if (reqId !== qualidadeReqRef.current) return;
         setQualidadeData(qualidade);
+        setPeriodoQualidadeAplicado({inicio:dataInicio,fim:dataFim});
         setQualidadeConsultada(true);
         qualFilterKeyRef.current = qualFilterKey;
         setQualidadeConsultToken((token) => token + 1);
@@ -573,10 +575,12 @@ export function IndicadoresColheitaProducao({
               consultarToken={qualidadeConsultToken}
             />
           ) : qualidadeData ? (
+            <div data-presentation-filters={periodoQualidadeAplicado?JSON.stringify(["De: "+periodoQualidadeAplicado.inicio,"Até: "+periodoQualidadeAplicado.fim]):undefined}>
             <QualidadeColheitaSection
               data={qualidadeData}
               filtroDisabled={loadingPeriod || loadingQualidade}
             />
+            </div>
           ) : (
             <p className="lead">Consulte o período para ver a qualidade da colheita.</p>
           )}

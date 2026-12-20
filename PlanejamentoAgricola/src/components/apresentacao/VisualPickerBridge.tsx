@@ -12,7 +12,7 @@ function catalogar() {
   if(!main) return [];
   const candidatos=[...main.querySelectorAll<HTMLElement>(seletor)].filter(el=>{
     const r=el.getBoundingClientRect();
-    return r.width>40 && r.height>30 && !!el.querySelector("table,canvas,svg[role=img],svg.recharts-surface,[role=img]") &&
+    return r.width>40 && r.height>30 && (el.hasAttribute("data-presentation-visual") || !!el.querySelector("table,canvas,svg[role=img],svg.recharts-surface,[role=img]")) &&
       !el.closest("[data-picker-ui]");
   });
   const escolhidos=candidatos.filter(el=>{
