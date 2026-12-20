@@ -17,13 +17,15 @@ function u32(value: number) {
   return value >>> 0;
 }
 
+const crcTable=Uint32Array.from({length:256},(_,i)=>{
+  let crc=i;
+  for(let b=0;b<8;b++) crc=(crc>>>1)^(0xedb88320 & -(crc&1));
+  return crc>>>0;
+});
 function crc32(bytes: Uint8Array) {
   let crc = 0xffffffff;
   for (let i = 0; i < bytes.length; i += 1) {
-    crc ^= bytes[i]!;
-    for (let bit = 0; bit < 8; bit += 1) {
-      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
-    }
+    crc=(crc>>>8)^crcTable[(crc^bytes[i]!)&255]!;
   }
   return u32(crc ^ 0xffffffff);
 }
@@ -48,66 +50,28 @@ function pushBytes(out: number[], bytes: Uint8Array) {
 }
 
 function zipStore(files: Array<{ path: string; data: Uint8Array }>) {
-  const out: number[] = [];
-  const central: Array<{
-    name: Uint8Array;
-    crc: number;
-    size: number;
-    offset: number;
-  }> = [];
-  const stamp = dosDateTime();
-
-  for (const file of files) {
-    const name = strBytes(file.path);
-    const crc = crc32(file.data);
-    const offset = out.length;
-    write32(out, 0x04034b50);
-    write16(out, 20);
-    write16(out, 0);
-    write16(out, 0);
-    write16(out, stamp.dosTime);
-    write16(out, stamp.dosDate);
-    write32(out, crc);
-    write32(out, file.data.length);
-    write32(out, file.data.length);
-    write16(out, name.length);
-    write16(out, 0);
-    pushBytes(out, name);
-    pushBytes(out, file.data);
-    central.push({ name, crc, size: file.data.length, offset });
+  const entries=files.map(f=>({name:strBytes(f.path),data:f.data,crc:crc32(f.data),offset:0}));
+  const localSize=entries.reduce((n,f)=>n+30+f.name.length+f.data.length,0);
+  const centralSize=entries.reduce((n,f)=>n+46+f.name.length,0);
+  const out=new Uint8Array(localSize+centralSize+22),view=new DataView(out.buffer);
+  const stamp=dosDateTime();let pos=0;
+  const w16=(n:number)=>{view.setUint16(pos,n,true);pos+=2;};
+  const w32=(n:number)=>{view.setUint32(pos,n,true);pos+=4;};
+  const bytes=(b:Uint8Array)=>{out.set(b,pos);pos+=b.length;};
+  for(const f of entries) {
+    f.offset=pos;
+    w32(0x04034b50);w16(20);w16(0);w16(0);w16(stamp.dosTime);w16(stamp.dosDate);
+    w32(f.crc);w32(f.data.length);w32(f.data.length);w16(f.name.length);w16(0);
+    bytes(f.name);bytes(f.data);
   }
-
-  const centralOffset = out.length;
-  for (const file of central) {
-    write32(out, 0x02014b50);
-    write16(out, 20);
-    write16(out, 20);
-    write16(out, 0);
-    write16(out, 0);
-    write16(out, stamp.dosTime);
-    write16(out, stamp.dosDate);
-    write32(out, file.crc);
-    write32(out, file.size);
-    write32(out, file.size);
-    write16(out, file.name.length);
-    write16(out, 0);
-    write16(out, 0);
-    write16(out, 0);
-    write16(out, 0);
-    write32(out, 0);
-    write32(out, file.offset);
-    pushBytes(out, file.name);
+  for(const f of entries) {
+    w32(0x02014b50);w16(20);w16(20);w16(0);w16(0);w16(stamp.dosTime);w16(stamp.dosDate);
+    w32(f.crc);w32(f.data.length);w32(f.data.length);w16(f.name.length);
+    w16(0);w16(0);w16(0);w16(0);w32(0);w32(f.offset);bytes(f.name);
   }
-  const centralSize = out.length - centralOffset;
-  write32(out, 0x06054b50);
-  write16(out, 0);
-  write16(out, 0);
-  write16(out, central.length);
-  write16(out, central.length);
-  write32(out, centralSize);
-  write32(out, centralOffset);
-  write16(out, 0);
-  return new Uint8Array(out);
+  w32(0x06054b50);w16(0);w16(0);w16(entries.length);w16(entries.length);
+  w32(centralSize);w32(localSize);w16(0);
+  return out;
 }
 
 function xml(value: string) {

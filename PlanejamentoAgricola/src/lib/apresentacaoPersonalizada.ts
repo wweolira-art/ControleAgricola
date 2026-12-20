@@ -1,7 +1,7 @@
 import {createImageOnlyPptx,downloadPptx} from "./pptx-lite";
 
 export type ControleVisual={tipo:"date"|"select";nome:string;valor:string;indice:number};
-export type VisualSlide={id:string;titulo:string;imagem:string;filtros:string[];caminho:string;fonteId:string;controles?:ControleVisual[]};
+export type VisualSlide={id:string;titulo:string;imagem:string;filtros:string[];caminho:string;fonteId:string;controles?:ControleVisual[];versaoCaptura?:number};
 export type TextoCapa={id:string;texto:string;x:number;y:number;tamanho:number;cor:string};
 export type SecaoSubcapa={titulo:string;itens:string[]};
 export type ConteudoAbertura={imagem?:string;subtitulo:string;descricao:string;campos:Array<{rotulo:string;valor:string}>;mostrarTexto?:boolean;textos?:TextoCapa[];secoes?:SecaoSubcapa[]};

@@ -6,6 +6,8 @@
 .apresentacao-builder .apresentacao-cabecalho label { display:grid; gap:4px; color:#17344e; font-weight:600; }
 .apresentacao-builder .apresentacao-cabecalho input { background:#fff; color:#17344e; -webkit-text-fill-color:#17344e; border:1px solid #8da7ba; border-radius:6px; padding:8px 10px; caret-color:#17344e; }
 .apresentacao-builder .apresentacao-cabecalho input:focus { outline:2px solid #2775aa; outline-offset:1px; }
+.apresentacao-exportacao { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; margin-top:8px; padding:8px 12px; border-radius:7px; background:#f7fafc; color:#17344e; }
+.apresentacao-builder > [role=status] { padding:8px 12px; border-radius:6px; background:#e8f3fc; color:#17344e; }
 .apresentacao-workspace { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(300px,1fr); gap:16px; margin-top:16px; align-items:start; }
 .apresentacao-fontes,.apresentacao-slides { min-width:0; border:1px solid #b7c9d7; border-radius:12px; padding:14px; background:#f7fafc; color:#17344e; }
 .apresentacao-fontes label { display:grid; gap:6px; font-weight:600; }

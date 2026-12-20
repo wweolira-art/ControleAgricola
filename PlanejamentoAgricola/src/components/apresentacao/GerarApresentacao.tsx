@@ -4,6 +4,7 @@ import {pathFromPage} from "../../lib/appRoutes";
 import {canAccessPage} from "../../lib/permissions";
 import {GESTAO_COLHEITA_EMBED_TABS,INDICADORES_GROUPS} from "../../lib/nativeEmbedTabs";
 import {COST_PLANNING_TABS} from "../../lib/permissions";
+import {atualizarDashboardsExportacao} from "../../lib/atualizarDashboardApresentacao";
 import {
   exportarApresentacao,lerApresentacao,novoId,renderizarSlide,salvarApresentacao,
   lerBibliotecaApresentacoes,salvarBibliotecaApresentacoes,
@@ -63,6 +64,7 @@ export function GerarApresentacao() {
   const [salvando,setSalvando]=useState(false);
   const [status,setStatus]=useState("");
   const [exportando,setExportando]=useState(false);
+  const [atualizarAntesExportar,setAtualizarAntesExportar]=useState(false);
   const [apresentando,setApresentando]=useState(false);
   const [pos,setPos]=useState(0);
   const [substituir,setSubstituir]=useState<{slide:string;visual:string}|null>(null);
@@ -115,7 +117,7 @@ export function GerarApresentacao() {
       }
       const visual:VisualSlide={id:pedido.substituir??novoId(),titulo:String(d.titulo),imagem:d.imagem,
         filtros:Array.isArray(d.filtros)?d.filtros.map(String):[],caminho:pedido.fonteId,fonteId:pedido.fonteId,
-        controles:Array.isArray(d.controles)?d.controles:undefined};
+        controles:Array.isArray(d.controles)?d.controles:undefined,versaoCaptura:2};
       setSlides(prev=>prev.map(s=>s.id!==pedido.slide?s:{...s,visuais:pedido.substituir
         ?s.visuais.map(v=>v.id===pedido.substituir?visual:v):[...s.visuais,visual]}));
       setSubstituir(null);setEdicaoPeriodo(null);setStatus(pedido.substituir?"Visual atualizado. Salve a apresentação para manter a alteração.":"Visual adicionado ao slide.");
@@ -216,7 +218,26 @@ export function GerarApresentacao() {
   }
   async function exportar() {
     setExportando(true);setStatus("");
-    try {await exportarApresentacao(slides);setStatus("PowerPoint gerado.");}
+    try {
+      const completos=slides.filter(slideValido);
+      if(!completos.length) {setStatus("Adicione um visual, capa ou subcapa com título antes de exportar.");return;}
+      let resultado=completos;
+      if(atualizarAntesExportar) {
+        setStatus("Atualizando os dashboards antigos. A consulta pode levar alguns instantes.");
+        try {
+          resultado=await atualizarDashboardsExportacao(completos);
+          const atualizados=new Map(resultado.map(s=>[s.id,s]));
+          setSlides(prev=>prev.map(s=>atualizados.get(s.id)??s));
+        } catch(e) {
+          setStatus((e instanceof Error?e.message:"Falha ao atualizar o Dashboard.")+" Desmarque a atualização para exportar os visuais salvos.");
+          return;
+        }
+      }
+      setStatus("Gerando PowerPoint…");
+      await exportarApresentacao(resultado);
+      const ignorados=slides.length-completos.length;
+      setStatus("PowerPoint gerado."+(ignorados?" "+ignorados+" slide(s) vazio(s) foram ignorados.":""));
+    }
     catch(e) {setStatus(e instanceof Error?e.message:"Falha ao exportar.");}
     finally {setExportando(false);}
   }
@@ -260,8 +281,13 @@ export function GerarApresentacao() {
       <button className="btn primary" disabled={!carregado||salvando} onClick={()=>void executarBiblioteca("salvar")}>Salvar apresentação</button>
       <button className="btn" disabled={!carregado||salvando} onClick={()=>void executarBiblioteca("nova")}>Nova apresentação</button>
       <button className="btn" disabled={!slides.some(slideValido)} onClick={()=>{setPos(0);setApresentando(true);}}>Apresentar</button>
-      <button className="btn primary" disabled={exportando||!slides.every(slideValido)} onClick={()=>void exportar()}>
+      <button className="btn primary" disabled={exportando||!slides.some(slideValido)} onClick={()=>void exportar()}>
         {exportando?"Gerando…":"Exportar PowerPoint"}</button>
+    </div>
+    <div className="apresentacao-exportacao">
+      <label><input type="checkbox" checked={atualizarAntesExportar} disabled={exportando}
+        onChange={e=>setAtualizarAntesExportar(e.target.checked)}/> Atualizar dashboards antigos antes de exportar</label>
+      {slides.some(s=>!slideValido(s)) && <small>Slides vazios serão ignorados na exportação.</small>}
     </div>
     {status && <p role="status">{status}</p>}
     <details className="apresentacao-biblioteca">

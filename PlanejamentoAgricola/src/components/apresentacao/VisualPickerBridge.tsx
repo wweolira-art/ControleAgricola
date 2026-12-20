@@ -40,7 +40,7 @@ function controlesAtuais() {
       return {el,controle,texto:nome+": "+valor};
     });
 }
-function restaurarControles(controles:ControleVisual[]) {
+async function restaurarControles(controles:ControleVisual[]):Promise<boolean> {
   const aplicar=()=>{
     const atuais=controlesAtuais();
     const pares=controles.map(c=>({c,atual:atuais.find(a=>a.controle.indice===c.indice && a.controle.nome===c.nome && a.controle.tipo===c.tipo)}));
@@ -55,13 +55,18 @@ function restaurarControles(controles:ControleVisual[]) {
     }
     return true;
   };
-  let tentativas=0;
-  const tentar=()=>{
-    if(aplicar()) return;
-    if(tentativas++<30) window.setTimeout(tentar,500);
-    else window.parent.postMessage({tipo:"visual-picker:restauracao-falhou"},window.location.origin);
-  };
-  tentar();
+  for(let tentativa=0;tentativa<30;tentativa++) {
+    if(aplicar()) return true;
+    await new Promise(resolve=>window.setTimeout(resolve,500));
+  }
+  return false;
+}
+async function aguardarQualidade(condicao:()=>boolean) {
+  for(let i=0;i<120;i++) {
+    if(condicao()) return;
+    await new Promise(resolve=>window.setTimeout(resolve,500));
+  }
+  throw new Error("A consulta do Dashboard não respondeu.");
 }
 export function VisualPickerBridge() {
   useEffect(()=>{
@@ -76,10 +81,33 @@ export function VisualPickerBridge() {
         window.parent.postMessage({tipo:"visual-picker:catalogo",itens},window.location.origin);
       }
     };
-    const receber=(ev:MessageEvent)=>{
+    const receber=async (ev:MessageEvent)=>{
       if(ev.origin!==window.location.origin || ev.source!==window.parent) return;
       if(ev.data?.tipo==="visual-picker:restaurar" && Array.isArray(ev.data.controles)) {
-        restaurarControles(ev.data.controles);return;
+        if(!await restaurarControles(ev.data.controles)) window.parent.postMessage({tipo:"visual-picker:restauracao-falhou"},window.location.origin);
+        return;
+      }
+      if(ev.data?.tipo==="visual-picker:atualizar-qualidade" && Array.isArray(ev.data.controles)) {
+        const pedido=ev.data.pedido;
+        try {
+          if(!await restaurarControles(ev.data.controles)) throw new Error("Não foi possível restaurar os filtros salvos.");
+          await new Promise(resolve=>window.setTimeout(resolve,300));
+          const botao=[...document.querySelectorAll<HTMLButtonElement>(".indicadores-periodo-filter button")]
+            .find(b=>/consultar/i.test(b.textContent??""));
+          const revisao=()=>Number(document.querySelector<HTMLElement>("[data-presentation-revisao-qualidade]")?.dataset.presentationRevisaoQualidade??0);
+          if(!botao || botao.disabled) throw new Error("Consulta do Dashboard indisponível.");
+          const anterior=revisao();botao.click();
+          await aguardarQualidade(()=>revisao()>anterior);
+          await new Promise(resolve=>window.setTimeout(resolve,500));
+          const item=catalogar().find(x=>x.titulo==="Dashboard — Perdas na colheita");
+          if(!item) throw new Error("Dashboard indisponível após a consulta.");
+          window.parent.postMessage({tipo:"visual-picker:qualidade-atualizada",pedido,
+            imagem:capturarVisualApresentacao(item.el)},window.location.origin);
+        } catch(e) {
+          window.parent.postMessage({tipo:"visual-picker:qualidade-erro",pedido,
+            erro:e instanceof Error?e.message:"Falha ao atualizar o Dashboard."},window.location.origin);
+        }
+        return;
       }
       if(ev.data?.tipo!=="visual-picker:capturar") return;
       const item=catalogar().find(x=>x.id===ev.data.id);

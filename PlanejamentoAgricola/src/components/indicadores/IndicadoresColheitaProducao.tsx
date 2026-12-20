@@ -122,6 +122,7 @@ export function IndicadoresColheitaProducao({
   const [periodData, setPeriodData] = useState<IndicadoresColheitaProducaoData | null>(null);
   const [qualidadeData, setQualidadeData] = useState<IndicadoresColheitaQualidadeData | null>(null);
   const [periodoQualidadeAplicado,setPeriodoQualidadeAplicado]=useState<{inicio:string;fim:string}|null>(null);
+  const [revisaoQualidade,setRevisaoQualidade]=useState(0);
   const [relatorioDiarioData, setRelatorioDiarioData] = useState<RelatorioDiarioProducaoData | null>(null);
   const [producaoData, setProducaoData] = useState<IndicadoresColheitaProducaoData | null>(null);
   const [horasData, setHorasData] = useState<IndicadoresColheitaProducaoData | null>(null);
@@ -262,6 +263,7 @@ export function IndicadoresColheitaProducao({
         if (reqId !== qualidadeReqRef.current) return;
         setQualidadeData(qualidade);
         setPeriodoQualidadeAplicado({inicio:dataInicio,fim:dataFim});
+        setRevisaoQualidade(n=>n+1);
         setQualidadeConsultada(true);
         qualFilterKeyRef.current = qualFilterKey;
         setQualidadeConsultToken((token) => token + 1);
@@ -273,7 +275,7 @@ export function IndicadoresColheitaProducao({
           dataFim,
           refDate: dataFim,
         }),
-        subAba === "qualidade-colheita" || subAba === "consumo-combustivel"
+        subAba === "consumo-combustivel"
           ? Promise.resolve(null)
           : api.indicadoresRelatorioDiarioProducao({
               data: dataFim,
@@ -575,7 +577,8 @@ export function IndicadoresColheitaProducao({
               consultarToken={qualidadeConsultToken}
             />
           ) : qualidadeData ? (
-            <div data-presentation-filters={periodoQualidadeAplicado?JSON.stringify(["De: "+periodoQualidadeAplicado.inicio,"Até: "+periodoQualidadeAplicado.fim]):undefined}>
+            <div data-presentation-revisao-qualidade={revisaoQualidade}
+              data-presentation-filters={periodoQualidadeAplicado?JSON.stringify(["De: "+periodoQualidadeAplicado.inicio,"Até: "+periodoQualidadeAplicado.fim]):undefined}>
             <QualidadeColheitaSection
               data={qualidadeData}
               filtroDisabled={loadingPeriod || loadingQualidade}
