@@ -9,16 +9,15 @@ import {
   LinearScale,
   PointElement,
   Tooltip,
-  type ChartDataset,
-  type ChartOptions,
 } from "chart.js";
 import ChartDataLabels from "chartjs-plugin-datalabels";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { IndicadoresColheitaProducaoData, IndicadoresProducaoLinha } from "../../api";
+import { api, type IndicadoresColheitaProducaoData, type IndicadoresProducaoLinha } from "../../api";
 import { CopyVisualButton, CopyableKpis } from "../CopyVisualButton";
 import { QualidadeEquipamentoFilter } from "./QualidadeEquipamentoFilter";
 import { MapaConsumoCombustivel } from "./MapaConsumoCombustivel";
 import { RelatorioAnaliticoCombustivel } from "./RelatorioAnaliticoCombustivel";
+import { safraPeriodo } from "../../lib/gestao-desempenho-slides";
 
 ChartJS.register(
   CategoryScale,
@@ -56,6 +55,19 @@ function fmt0(n: number | null | undefined) {
   return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 }).format(n);
 }
 
+function formatarDataConsumo(iso: string) {
+  const partes = iso.split("-");
+  return partes.length === 3 ? partes.reverse().join("/") : iso;
+}
+
+function periodoAnterior(inicio: string, fim: string) {
+  const dia = 86400000;
+  const a = Date.parse(inicio + "T00:00:00Z"), b = Date.parse(fim + "T00:00:00Z");
+  if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) return { inicio: "", fim: "" };
+  const iso = (n: number) => new Date(n).toISOString().slice(0, 10);
+  return { inicio: iso(a - (b - a + dia)), fim: iso(a - dia) };
+}
+
 function fmtMeta(n: number) {
   return new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
 }
@@ -91,305 +103,44 @@ function resumoTonMaquinaDia(
   };
 }
 
-type ChartSpec = {
-  labels: string[];
-  datasets: ChartDataset<"bar" | "line", (number | null)[]>[];
-  yTitle: string;
-  y1Title?: string;
-};
-
-function chartSpec(kind: GrupoKind, linhas: IndicadoresProducaoLinha[]): ChartSpec {
-  const labels = linhas.map((row) => labelEquipamento(row));
-  const fill = (value: number) => labels.map(() => value);
-  const hideLineLabels = { datalabels: { display: false } };
-
-  if (kind === "caminhao") {
-    return {
-      labels,
-      yTitle: "Km / Lt",
-      y1Title: "Lt / ton",
-      datasets: [
-        {
-          type: "bar",
-          label: "Km/ Lt",
-          data: linhas.map((row) => row.kmLt),
-          backgroundColor: COR_AZUL,
-          borderRadius: 3,
-          yAxisID: "y",
-          order: 2,
-        },
-        {
-          type: "bar",
-          label: "Lt/Ton — Caminhão",
-          data: linhas.map((row) => row.ltTon),
-          backgroundColor: COR_VERDE,
-          borderRadius: 3,
-          yAxisID: "y1",
-          order: 2,
-        },
-        {
-          type: "line",
-          label: `Meta Km/lt: ${fmtMeta(META.caminhaoKmLt)}`,
-          data: fill(META.caminhaoKmLt),
-          borderColor: COR_LARANJA,
-          backgroundColor: COR_LARANJA,
-          borderWidth: 2,
-          pointRadius: 0,
-          yAxisID: "y",
-          order: 1,
-          ...hideLineLabels,
-        },
-        {
-          type: "line",
-          label: `Meta Lt/ton: ${fmtMeta(META.caminhaoLtTon)}`,
-          data: fill(META.caminhaoLtTon),
-          borderColor: COR_VERMELHA,
-          backgroundColor: COR_VERMELHA,
-          borderWidth: 2,
-          pointRadius: 0,
-          yAxisID: "y1",
-          order: 1,
-          ...hideLineLabels,
-        },
-      ],
-    };
-  }
-
-  if (kind === "trator") {
-    return {
-      labels,
-      yTitle: "Lt / ton",
-      y1Title: "Lt / hrs",
-      datasets: [
-        {
-          type: "bar",
-          label: "Lt/hrs",
-          data: linhas.map((row) => row.ltHr),
-          backgroundColor: COR_AZUL,
-          borderRadius: 3,
-          yAxisID: "y1",
-          order: 2,
-        },
-        {
-          type: "bar",
-          label: "Lt/ton",
-          data: linhas.map((row) => row.ltTon),
-          backgroundColor: COR_VERDE,
-          borderRadius: 3,
-          yAxisID: "y",
-          order: 2,
-        },
-        {
-          type: "line",
-          label: `Meta Lt/hrs: ${fmtMeta(META.tratorLtHr)}`,
-          data: fill(META.tratorLtHr),
-          borderColor: COR_LARANJA,
-          backgroundColor: COR_LARANJA,
-          borderWidth: 2,
-          pointRadius: 0,
-          yAxisID: "y1",
-          order: 1,
-          ...hideLineLabels,
-        },
-        {
-          type: "line",
-          label: `Meta Lt/ton: ${fmtMeta(META.tratorLtTon)}`,
-          data: fill(META.tratorLtTon),
-          borderColor: COR_VERMELHA,
-          backgroundColor: COR_VERMELHA,
-          borderWidth: 2,
-          pointRadius: 0,
-          yAxisID: "y",
-          order: 1,
-          ...hideLineLabels,
-        },
-      ],
-    };
-  }
-
-  return {
-    labels,
-    yTitle: "Lt / ton",
-    y1Title: "Lt / hrs",
-    datasets: [
-      {
-        type: "bar",
-        label: "Litros / hrs",
-        data: linhas.map((row) => row.ltHr),
-        backgroundColor: COR_AZUL,
-        borderRadius: 3,
-        yAxisID: "y1",
-        order: 2,
-      },
-      {
-        type: "bar",
-        label: "Lt/Ton",
-        data: linhas.map((row) => row.ltTon),
-        backgroundColor: COR_VERDE,
-        borderRadius: 3,
-        yAxisID: "y",
-        order: 2,
-      },
-      {
-        type: "line",
-        label: `Meta Lt/ton: ${fmtMeta(META.colhedoraLtTon)}`,
-        data: fill(META.colhedoraLtTon),
-        borderColor: COR_VERMELHA,
-        backgroundColor: COR_VERMELHA,
-        borderWidth: 2,
-        pointRadius: 0,
-        yAxisID: "y",
-        order: 1,
-        ...hideLineLabels,
-      },
-    ],
-  };
-}
-
-/** A barra mais alta de Lt/ton ocupa esta fração do gráfico; Litros/Hrs segue até perto do topo. */
-const LT_TON_ALTURA = 0.58;
-
-function isEixoLtTon(title?: string) {
-  return (title ?? "").toLowerCase().includes("ton");
-}
-
-function valoresDoEixo(spec: ChartSpec, axisId: string) {
-  const values: number[] = [];
-  for (const dataset of spec.datasets) {
-    if ((dataset.yAxisID ?? "y") !== axisId) continue;
-    for (const value of dataset.data) {
-      if (typeof value === "number" && Number.isFinite(value)) values.push(value);
-    }
-  }
-  return values;
-}
-
-function maxEixoLtTon(spec: ChartSpec, axisId: string) {
-  const peak = Math.max(0, ...valoresDoEixo(spec, axisId));
-  return peak > 0 ? peak / LT_TON_ALTURA : undefined;
-}
-
-function maxEixo(spec: ChartSpec, axisId: string) {
-  const peak = Math.max(0, ...valoresDoEixo(spec, axisId));
-  return peak > 0 ? peak * 1.22 : undefined;
-}
-
-function ConsumoChart({ kind, linhas }: { kind: GrupoKind; linhas: IndicadoresProducaoLinha[] }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const spec = useMemo(() => chartSpec(kind, linhas), [kind, linhas]);
-  const maxY = isEixoLtTon(spec.yTitle) ? maxEixoLtTon(spec, "y") : maxEixo(spec, "y");
-  const maxY1 = spec.y1Title ? (isEixoLtTon(spec.y1Title) ? maxEixoLtTon(spec, "y1") : maxEixo(spec, "y1")) : undefined;
-
+function GraficoConsumoColhedoras({ linhas, unidade, meta }: { linhas: IndicadoresProducaoLinha[]; unidade: "L/t" | "L/h" | "km/L"; meta: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !spec.labels.length) return;
-    ChartJS.getChart(canvas)?.destroy();
-
-    const options: ChartOptions<"bar"> = {
-      responsive: true,
-      maintainAspectRatio: false,
-      clip: false,
-      interaction: { mode: "index", intersect: false },
-      layout: { padding: { top: 22, right: 6, left: 4 } },
-      plugins: {
-        legend: {
-          position: "bottom",
-          labels: {
-            boxWidth: 12,
-            boxHeight: 12,
-            font: { size: 11 },
-            color: "#1a241c",
-            padding: 12,
-          },
-        },
-        tooltip: {
-          callbacks: {
-            label(ctx) {
-              const v = ctx.parsed.y;
-              if (v == null || !Number.isFinite(v)) return `${ctx.dataset.label}: —`;
-              return `${ctx.dataset.label}: ${fmt2(v)}`;
-            },
-            afterBody(items) {
-              const index = items[0]?.dataIndex;
-              const row = index == null ? undefined : linhas[index];
-              if (!row || !items.some((item) => (item.dataset.label ?? "").toLowerCase().includes("ton"))) return [];
-              const litros = row.litrosCombustivel;
-              const toneladas = row.toneladaColhida;
-              return [
-                `Litros: ${fmt2(litros)} L`,
-                `Toneladas: ${fmt2(toneladas)} t`,
-                toneladas > 0
-                  ? `${fmt2(litros)} ÷ ${fmt2(toneladas)} = ${fmt2(row.ltTon)} Lt/ton`
-                  : "Sem toneladas para calcular o Lt/ton.",
-              ];
-            },
-          },
-        },
-        datalabels: {
-          display: (ctx) => ctx.dataset.type !== "line",
-          color: "#1a241c",
-          font: { weight: "bold", size: 10 },
-          anchor: "end",
-          align: "end",
-          offset: 2,
-          clamp: false,
-          clip: false,
-          formatter: (v: number | null) => (v == null || !Number.isFinite(v) ? "" : fmt2(v)),
-        },
-      },
-      scales: {
-        x: {
-          ticks: {
-            color: "#1a241c",
-            font: { size: 11, weight: 600 },
-            autoSkip: false,
-            maxRotation: 0,
-            minRotation: 0,
-          },
-          grid: { display: false },
-        },
-        y: {
-          position: "left",
-          title: { display: true, text: spec.yTitle, color: "#64748b", font: { size: 11 } },
-          ticks: { color: "#5a6b7d" },
-          grid: { color: "rgba(0,0,0,0.08)" },
-          beginAtZero: true,
-          ...(maxY != null ? { max: maxY } : { grace: "22%" }),
-        },
-        ...(spec.y1Title
-          ? {
-              y1: {
-                position: "right" as const,
-                title: { display: true, text: spec.y1Title, color: "#64748b", font: { size: 11 } },
-                ticks: { color: "#5a6b7d" },
-                grid: { drawOnChartArea: false },
-                beginAtZero: true,
-                ...(maxY1 != null ? { max: maxY1 } : { grace: "22%" }),
-              },
-            }
-          : {}),
-      },
-    };
-
-    const chart = new ChartJS(canvas, {
+    if (!ref.current || !linhas.length) return;
+    const porTon = unidade === "L/t";
+    const valores = linhas.map(r => porTon ? r.ltTon : unidade === "km/L" ? r.kmLt : r.ltHr);
+    const chart = new ChartJS(ref.current, {
       type: "bar",
-      data: { labels: spec.labels, datasets: spec.datasets },
-      options,
+      data: { labels: linhas.map(labelEquipamento), datasets: [
+        { type: "bar", label: unidade, data: valores, borderRadius: 4, maxBarThickness: 42,
+          backgroundColor: valores.map(v => porTon ? (v != null && v <= meta ? COR_VERDE : COR_LARANJA) : COR_AZUL) },
+        ...(porTon ? [{ type: "line" as const, label: `Meta: ${fmt2(meta)} L/t`,
+          data: linhas.map(() => meta), borderColor: COR_VERMELHA, borderDash: [5, 4],
+          borderWidth: 2, pointRadius: 0, datalabels: { display: false } }] : []),
+      ] },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: false,
+        layout: { padding: { top: 20, right: 8 } },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmt2(c.parsed.y)}` } },
+          datalabels: { display: c => c.dataset.type !== "line", anchor: "end", align: "end", offset: 2,
+            color: "#243b53", font: { size: 11, weight: "bold" },
+            formatter: (v: number | null) => v == null ? "" : fmt2(v) },
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: "#475569", maxRotation: 0, autoSkip: true } },
+          y: { beginAtZero: true, grace: "18%", ticks: { color: "#64748b", maxTicksLimit: 5 }, grid: { color: "rgba(100,116,139,.14)" } },
+        },
+      },
     });
     return () => chart.destroy();
-  }, [spec, maxY, maxY1, linhas]);
-
-  if (!linhas.length) {
-    return <p className="consumo-chart-empty">Nenhum equipamento associado no período.</p>;
-  }
-
-  return (
-    <div className="consumo-chart-wrap">
-      <div className="consumo-chart-canvas" style={{ minWidth: spec.labels.length * 80 }}>
-        <canvas ref={canvasRef} />
-      </div>
-    </div>
-  );
+  }, [linhas, unidade, meta]);
+  return <article className="consumo-colhedoras-chart">
+    <h5>{unidade === "km/L" ? "Rendimento" : `Consumo por ${unidade === "L/t" ? "tonelada" : "hora"}`} ({unidade})</h5>
+    {linhas.length ? <div className="consumo-colhedoras-scroll"><div className="consumo-colhedoras-plot" style={{ minWidth: Math.max(220, linhas.length * 48) }}><canvas ref={ref} /></div></div> : <p>Sem equipamentos no período.</p>}
+    {unidade === "L/t" && <div className="consumo-colhedoras-legend"><span>● Dentro da meta</span><span>● Acima da meta</span><span>┄ Meta {fmt2(meta)} L/t</span></div>}
+  </article>;
 }
 
 function money2(n: number) {
@@ -432,14 +183,16 @@ function ConsumoGrupo({
   linhas,
   totais,
   dias,
+  comparacao,
 }: {
   title: string;
   kind: GrupoKind;
   linhas: IndicadoresProducaoLinha[];
   totais: IndicadoresProducaoLinha | null;
   dias: number;
+  comparacao?: { linhas: IndicadoresProducaoLinha[]; totais: IndicadoresProducaoLinha | null; inicio: string; fim: string; dias: number };
 }) {
-  const chartRef = useRef<HTMLElement>(null);
+  const painelColhedorasRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const opcoes = useMemo(
     () =>
@@ -463,86 +216,101 @@ function ConsumoGrupo({
   }, [linhas, selected]);
   const totaisVisiveis = selected.size ? totaisDasLinhas(kind, visiveis) : totais;
   const tonDia = resumoTonMaquinaDia(kind, visiveis, totaisVisiveis, dias);
-  const kpis = [
-    {
-      value: tonDia.valor,
-      label: "Ton/ Máquina dia",
-      integer: false,
-      tip:
-        tonDia.toneladas > 0 || tonDia.maquinas > 0
-          ? {
-              linhas: [
-                `Toneladas colhidas: ${fmt2(tonDia.toneladas)} t`,
-                `${kind === "caminhao" ? "Caminhões com tonelada de cana" : "Máquinas com horas motor"}: ${fmt0(tonDia.maquinas)}`,
-                `Dias do período: ${fmt0(tonDia.dias)}`,
-                tonDia.valor != null
-                  ? `${fmt2(tonDia.toneladas)} ÷ ${fmt0(tonDia.dias)} ÷ ${fmt0(tonDia.maquinas)} = ${fmt2(tonDia.valor)} t/máquina/dia`
-                  : `Sem ${tonDia.criterio} suficientes para calcular.`,
-              ],
-            }
-          : null,
-    },
-    {
-      value: kind === "caminhao" ? totaisVisiveis?.kmRodados ?? null : totaisVisiveis?.hrsMotor ?? null,
-      label: kind === "caminhao" ? "Quilômetros rodados" : "Horas rodada",
-      integer: true,
-      tip: null,
-    },
-    {
-      value: totaisVisiveis?.ltTon ?? null,
-      label: "Lt/ ton",
-      integer: false,
-      tip: totaisVisiveis
-        ? {
-            linhas: [
-              `Litros: ${fmt2(totaisVisiveis.litrosCombustivel)} L`,
-              `Toneladas: ${fmt2(totaisVisiveis.toneladaColhida)} t`,
-              totaisVisiveis.toneladaColhida > 0
-                ? `${fmt2(totaisVisiveis.litrosCombustivel)} ÷ ${fmt2(totaisVisiveis.toneladaColhida)} = ${fmt2(totaisVisiveis.ltTon)} Lt/ton`
-                : "Sem toneladas para calcular o Lt/ton.",
-            ],
-          }
-        : null,
-    },
-    { value: totaisVisiveis?.rsTon ?? null, label: "R$/ ton", integer: false, tip: null },
-  ];
-
-  return (
-    <section className="consumo-grupo">
+  const linhasComparadas = comparacao?.linhas.filter(r => !selected.size || selected.has(r.codEquipamento)) ?? [];
+  const totaisComparados = comparacao ? (selected.size ? totaisDasLinhas(kind, linhasComparadas) : comparacao.totais) : null;
+  const tonDiaComparada = comparacao ? resumoTonMaquinaDia(kind, linhasComparadas, totaisComparados, comparacao.dias) : null;
+  {
+    const meta = kind === "colhedora" ? META.colhedoraLtTon : kind === "trator" ? META.tratorLtTon : META.caminhaoLtTon;
+    const avaliadas = visiveis.filter(r => r.ltTon != null && Number.isFinite(r.ltTon) && r.ltTon >= 0);
+    const dentro = avaliadas.filter(r => r.ltTon! <= meta).length;
+    const percentual = avaliadas.length ? dentro / avaliadas.length * 100 : null;
+    const geral = totaisVisiveis?.ltTon;
+    const variacao = geral != null && Number.isFinite(geral) ? (geral / meta - 1) * 100 : null;
+    const cards = [
+      { nome: "Toneladas por máquina/dia", valor: fmt2(tonDia.valor), detalhe: "t/máquina/dia", icone: "M3 18h18M5 15l4-5 4 3 6-9" },
+      { nome: kind === "caminhao" ? "Quilômetros rodados" : "Horas rodadas", valor: fmt0(kind === "caminhao" ? totaisVisiveis?.kmRodados : totaisVisiveis?.hrsMotor), detalhe: kind === "caminhao" ? "Distância (km)" : "Horas de motor", icone: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 6v6l4 2" },
+      { nome: "Litros por tonelada", valor: fmt2(geral), detalhe: "L/t", icone: "M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z" },
+      { nome: "Custo por tonelada", valor: fmt2(totaisVisiveis?.rsTon), detalhe: "R$/t", icone: "M12 2v20M17 6H9a4 4 0 0 0 0 8h6a3 3 0 0 1 0 6H6" },
+    ];
+    return <section className="consumo-grupo consumo-colhedoras">
       <header className="consumo-grupo-head">
-        <div className="consumo-equip-filter no-print">
-          <QualidadeEquipamentoFilter opcoes={opcoes} selected={selected} onChange={setSelected} />
-        </div>
+        <div className="consumo-equip-filter no-print"><QualidadeEquipamentoFilter opcoes={opcoes} selected={selected} onChange={setSelected} /></div>
         <h4>{title}</h4>
-        <CopyVisualButton targetRef={chartRef} />
+        <CopyVisualButton targetRef={painelColhedorasRef} />
       </header>
-      <div className="consumo-grupo-body">
-        <CopyableKpis className="consumo-kpi-grid" title={title}>
-          {kpis.map((kpi) => (
-            <article key={kpi.label} className={`consumo-kpi-card${kpi.tip ? " is-tip" : ""}`}>
-              <strong>{kpi.integer ? fmt0(kpi.value) : fmt2(kpi.value)}</strong>
-              <span>{kpi.label}</span>
-              {kpi.tip ? (
-                <div className="consumo-kpi-tip no-print" role="tooltip">
-                  {kpi.tip.linhas.map((linha) => (
-                    <p key={linha}>{linha}</p>
-                  ))}
-                </div>
-              ) : null}
-            </article>
-          ))}
+      <div className="consumo-colhedoras-body" ref={painelColhedorasRef} data-copy-title={title}>
+        <CopyableKpis className="consumo-colhedoras-kpis" title={title}>
+          {cards.map(c => <article className="consumo-colhedoras-kpi" key={c.nome}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={c.icone} /></svg>
+            <div><strong>{c.valor}</strong><span>{c.nome}</span><small>{c.detalhe}</small></div>
+          </article>)}
         </CopyableKpis>
-        <article ref={chartRef} className="consumo-chart-copy" data-copy-title={title}>
-          <ConsumoChart kind={kind} linhas={visiveis} />
-        </article>
+        <div className="consumo-colhedoras-charts">
+          <GraficoConsumoColhedoras linhas={visiveis} unidade="L/t" meta={meta} />
+          <GraficoConsumoColhedoras linhas={visiveis} unidade={kind === "caminhao" ? "km/L" : "L/h"} meta={meta} />
+        </div>
+        {comparacao && <section className="consumo-colhedoras-comparacao">
+          <h5>Período de comparação · {formatarDataConsumo(comparacao.inicio)} a {formatarDataConsumo(comparacao.fim)}</h5>
+          <div className="consumo-colhedoras-kpis">
+            {[
+              ["Toneladas por máquina/dia", fmt2(tonDiaComparada?.valor)],
+              [kind === "caminhao" ? "Quilômetros rodados" : "Horas rodadas", fmt0(kind === "caminhao" ? totaisComparados?.kmRodados : totaisComparados?.hrsMotor)],
+              ["Litros por tonelada (L/t)", fmt2(totaisComparados?.ltTon)],
+              ["Custo por tonelada (R$/t)", fmt2(totaisComparados?.rsTon)],
+            ].map(([nome,valor]) => <article className="consumo-colhedoras-kpi" key={nome}><div><strong>{valor}</strong><span>{nome}</span></div></article>)}
+          </div>
+          <div className="consumo-colhedoras-charts">
+            <GraficoConsumoColhedoras linhas={linhasComparadas} unidade="L/t" meta={meta} />
+            <GraficoConsumoColhedoras linhas={linhasComparadas} unidade={kind === "caminhao" ? "km/L" : "L/h"} meta={meta} />
+          </div>
+        </section>}
+        <section className="consumo-colhedoras-resumo">
+          <h5>Desempenho em relação à meta de consumo</h5>
+          <div className="consumo-colhedoras-resumo-grid">
+            <div><span>Variação do consumo geral</span><strong className={variacao == null ? "" : variacao <= 0 ? "is-good" : "is-bad"}>{variacao == null ? "—" : `${variacao > 0 ? "+" : ""}${fmt2(variacao)}%`}</strong><small>Meta: {fmt2(meta)} L/t</small></div>
+            <div><span>Equipamentos dentro da meta</span><strong>{percentual == null ? "—" : `${dentro} de ${avaliadas.length}`}</strong>
+              <div className="consumo-colhedoras-progress" role="progressbar" aria-label="Equipamentos dentro da meta" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentual ?? undefined}><i style={{width: `${percentual ?? 0}%`}} /></div>
+              <small>{percentual == null ? "Sem dados de consumo" : `${fmt2(percentual)}% dos equipamentos avaliados`}</small>
+            </div>
+          </div>
+        </section>
       </div>
-    </section>
-  );
+    </section>;
+  }
+
 }
 
 export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data: IndicadoresColheitaProducaoData | null; dataInicio: string; dataFim: string }) {
   const dias = Math.max(1, data?.filtros.dias || 1);
   const [subAba, setSubAba] = useState<"painel" | "mapa" | "analitico">("painel");
+  const [aberto, setAberto] = useState(false);
+  const [periodo, setPeriodo] = useState(() => periodoAnterior(dataInicio, dataFim));
+  const [comparado, setComparado] = useState<{ data: IndicadoresColheitaProducaoData; inicio: string; fim: string } | null>(null);
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState("");
+  const requisicao = useRef(0);
+  useEffect(() => {
+    requisicao.current++;
+    setPeriodo(periodoAnterior(dataInicio, dataFim));
+    setComparado(null); setCarregando(false); setErro("");
+  }, [dataInicio, dataFim]);
+  async function consultarComparacao() {
+    if (!periodo.inicio || !periodo.fim || periodo.inicio > periodo.fim) {
+      setErro("Informe um período de comparação válido."); return;
+    }
+    const id = ++requisicao.current;
+    setCarregando(true); setErro(""); setComparado(null);
+    try {
+      const resultado = await api.indicadoresColheitaProducao({ dataInicio: periodo.inicio, dataFim: periodo.fim, refDate: periodo.fim });
+      if (id === requisicao.current) setComparado({ data: resultado, ...periodo });
+    } catch (e) {
+      if (id === requisicao.current) setErro(e instanceof Error ? e.message : "Não foi possível consultar o período.");
+    } finally { if (id === requisicao.current) setCarregando(false); }
+  }
+  const propsComparacao = (kind: GrupoKind) => comparado ? {
+    ...comparado.data.tabelas[kind], inicio: comparado.inicio, fim: comparado.fim,
+    dias: Math.max(1, comparado.data.filtros.dias || 1),
+  } : undefined;
   return (
     <div className="consumo-dash">
       <nav className="consumo-subtabs no-print" aria-label="Visualizações de consumo de combustível">
@@ -550,6 +318,24 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
         <button type="button" className={subAba === "mapa" ? "is-active" : ""} onClick={() => setSubAba("mapa")}>Mapa de consumo</button>
         <button type="button" className={subAba === "analitico" ? "is-active" : ""} onClick={() => setSubAba("analitico")}>Relatório analítico</button>
       </nav>
+      {subAba === "painel" && <section className="consumo-comparar no-print">
+        <button type="button" className="btn consumo-comparar-icone" aria-expanded={aberto}
+          title={aberto ? "Fechar comparação" : "Comparar períodos"} aria-label={aberto ? "Fechar comparação" : "Comparar períodos"} onClick={() => {
+          if (aberto) { requisicao.current++; setCarregando(false); setComparado(null); setErro(""); }
+          setAberto(!aberto);
+        }}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 20h18M6 16v-5h3v5M11 16V5h3v11M16 16V8h3v8" />
+        </svg></button>
+        {aberto && <div className="consumo-comparar-filtros">
+          <span>Base: {formatarDataConsumo(dataInicio)} a {formatarDataConsumo(dataFim)}</span>
+          <button type="button" className="btn" onClick={() => setPeriodo(periodoAnterior(dataInicio, dataFim))}>Período anterior</button>
+          <button type="button" className="btn" onClick={() => setPeriodo({ inicio: safraPeriodo(dataFim).inicio, fim: dataFim })}>Safra até o fim do período</button>
+          <label>De <input type="date" value={periodo.inicio} onChange={e => setPeriodo(p => ({ ...p, inicio: e.target.value }))} /></label>
+          <label>Até <input type="date" value={periodo.fim} onChange={e => setPeriodo(p => ({ ...p, fim: e.target.value }))} /></label>
+          <button type="button" className="btn primary" disabled={carregando} onClick={() => void consultarComparacao()}>{carregando ? "Consultando…" : "Consultar comparação"}</button>
+          {erro && <span role="alert">{erro}</span>}
+        </div>}
+      </section>}
       {subAba === "analitico" ? <RelatorioAnaliticoCombustivel linhas={data?.consumoAnalitico ?? []} /> : subAba === "mapa" ? <MapaConsumoCombustivel dataInicio={dataInicio} dataFim={dataFim} /> : !data ? <p className="lead">Consulte o período para ver o painel de combustível. O mapa possui consulta própria.</p> : <>
       <ConsumoGrupo
         title="COLHEDEIRA DE CANA"
@@ -557,6 +343,7 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
         linhas={data.tabelas.colhedora.linhas}
         totais={data.tabelas.colhedora.totais}
         dias={dias}
+        comparacao={propsComparacao("colhedora")}
       />
       <ConsumoGrupo
         title="TRATORES DE TRANSBORDOS"
@@ -564,6 +351,7 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
         linhas={data.tabelas.trator.linhas}
         totais={data.tabelas.trator.totais}
         dias={dias}
+        comparacao={propsComparacao("trator")}
       />
       <ConsumoGrupo
         title="CAMINHÕES CANAVIEIROS"
@@ -571,6 +359,7 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
         linhas={data.tabelas.caminhao.linhas}
         totais={data.tabelas.caminhao.totais}
         dias={dias}
+        comparacao={propsComparacao("caminhao")}
       />
       </>}
     </div>

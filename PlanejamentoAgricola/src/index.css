@@ -11503,6 +11503,50 @@ html[data-theme="dark"] .consumo-analitico table.data tfoot :is(th, td) { backgr
   }
 }
 
+.consumo-colhedoras { background: #fff; color: #243b53; border: 1px solid #dce5ef; border-radius: 12px; box-shadow: 0 4px 16px rgba(30,58,95,.12); overflow: visible; }
+.consumo-comparar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; background: #fff; border: 1px solid #dce5ef; border-radius: 10px; box-shadow: 0 3px 10px rgba(30,58,95,.10); color: #334e68; }
+.consumo-comparar:not(:has(.consumo-comparar-filtros)) { justify-content: flex-end; padding: 0; background: transparent; border: 0; box-shadow: none; }
+.consumo-comparar-icone { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; color: #173b63; }
+.consumo-comparar-icone[aria-expanded="true"] { background: #dceafb; }
+.consumo-comparar-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.consumo-comparar-filtros label { display: flex; align-items: center; gap: 5px; font-size: .85rem; }
+.consumo-comparar-filtros [role=alert] { color: #b91c1c; }
+.consumo-colhedoras-comparacao { display: grid; gap: 10px; border-top: 1px solid #dce5ef; padding-top: 12px; }
+.consumo-colhedoras .consumo-grupo-head { background: #fff; border-bottom: 1px solid #e2e8f0; border-radius: 12px 12px 0 0; padding: 10px 14px; }
+.consumo-colhedoras .consumo-grupo-head h4 { color: #173b63; text-transform: none; letter-spacing: 0; font-size: 1rem; }
+.consumo-colhedoras-body { display: grid; gap: 12px; padding: 12px; min-width: 0; }
+.consumo-colhedoras-kpis { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
+.consumo-colhedoras-kpi, .consumo-colhedoras-chart, .consumo-colhedoras-resumo { background: #fff; border: 1px solid #e0e8f1; border-radius: 10px; min-width: 0; box-shadow: 0 3px 10px rgba(30,58,95,.10); }
+.consumo-colhedoras-kpi { display: flex; align-items: flex-start; gap: 10px; padding: 12px; }
+.consumo-colhedoras-kpi svg { width: 22px; height: 22px; flex: none; color: #60a5fa; }
+.consumo-colhedoras-kpi div { display: grid; gap: 3px; }
+.consumo-colhedoras-kpi strong, .consumo-colhedoras-resumo strong { font-size: clamp(1.2rem,2vw,1.7rem); line-height: 1.15; color: #173b63; font-variant-numeric: tabular-nums; }
+.consumo-colhedoras-kpi span, .consumo-colhedoras-resumo span { font-size: .85rem; font-weight: 700; color: #334e68; }
+.consumo-colhedoras-kpi small, .consumo-colhedoras-resumo small { color: #62788e; font-size: .75rem; }
+.consumo-colhedoras-charts, .consumo-colhedoras-resumo-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.consumo-colhedoras-chart, .consumo-colhedoras-resumo { padding: 12px; }
+.consumo-colhedoras :is(h5,p) { margin: 0; }
+.consumo-colhedoras h5 { font-size: .92rem; color: #173b63; margin: 0 0 8px; }
+.consumo-colhedoras-scroll { overflow-x: auto; }
+.consumo-colhedoras-plot { height: 210px; position: relative; }
+.consumo-colhedoras-legend { display: flex; flex-wrap: wrap; gap: 5px 14px; font-size: .72rem; color: #62788e; }
+.consumo-colhedoras-legend span:nth-child(1), .consumo-colhedoras-resumo .is-good { color: #15803d; }
+.consumo-colhedoras-legend span:nth-child(2) { color: #b45309; }
+.consumo-colhedoras-legend span:nth-child(3), .consumo-colhedoras-resumo .is-bad { color: #b91c1c; }
+.consumo-colhedoras-resumo-grid > div { display: grid; gap: 5px; align-content: start; }
+.consumo-colhedoras-progress { height: 7px; border-radius: 9px; overflow: hidden; background: #e2e8f0; }
+.consumo-colhedoras-progress i { display: block; height: 100%; background: #22c55e; border-radius: inherit; }
+.consumo-colhedoras-body > .copyable-kpis-wrap { min-width: 0; }
+@media (max-width: 850px) {
+  .consumo-colhedoras-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .consumo-colhedoras-charts { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .consumo-colhedoras-resumo-grid { grid-template-columns: 1fr; }
+  .consumo-colhedoras-kpi { padding: 8px; gap: 5px; }
+  .consumo-colhedoras-kpi svg { width: 16px; height: 16px; }
+}
+
 .oleo-hid {
   display: grid;
   gap: 16px;
