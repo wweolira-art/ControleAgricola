@@ -170,7 +170,15 @@ async function renderizarAbertura(ctx:CanvasRenderingContext2D,slide:SlidePerson
     return;
   }
 }
-export const slideValido=(s:SlidePersonalizado)=>s.tipo?!!s.titulo.trim():s.visuais.length>0;
+export const slideValido=(s:SlidePersonalizado)=>{
+  if(s.tipo==="capa") {
+    const a=s.abertura;
+    return !!(a?.imagem || a?.textos?.some(t=>t.texto.trim()) ||
+      (a?.mostrarTexto!==false && (s.titulo.trim() || a?.subtitulo.trim())));
+  }
+  if(s.tipo==="subcapa") return !!s.titulo.trim();
+  return s.visuais.length>0;
+};
 export async function renderizarSlide(slide:SlidePersonalizado):Promise<HTMLCanvasElement> {
   const canvas=document.createElement("canvas");
   canvas.width=1600;canvas.height=900;
@@ -199,7 +207,7 @@ export async function renderizarSlide(slide:SlidePersonalizado):Promise<HTMLCanv
   return canvas;
 }
 export async function exportarApresentacao(slides:SlidePersonalizado[]) {
-  if(!slides.length || slides.some(s=>!slideValido(s))) throw new Error("Preencha o título das capas e adicione visuais aos demais slides.");
+  if(!slides.length || slides.some(s=>!slideValido(s))) throw new Error("Preencha a capa, a subcapa ou os visuais dos slides.");
   const imagens=[];
   for(const slide of slides) {
     const canvas=await renderizarSlide(slide);

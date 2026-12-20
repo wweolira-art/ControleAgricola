@@ -167,7 +167,7 @@ export function GerarApresentacao() {
     const existente=slides.find(s=>s.tipo===tipo);
     if(existente) {setSlideAtivo(existente.id);setStatus("Esta abertura já existe. Edite-a na lista de slides.");return;}
     const abertura:ConteudoAbertura=tipo==="capa"
-      ?{subtitulo:"",descricao:"",campos:[],mostrarTexto:true}
+      ?{subtitulo:"",descricao:"",campos:[],mostrarTexto:false}
       :{subtitulo:"",descricao:"",campos:[],secoes:[{titulo:"",itens:[""]}]};
     const s:SlidePersonalizado={id:novoId(),titulo:tipo==="capa"?"Capa":"Subcapa",tipo,abertura,visuais:[]};
     setSlides(prev=>{
@@ -350,7 +350,8 @@ export function GerarApresentacao() {
           onDragOver={e=>e.preventDefault()} onDrop={e=>soltar(e,s.id)}>
           <div className="apresentacao-toolbar">
             <button className="btn" onClick={()=>{setSlideAtivo(s.id);setSubstituir(null);}}>Selecionar {i+1}</button>
-            <input aria-label={"Título do slide "+(i+1)} value={s.titulo} onChange={e=>atualizarSlide(s.id,x=>({...x,titulo:e.target.value}))}/>
+            <input aria-label={"Título do slide "+(i+1)} placeholder={s.tipo==="capa"?"Título opcional":undefined}
+              value={s.titulo} onChange={e=>atualizarSlide(s.id,x=>({...x,titulo:e.target.value}))}/>
             <button className="btn" disabled={!i} onClick={()=>moverSlide(i,-1)} aria-label="Mover para cima">↑</button>
             <button className="btn" disabled={i===slides.length-1} onClick={()=>moverSlide(i,1)} aria-label="Mover para baixo">↓</button>
             <button className="btn" disabled={slides.length===1} onClick={()=>setSlides(p=>numerarSlides(p.filter(x=>x.id!==s.id)))}>Excluir</button>
@@ -397,7 +398,7 @@ function EditorAbertura({slide,atualizar,erro}:{
       </label>
       {a.imagem && <button className="btn" onClick={()=>atualizar(x=>({...x,imagem:undefined}))}>Remover imagem</button>}
       <label className="apresentacao-check"><input type="checkbox" checked={a.mostrarTexto!==false}
-        onChange={e=>atualizar(x=>({...x,mostrarTexto:e.target.checked}))}/> Exibir título sobre a imagem</label>
+        onChange={e=>atualizar(x=>({...x,mostrarTexto:e.target.checked}))}/> Exibir título e subtítulo sobre a imagem</label>
       <EditorTextosCapa slide={slide} abertura={a} atualizar={atualizar}/>
     </>}
     {slide.tipo==="capa" && <label>Subtítulo <input value={a.subtitulo} onChange={e=>atualizar(x=>({...x,subtitulo:e.target.value}))}/></label>}
