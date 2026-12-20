@@ -878,10 +878,29 @@ function composeGmConfBoard(root: HTMLElement) {
   return out;
 }
 
+function composeQualidadeKpi(root:HTMLElement,box?:CssSize) {
+  const size=cssSizeOf(root,box), escala=EXPORT_SCALE;
+  const {out,ctx}=makeCanvas(size.width*escala,size.height*escala);
+  const largura=out.width,altura=out.height;
+  const cab=Math.min(40*escala,altura*.38);
+  const titulo=root.querySelector("span")?.textContent?.trim()||visualTitle(root);
+  const valor=root.querySelector("strong")?.textContent?.trim()||"—";
+  ctx.fillStyle="#ffffff";ctx.fillRect(0,0,largura,altura);
+  ctx.fillStyle="#073f72";ctx.fillRect(0,0,largura,cab);
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillStyle="#ffffff";ctx.font="700 "+Math.min(15*escala,cab*.55)+"px Arial";
+  ctx.fillText(titulo.toUpperCase(),largura/2,cab/2,largura-8*escala);
+  ctx.fillStyle="#333333";
+  const fonte=Math.min(36*escala,(altura-cab)*.65,largura*.27);
+  ctx.font="600 "+fonte+"px Arial";
+  ctx.fillText(valor,largura/2,cab+(altura-cab)/2,largura-8*escala);
+  return out;
+}
+
 function rasterizeVisual(root: HTMLElement, box?: CssSize) {
   const title = visualTitle(root);
   if(root.hasAttribute("data-presentation-part") && root.classList.contains("qualidade-kpi-card")) {
-    return composeTextBlock(root,title);
+    return composeQualidadeKpi(root,box);
   }
   const table = root.querySelector("table");
   const canvases = visibleCanvases(root);
