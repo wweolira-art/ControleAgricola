@@ -69,7 +69,7 @@ function PerdasPorOperadorChart({ rows, total }: { rows: IndicadoresColheitaQual
   const operadores = useMemo(() => [...rows].sort((a, b) =>
     (b.pctPerda ?? 0) - (a.pctPerda ?? 0) || a.label.localeCompare(b.label, "pt-BR")), [rows]);
   return (
-    <div className="qualidade-dash-card qualidade-dash-card--operador" data-presentation-visual="Perdas por operador" data-copy-title="Perdas por operador">
+    <div className="qualidade-dash-card qualidade-dash-card--operador" data-presentation-part data-copy-title="Perdas por operador">
       <h4>Perdas por operador</h4>
       {operadores.length ? (
         <div className="qualidade-op-table-wrap" tabIndex={0} role="region" aria-label="Perdas por operador, lista com rolagem">
@@ -169,7 +169,7 @@ function HorizontalBarChart({
   );
   if (embedded) return canvas;
   return (
-    <div className="qualidade-dash-card" data-presentation-visual={title} data-copy-title={title}>
+    <div className="qualidade-dash-card" data-presentation-part data-copy-title={title}>
       <h4>{title}</h4>
       {canvas}
     </div>
@@ -213,7 +213,7 @@ function VerticalBarChart({ title, labels, values }: { title: string; labels: st
   }, [labels, values, hasAnyValue]);
 
   return (
-    <div className="qualidade-dash-card" data-presentation-visual={title} data-copy-title={title}>
+    <div className="qualidade-dash-card" data-presentation-part data-copy-title={title}>
       <h4>{title}</h4>
       <div className="qualidade-dash-canvas qualidade-dash-canvas--tall">
         {labels.length && hasAnyValue ? (
@@ -271,7 +271,7 @@ function TipoPerdaDonut({ items }: { items: IndicadoresColheitaQualidadeData["po
   }, [labels, values, hasAnyValue]);
 
   return (
-    <div className="qualidade-dash-card" data-presentation-visual="Tipo de perda" data-copy-title="Tipo de perda">
+    <div className="qualidade-dash-card" data-presentation-part data-copy-title="Tipo de perda">
       <h4>Tipo de perda</h4>
       <div className="qualidade-dash-canvas qualidade-dash-canvas--donut">
         {labels.length && hasAnyValue ? (
@@ -297,7 +297,7 @@ function FazendaPerdaVisual({
   );
 
   return (
-    <div className="qualidade-dash-card qualidade-dash-card--fazenda" data-presentation-visual="Perda na colheita — fazenda" data-copy-title="Perda na colheita — fazenda">
+    <div className="qualidade-dash-card qualidade-dash-card--fazenda" data-presentation-part data-copy-title="Perda na colheita — fazenda">
       <h4>Perda na colheita — fazenda</h4>
       <div className="table-wrap qualidade-fazenda-table-wrap">
         <table className="data qualidade-fazenda-table">
@@ -390,7 +390,8 @@ export function QualidadeColheitaSection({
   );
 
   return (
-    <section className="qualidade-dashboard" ref={dashboardRef}>
+    <section className="qualidade-dashboard" ref={dashboardRef} data-presentation-visual="Dashboard — Perdas na colheita"
+      data-presentation-group data-copy-title="Dashboard — Perdas na colheita">
       <div className="no-print" style={{ display: "flex", justifyContent: "flex-end", gap: 12, marginBottom: 8 }}>
         {erroPdf && <span role="alert">{erroPdf}</span>}
         <button type="button" className="btn" onClick={gerarPdf} disabled={gerandoPdf || filtroDisabled}>
@@ -417,11 +418,11 @@ export function QualidadeColheitaSection({
           barColor={IMPUREZA_BAR}
         />
         <div className="qualidade-dashboard-side">
-          <div className="qualidade-kpi-card" data-presentation-visual="Impureza mineral" data-copy-title="Impureza mineral">
+          <div className="qualidade-kpi-card" data-presentation-part data-copy-title="Impureza mineral">
             <span>Impureza mineral</span>
             <strong>{fmtPct(data.resumo.impurezaMineral)}</strong>
           </div>
-          <div className="qualidade-kpi-card" data-presentation-visual="% Perda" data-copy-title="% Perda">
+          <div className="qualidade-kpi-card" data-presentation-part data-copy-title="% Perda">
             <span>% Perda</span>
             <strong>{fmtPct(data.resumo.pctPerda)}</strong>
           </div>

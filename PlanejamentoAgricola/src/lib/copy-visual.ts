@@ -880,6 +880,9 @@ function composeGmConfBoard(root: HTMLElement) {
 
 function rasterizeVisual(root: HTMLElement, box?: CssSize) {
   const title = visualTitle(root);
+  if(root.hasAttribute("data-presentation-part") && root.classList.contains("qualidade-kpi-card")) {
+    return composeTextBlock(root,title);
+  }
   const table = root.querySelector("table");
   const canvases = visibleCanvases(root);
   if (canvases.length) return composeCanvasesImage(root, title, box);
@@ -902,6 +905,25 @@ function rasterizeVisual(root: HTMLElement, box?: CssSize) {
 
 /** Captura a versão renderizada com os filtros atuais para um slide. */
 export function capturarVisualApresentacao(root:HTMLElement) {
+  if(root.hasAttribute("data-presentation-group")) {
+    const partes=[...root.querySelectorAll<HTMLElement>("[data-presentation-part]")].filter(el=>{
+      const r=el.getBoundingClientRect();return r.width>2 && r.height>2;
+    });
+    if(!partes.length) throw new Error("O dashboard ainda não possui visuais disponíveis.");
+    const grupo=composeGroupImage(partes);
+    const cab=HEADER_H*EXPORT_SCALE;
+    const fator=Math.min(1,MAX_CANVAS_EDGE/grupo.width,MAX_CANVAS_EDGE/(grupo.height+cab));
+    const {out,ctx}=makeCanvas(grupo.width*fator,(grupo.height+cab)*fator);
+    ctx.fillStyle="#eef2f6";ctx.fillRect(0,0,out.width,out.height);
+    paintHeader(ctx,visualTitle(root),out.width,EXPORT_SCALE*fator);
+    const logo=root.querySelector<HTMLImageElement>(".qualidade-dashboard-logo");
+    if(logo?.complete && logo.naturalWidth>0) {
+      const h=cab*fator*.7,w=h*logo.naturalWidth/logo.naturalHeight;
+      if(w<out.width*.2) ctx.drawImage(logo,out.width-w-8*fator, cab*fator*.15,w,h);
+    }
+    ctx.drawImage(grupo,0,cab*fator,grupo.width*fator,grupo.height*fator);
+    return out.toDataURL("image/png");
+  }
   const expandir=expandScrollableCopyRoots([root]);
   const restaurar=boostChartResolution(visibleCanvases(root));
   try {
