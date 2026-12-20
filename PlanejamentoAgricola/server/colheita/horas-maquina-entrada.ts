@@ -1,20 +1,15 @@
 import {
-  deleteOrdsItem,
   diaUtcFromIso,
-  invalidateOrdsPageCache,
   parsePeriodoObrigatorio,
-  postOrdsItem,
-  putOrdsItem,
   toNumber,
 } from "./ords-common.js";
 import { montarPayloadHoras, type LeituraAnterior } from "./horas-envio-payload.js";
 import {
-  horasMaquinaOrdsUrl,
   listarHorasMaquina,
   mapHorasMaquinaLocal,
   type HorasMaquinaRow,
 } from "./horas-maquina.js";
-import { excluirHorasMaquinaLocal, listarHorasMaquinaAntesLocal, salvarHorasMaquinaLocal } from "./horas-maquina-store.js";
+import { excluirHorasMaquinaLocal, listarHorasMaquinaAntesLocal, salvarHorasMaquinaSomenteLocal } from "./horas-maquina-store.js";
 function turnoNorm(turno: unknown) {
   return String(turno || "").trim().toUpperCase();
 }
@@ -38,24 +33,6 @@ function codKey(cod: number) {
   return String(Math.trunc(cod));
 }
 
-async function buscarExistente(data: string, turno: string, codEquipamento: number) {
-  const lista = await listarHorasMaquina({
-    dataInicio: data,
-    dataFim: data,
-    equipamento: String(codEquipamento),
-    limit: 200,
-  });
-  const turnoN = turnoNorm(turno);
-  return (
-    lista.dados.find(
-      (row) =>
-        row.codEquipamento === codEquipamento &&
-        diaUtcFromIso(row.data) === data &&
-        turnoNorm(row.turno) === turnoN,
-    ) ?? null
-  );
-}
-
 export async function enviarHorasRegistro(input: {
   data: string;
   turno: string;
@@ -69,27 +46,12 @@ export async function enviarHorasRegistro(input: {
     ? input.leituraAnterior
     : (await ultimasHorasAntes(input.data, input.turno, [input.codEquipamento]))[codKey(input.codEquipamento)] ?? null;
   const payload = montarPayloadHoras(input, anterior);
-  let alvoId = input.apiId ?? null;
-  if (alvoId == null) {
-    const existente = await buscarExistente(input.data, input.turno, input.codEquipamento);
-    if (existente?.id != null) alvoId = existente.id;
-  }
-  if (alvoId != null) {
-    const result = (await putOrdsItem(`${horasMaquinaOrdsUrl()}${alvoId}`, payload)) as Record<string, unknown> | null;
-    salvarHorasMaquinaLocal({ ...payload, id: toNumber(result?.id) ?? alvoId });
-    invalidateOrdsPageCache(horasMaquinaOrdsUrl());
-    return { ...(result ?? {}), id: toNumber(result?.id) ?? alvoId, _acao: "update" as const };
-  }
-  const result = (await postOrdsItem(horasMaquinaOrdsUrl(), payload)) as Record<string, unknown> | null;
-  salvarHorasMaquinaLocal({ ...payload, id: toNumber(result?.id) });
-  invalidateOrdsPageCache(horasMaquinaOrdsUrl());
-  return { ...(result ?? {}), id: toNumber(result?.id), _acao: "create" as const };
+  const salvo=salvarHorasMaquinaSomenteLocal(payload,input.apiId);
+  return {...payload,id:salvo.id,_acao:salvo.acao};
 }
 
 export async function excluirHorasRegistro(apiId: number) {
-  await deleteOrdsItem(`${horasMaquinaOrdsUrl()}${apiId}`);
   excluirHorasMaquinaLocal(apiId);
-  invalidateOrdsPageCache(horasMaquinaOrdsUrl());
 }
 
 export async function listarHorasCoa(filtros: {

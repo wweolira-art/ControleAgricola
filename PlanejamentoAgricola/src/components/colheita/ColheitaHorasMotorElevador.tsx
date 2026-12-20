@@ -76,7 +76,7 @@ export function ColheitaHorasMotorElevador() {
       horasElevadorRodadas: number | null;
     }>
   >([]);
-  const [coaStatus, setCoaStatus] = useState("Selecione o período/turno e consulte o que já foi enviado.");
+  const [coaStatus, setCoaStatus] = useState("Selecione o período e o turno para consultar os lançamentos locais.");
   const [edicao, setEdicao] = useState<{
     id: number; data: string; turno: string; codEquipamento: number;
     horaMotor: number | null; horasElevador: number | null;
@@ -184,9 +184,9 @@ export function ColheitaHorasMotorElevador() {
       setLinhas((prev) => prev.map((linha) => ({ ...linha, apiId: json.enviados.find((item) => item.codEquipamento === linha.codEquipamento)?.apiId ?? linha.apiId })));
       if (!json.ok) {
         const det = (json.erros ?? []).map((e) => `${e.codEquipamento ?? "?"}: ${e.erro}`).join(" | ");
-        throw new Error(det || json.error || "Falha no COA");
+        throw new Error(det || json.error || "Falha ao salvar localmente");
       }
-      showToast(`${json.enviados.length} equipamento(s) enviados ao COA.`, "ok");
+      showToast(`${json.enviados.length} equipamento(s) salvos localmente.`, "ok");
       // Deixa o formulário pronto para o próximo apontamento, sem exigir que
       // o operador apague código e horímetros linha por linha.
       setLinhas((prev) => prev.map(() => emptyLinha()));
@@ -204,7 +204,7 @@ export function ColheitaHorasMotorElevador() {
       return;
     }
     setBusy("coa");
-    setCoaStatus("Buscando registros no COA…");
+    setCoaStatus("Consultando registros locais…");
     try {
       let inicio = coaInicio;
       let fim = coaFim;
@@ -218,7 +218,7 @@ export function ColheitaHorasMotorElevador() {
       setCoaItems(json.items ?? []);
       const periodo = inicio === fim ? fmtData(inicio) : `${fmtData(inicio)} a ${fmtData(fim)}`;
       setCoaStatus(
-        json.items?.length ? `${json.items.length} registro(s) no COA (${periodo}).` : `Nenhum registro encontrado (${periodo}).`,
+        json.items?.length ? `${json.items.length} registro(s) locais (${periodo}).` : `Nenhum registro encontrado (${periodo}).`,
       );
     } catch (e) {
       setCoaStatus("Erro na consulta.");
@@ -243,7 +243,7 @@ export function ColheitaHorasMotorElevador() {
       });
       if (!result.ok) throw new Error(result.erros?.map((item) => item.erro).join(" | ") || result.error || "Não foi possível salvar.");
       setEdicao(null);
-      showToast("Lançamento atualizado na API.", "ok");
+      showToast("Lançamento local atualizado.", "ok");
       await consultarCoa();
     } catch (e) {
       setErroEdicao(e instanceof Error ? e.message : String(e));
@@ -260,7 +260,7 @@ export function ColheitaHorasMotorElevador() {
     try {
       await api.colheitaExcluirHorasMaquina(item.id);
       setCoaItems((items) => items.filter((row) => row.id !== item.id));
-      showToast("Lançamento excluído da API.", "ok");
+      showToast("Lançamento local excluído.", "ok");
       await consultarCoa();
     } catch (e) {
       showToast(e instanceof Error ? e.message : "Não foi possível excluir o lançamento.", "erro");
@@ -284,7 +284,7 @@ export function ColheitaHorasMotorElevador() {
                 {busy === "ultima" ? "Consultando…" : "Última hora"}
               </button>
               <button type="button" className="btn primary" disabled={busy != null} onClick={() => void enviarCoa()}>
-                {busy === "enviar" ? "Enviando…" : "Enviar ao COA"}
+                {busy === "enviar" ? "Salvando…" : "Salvar lançamento"}
               </button>
             </>
           ) : (
@@ -328,16 +328,16 @@ export function ColheitaHorasMotorElevador() {
               </label>
               {erroTipos ? <span role="alert">Não foi possível carregar os tipos. Atualize a página para tentar novamente.</span> : null}
               <button type="button" className="btn primary" disabled={busy != null} onClick={() => void consultarCoa()}>
-                {busy === "coa" ? "Consultando…" : "Consultar COA"}
+                {busy === "coa" ? "Consultando…" : "Consultar lançamentos locais"}
               </button>
             </div>
           </div>
           <p className="lead">{coaStatus}</p>
-          <div className="table-wrap horas-coa-table-wrap" role="region" aria-label="Lançamentos de horas da API" tabIndex={0}>
+          <div className="table-wrap horas-coa-table-wrap" role="region" aria-label="Lançamentos locais de horas" tabIndex={0}>
             <table className="data horas-entrada-table">
               <thead>
                 <tr>
-                  <th>ID COA</th>
+                  <th>ID local</th>
                   <th>Data</th>
                   <th>Turno</th>
                   <th>Cód. equipamento</th>

@@ -302,7 +302,7 @@ export function registerColheitaRoutes(app: Express) {
   app.delete("/api/horas-maquina/:id", async (req, res) => {
     try {
       const id = Number(req.params.id);
-      if (!Number.isInteger(id) || id <= 0) {
+      if (!Number.isSafeInteger(id) || id === 0) {
         res.status(400).json({ error: "Identificador do lançamento inválido." });
         return;
       }

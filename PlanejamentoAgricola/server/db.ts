@@ -466,6 +466,12 @@ CREATE TABLE IF NOT EXISTS horas_maquina_local (
 );
 CREATE INDEX IF NOT EXISTS horas_maquina_local_data_idx ON horas_maquina_local(data_iso);
 CREATE INDEX IF NOT EXISTS horas_maquina_local_equip_idx ON horas_maquina_local(cod_equipamento, data_iso);
+CREATE TABLE IF NOT EXISTS horas_maquina_exclusoes_locais (
+  id INTEGER PRIMARY KEY,
+  data_iso TEXT,
+  turno TEXT,
+  cod_equipamento INTEGER
+);
 
 CREATE TABLE IF NOT EXISTS entrada_cana_maquina_local (
   chave TEXT PRIMARY KEY,

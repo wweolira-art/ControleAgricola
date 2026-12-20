@@ -139,7 +139,9 @@ export async function listarHorasMaquina(filtros: {
   const codigos = dados
     .map((r) => r.codEquipamento)
     .filter((v): v is number => v != null && Number.isFinite(v));
-  const tipoMap = await loadTiposPorEquipamento(codigos);
+  const tipoMap = await loadTiposPorEquipamento(codigos).catch(
+    ()=>new Map<number,{codTipoEquipamento:number|null;tipoDescricao:string|null}>(),
+  );
 
   dados = dados.map((row) => {
     const tipo = row.codEquipamento != null ? tipoMap.get(row.codEquipamento) : undefined;
