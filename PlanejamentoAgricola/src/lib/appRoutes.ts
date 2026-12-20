@@ -127,6 +127,7 @@ function costExternalPath(view: Extract<CostPlanningView, { tab: "external" }>, 
 }
 
 export function pathFromPage(page: Page, sheets: SheetInfo[], siteGroups: ExternalSiteGroup[]): string {
+  if (page.kind === "presentation") return "/gerar-apresentacao";
   if (page.kind === "costPlanning") {
     if (page.view.tab === "external") return costExternalPath(page.view, siteGroups);
     return pathFromCostView(page.view, sheets, siteGroups);
@@ -181,6 +182,7 @@ export function pageFromPath(pathname: string, sheets: SheetInfo[], siteGroups: 
   if (!parts.length) return null;
 
   const [head, tail] = parts;
+  if (sameSlug(head, "gerar-apresentacao") && !tail) return {kind:"presentation"};
   if (sameSlug(head, "seguranca-trabalho") && (!tail || sameSlug(tail, "gestaodosmateriais"))) {
     const indicadores = siteGroups.find((group) => group.nativeKey === "indicadores");
     if (indicadores) return { kind: "siteGroup", groupId: indicadores.id, section: "seguranca-trabalho", tabKey: "seguranca-trabalho" };

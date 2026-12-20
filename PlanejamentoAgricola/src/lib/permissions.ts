@@ -11,6 +11,12 @@ export const PERMISSION_BIOMETRIA_EDIT = "biometria:edit";
 export const PERMISSION_BIOMETRIA_TAB_EDIT = "nativeTab:indicadores:analise-biometrica:edit";
 export const PERMISSION_INDICADORES_EDIT = "siteGroup:3:edit";
 export const PERMISSION_AUTORGAS_INSERT = "autorgas:insert";
+export const PERMISSION_PRESENTATION = "page:presentation";
+
+export function canAccessPresentation(permissions:string[]|undefined) {
+  const list=permissions??[];
+  return list.includes(PERMISSION_ADMIN)||list.includes(PERMISSION_PRESENTATION);
+}
 
 export function canConfigureFarmMap(permissions: string[] = []) {
   return permissions.includes(PERMISSION_ADMIN) || permissions.includes(PERMISSION_MAPA_CONFIG);
@@ -30,6 +36,7 @@ export function canInsertAutorgas(permissions: string[] = []) {
 }
 
 export const PAGE_PERMISSIONS = [
+  { key: PERMISSION_PRESENTATION, label: "Gerar apresentação", pageKind: "presentation" as const },
   { key: PERMISSION_AUTORGAS_INSERT, label: "Acompanhamento Autorgas", pageKind: "externalSites" as const },
   { key: "page:recursosHumanos", label: "Recursos Humanos", pageKind: "recursosHumanos" as const },
   { key: "page:contracts", label: "Controle de contratos", pageKind: "contracts" as const },
@@ -370,6 +377,7 @@ export function canAccessPage(
   page: Page,
   siteGroups: ExternalSiteGroup[] = [],
 ) {
+  if (page.kind === "presentation") return canAccessPresentation(permissions);
   if (page.kind === "costPlanning") {
     if (!hasAnyCostPlanningAccess(permissions)) return false;
     return canAccessCostPlanningView(permissions, page.view, siteGroups);
@@ -424,6 +432,7 @@ export function firstAllowedPage(
   });
   if (!custoApp && sidebarGroup) return { kind: "siteGroup", groupId: sidebarGroup.id };
   for (const row of PAGE_PERMISSIONS) {
+    if (row.pageKind==="presentation" && !canAccessPresentation(permissions)) continue;
 		if (row.pageKind === "users" && !canManageUsers(permissions)) continue;
     if (canAccess(permissions, row.key)) return { kind: row.pageKind };
   }

@@ -5,6 +5,7 @@ export const PERMISSION_BIOMETRIA_EDIT = "biometria:edit";
 export const PERMISSION_BIOMETRIA_TAB_EDIT = "nativeTab:indicadores:analise-biometrica:edit";
 export const PERMISSION_INDICADORES_EDIT = "siteGroup:3:edit";
 export const PERMISSION_AUTORGAS_INSERT = "autorgas:insert";
+export const PERMISSION_PRESENTATION = "page:presentation";
 
 export function canConfigureFarmMap(permissions: string[] = []): boolean {
   return permissions.includes(PERMISSION_ADMIN) || permissions.includes(PERMISSION_MAPA_CONFIG);
@@ -20,6 +21,7 @@ export function canEditBiometria(permissions: string[] = []): boolean {
 }
 
 export const PAGE_PERMISSIONS = [
+  { key: PERMISSION_PRESENTATION, label: "Gerar apresentação" },
   { key: PERMISSION_AUTORGAS_INSERT, label: "Acompanhamento Autorgas" },
   { key: "page:recursosHumanos", label: "Recursos Humanos" },
   { key: "page:contracts", label: "Controle de contratos" },

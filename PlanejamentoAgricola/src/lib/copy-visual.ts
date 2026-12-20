@@ -900,6 +900,17 @@ function rasterizeVisual(root: HTMLElement, box?: CssSize) {
   return composeTextBlock(root, title, box);
 }
 
+/** Captura a versão renderizada com os filtros atuais para um slide. */
+export function capturarVisualApresentacao(root:HTMLElement) {
+  const expandir=expandScrollableCopyRoots([root]);
+  const restaurar=boostChartResolution(visibleCanvases(root));
+  try {
+    const imagem=rasterizeVisualSafe(root);
+    if(!imagem) throw new Error("Não foi possível capturar este visual.");
+    return imagem.toDataURL("image/png");
+  } finally {restaurar();expandir();}
+}
+
 function drawImageContain(
   ctx: CanvasRenderingContext2D,
   image: HTMLCanvasElement,

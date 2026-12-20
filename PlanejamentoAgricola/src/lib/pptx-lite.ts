@@ -1,3 +1,5 @@
+import {pptLayout,pptMaster,pptRelationships,pptTheme} from "./pptx-parts";
+
 type PptxImageSlide = {
   title: string;
   png: Uint8Array;
@@ -119,7 +121,7 @@ function slideXml(index: number) {
 
 function slideRelXml(index: number) {
   return xml(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${index}.png"/></Relationships>`);
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${index}.png"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>`);
 }
 
 export function createImageOnlyPptx(slides: PptxImageSlide[]) {
@@ -134,7 +136,7 @@ export function createImageOnlyPptx(slides: PptxImageSlide[]) {
     {
       path: "[Content_Types].xml",
       data: xml(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>${overrides}</Types>`),
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/><Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>${overrides}</Types>`),
     },
     {
       path: "_rels/.rels",
@@ -144,12 +146,12 @@ export function createImageOnlyPptx(slides: PptxImageSlide[]) {
     {
       path: "ppt/presentation.xml",
       data: xml(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldIdLst>${slideIds}</p:sldIdLst><p:sldSz cx="${PPT_W}" cy="${PPT_H}" type="wide"/><p:notesSz cx="6858000" cy="9144000"/><p:defaultTextStyle/></p:presentation>`),
+<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rIdMaster"/></p:sldMasterIdLst><p:sldIdLst>${slideIds}</p:sldIdLst><p:sldSz cx="${PPT_W}" cy="${PPT_H}" type="screen16x9"/><p:notesSz cx="6858000" cy="9144000"/><p:defaultTextStyle/></p:presentation>`),
     },
     {
       path: "ppt/_rels/presentation.xml.rels",
       data: xml(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels}</Relationships>`),
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdMaster" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>${rels}</Relationships>`),
     },
     {
       path: "docProps/core.xml",
@@ -162,6 +164,13 @@ export function createImageOnlyPptx(slides: PptxImageSlide[]) {
 <Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>Controle Agricola</Application><Slides>${slides.length}</Slides></Properties>`),
     },
   ];
+  files.push(
+    {path:"ppt/slideMasters/slideMaster1.xml",data:xml(pptMaster())},
+    {path:"ppt/slideMasters/_rels/slideMaster1.xml.rels",data:xml(pptRelationships([["rId1","slideLayout","../slideLayouts/slideLayout1.xml"],["rId2","theme","../theme/theme1.xml"]]))},
+    {path:"ppt/slideLayouts/slideLayout1.xml",data:xml(pptLayout())},
+    {path:"ppt/slideLayouts/_rels/slideLayout1.xml.rels",data:xml(pptRelationships([["rId1","slideMaster","../slideMasters/slideMaster1.xml"]]))},
+    {path:"ppt/theme/theme1.xml",data:xml(pptTheme())},
+  );
   slides.forEach((slide, index) => {
     files.push({ path: `ppt/slides/slide${index + 1}.xml`, data: slideXml(index + 1) });
     files.push({ path: `ppt/slides/_rels/slide${index + 1}.xml.rels`, data: slideRelXml(index + 1) });

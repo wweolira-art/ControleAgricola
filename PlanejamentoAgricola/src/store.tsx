@@ -18,6 +18,7 @@ export type CostPlanningView =
 
 type Page =
   | { kind: "costPlanning"; view: CostPlanningView }
+  | { kind: "presentation" }
   | {
       kind: "siteGroup";
       groupId: number;

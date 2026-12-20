@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { copyVisualElement, copyVisualElements } from "../lib/copy-visual";
 
 function CopyIcon() {
@@ -38,6 +38,12 @@ export function CopyVisualButton({
   label?: string;
 }) {
   const [state, setState] = useState<"idle" | "ok" | "err">("idle");
+  useEffect(()=>{
+    const target=targetRef.current;
+    if(!target) return;
+    target.setAttribute("data-presentation-visual",target.dataset.copyTitle||"");
+    return ()=>target.removeAttribute("data-presentation-visual");
+  },[targetRef]);
 
   const copy = async () => {
     try {

@@ -178,7 +178,8 @@ export function IndicadorCttBoard({ data }: { data: IndicadoresColheitaProducaoD
   }
 
   return (
-    <div className="indicador-ctt-stack" ref={quadrosRef}>
+    <div className="indicador-ctt-stack" ref={quadrosRef}
+      data-presentation-filters={JSON.stringify(["De: "+(data.filtros.dataInicio??"—"),"Até: "+(data.filtros.dataFim??"—")])}>
       <p className="lead">Litros por hora: litros abastecidos no período divididos pela soma das horas rodadas registradas nos abastecimentos.</p>
       {frentes.map((frente, index) => (
         <QuadroCtt
@@ -264,7 +265,7 @@ function QuadroCtt({
       <div className="indicador-ctt-toolbar no-print">
         {exportarImagem ?? <CopyVisualButton targetRef={ref} />}
       </div>
-      <article ref={ref}>
+      <article ref={ref} data-presentation-visual={rotulo} data-copy-title={rotulo}>
         <div className="table-wrap indicador-ctt-wrap">
             <table className="data indicador-ctt-table">
               <thead>

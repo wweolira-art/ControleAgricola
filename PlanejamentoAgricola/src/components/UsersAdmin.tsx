@@ -10,6 +10,7 @@ import {
   PERMISSION_ADMIN,
   PERMISSION_BIOMETRIA_EDIT,
   PERMISSION_MAPA_CONFIG,
+  PERMISSION_PRESENTATION,
   setEditPermission,
   setGroupInnerEdit,
   setGroupInnerView,
@@ -200,6 +201,14 @@ function PermissionPicker({
         {COST_PLANNING_TABS.map((tab) => (
           <AccessRow key={tab.key} label={tab.label} viewKey={tab.key} selected={selected} onChange={onChange} />
         ))}
+        <div className="permission-row">
+          <span className="permission-row-label">Gerar apresentação</span>
+          <label className="check-label permission-row-check"><span className="check-row">
+            <input type="checkbox" checked={selected.includes(PERMISSION_PRESENTATION)}
+              onChange={e=>onChange(setViewPermission(selected,PERMISSION_PRESENTATION,e.target.checked))}/> Ver
+          </span></label>
+          <span>—</span>
+        </div>
         <p className="lead">Libere somente as subabas necessárias para cada usuário. As demais não aparecem no menu e seus dados não podem ser consultados.</p>
       </div>
 
@@ -300,7 +309,7 @@ function PermissionPicker({
           <span>Ver</span>
           <span>Editar</span>
         </div>
-        {PAGE_PERMISSIONS.map((page) => (
+        {PAGE_PERMISSIONS.filter(page=>page.key!==PERMISSION_PRESENTATION).map((page) => (
           <AccessRow key={page.key} label={page.label} viewKey={page.key} selected={selected} onChange={onChange} />
         ))}
       </div>

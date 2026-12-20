@@ -13,6 +13,8 @@ import { APP_PRODUCT_NAME } from "./lib/appFlavor";
 import { indicadoresSectionOf, indicadoresSectionTitle } from "./lib/nativeEmbedTabs";
 import { canEditPage } from "./lib/permissions";
 import { useApp, type Page } from "./store";
+import {GerarApresentacao} from "./components/apresentacao/GerarApresentacao";
+import {VisualPickerBridge,visualPickerAtivo} from "./components/apresentacao/VisualPickerBridge";
 
 class ScreenError extends Component<{ children: ReactNode }, { message: string | null }> {
   state = { message: null as string | null };
@@ -43,6 +45,7 @@ function appScreenTitle(
   sheets: ReturnType<typeof useApp>["sheets"],
   siteGroups: ReturnType<typeof useApp>["siteGroups"],
 ) {
+  if(page.kind==="presentation") return "Gerar apresentação";
   const siteGroup = page.kind === "siteGroup" ? siteGroups.find((group) => group.id === page.groupId) : null;
   const activeCostView =
     page.kind === "costPlanning"
@@ -190,6 +193,7 @@ export function App() {
     <div className={`app ${activeCostView ? "app--cost-planning" : ""}`}>
       <Sidebar />
       <main className="main">
+        {visualPickerAtivo && <VisualPickerBridge/>}
         <header className="topbar">
           <div>
             <h2>
@@ -242,6 +246,7 @@ export function App() {
           {page.kind === "contracts" ? <ContractControl /> : null}
           {page.kind === "externalSites" ? <ExternalSitesAdmin onChanged={() => void reloadSiteGroups()} /> : null}
           {page.kind === "users" ? <UsersAdmin /> : null}
+          {page.kind === "presentation" && !visualPickerAtivo ? <GerarApresentacao/> : null}
         </ScreenError>
         </EditAccessProvider>
       </main>

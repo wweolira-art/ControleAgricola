@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { SafraSelect } from "./SafraSelect";
 import { useApp } from "../store";
 import type { ExternalSiteGroup } from "../api";
@@ -9,6 +9,7 @@ import { INDICADORES_GROUPS, indicadoresSectionOf, isNativeTabHidden } from "../
 import {
   canAccess,
   canAccessNativeTab,
+  canAccessPresentation,
   canAccessSiteGroup,
   canManageUsers,
   hasAnyCostPlanningAccess,
@@ -175,6 +176,13 @@ export function Sidebar() {
     return canAccessSiteGroup(permissions, group.id);
   });
   const hasVisibleCostPlanning = visibleSiteGroups.some((group) => group.nativeKey === "cost-planning");
+  const presentationButton=canAccessPresentation(permissions) ? (
+    <button type="button" className={`nav-btn nav-btn--with-icon ${page.kind==="presentation"?"active":""}`}
+      onClick={()=>go({kind:"presentation"})} title="Gerar apresentação">
+      <span className="nav-collapse-icon" aria-hidden="true">▣</span>
+      <span className="nav-item-label">Gerar apresentação</span>
+    </button>
+  ) : null;
   const systemPages = PAGE_PERMISSIONS.filter(
     (row) =>
       (row.pageKind === "recursosHumanos" || row.pageKind === "contracts" || row.pageKind === "users") &&
@@ -210,7 +218,8 @@ export function Sidebar() {
       </div>
 
       {visibleSiteGroups.length ? <div className="nav-sec">{IS_CUSTO_APP || isCostPlanningPage ? "Planejamento" : "Sites e colheita"}</div> : null}
-      {visibleSiteGroups.map(renderSiteGroupBtn)}
+      {visibleSiteGroups.map(group=><Fragment key={group.id}>{renderSiteGroupBtn(group)}
+        {group.nativeKey==="cost-planning" && presentationButton}</Fragment>)}
       {!IS_CUSTO_APP && !hasVisibleCostPlanning && hasAnyCostPlanningAccess(permissions) ? (
         <>
           <div className="nav-sec">Planejamento</div>
@@ -229,6 +238,7 @@ export function Sidebar() {
           </button>
         </>
       ) : null}
+      {!hasVisibleCostPlanning && presentationButton}
       {systemPages.length ? <div className="nav-sec">Sistema</div> : null}
       {systemPages.map((row) => (
         <button
