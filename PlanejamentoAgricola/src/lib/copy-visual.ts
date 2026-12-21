@@ -914,8 +914,49 @@ function rasterizeVisual(root: HTMLElement, box?: CssSize) {
   return composeTextBlock(root, title, box);
 }
 
+function composeConsumoCompleto(root: HTMLElement) {
+  const collapse = expandScrollableCopyRoots([root]);
+  const restore = boostChartResolution(visibleCanvases(root));
+  try {
+    const base = root.getBoundingClientRect();
+    const scale = Math.min(EXPORT_SCALE, MAX_CANVAS_EDGE / Math.max(base.width, 1), MAX_CANVAS_EDGE / Math.max(base.height, 1));
+    const { out, ctx } = makeCanvas(base.width * scale, base.height * scale);
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, out.width, out.height);
+    const box = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return { x: (r.left - base.left) * scale, y: (r.top - base.top) * scale, w: r.width * scale, h: r.height * scale };
+    };
+    for (const el of root.querySelectorAll(".consumo-colhedoras-kpi, .consumo-colhedoras-chart, .consumo-colhedoras-resumo, .consumo-colhedoras-progress, .consumo-colhedoras-progress i")) {
+      const b = box(el); if (!b.w || !b.h) continue;
+      const s = getComputedStyle(el);
+      ctx.fillStyle = cssColor(s.backgroundColor, "#fff");
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      if (el.matches(".consumo-colhedoras-kpi, .consumo-colhedoras-chart, .consumo-colhedoras-resumo")) {
+        ctx.strokeStyle = "#dce5ef"; ctx.strokeRect(b.x, b.y, b.w, b.h);
+      }
+    }
+    for (const canvas of visibleCanvases(root)) {
+      const b = box(canvas); if (b.w && b.h) ctx.drawImage(canvas, b.x, b.y, b.w, b.h);
+    }
+    const texts = root.querySelectorAll(".consumo-grupo-head h4, .consumo-colhedoras-kpi strong, .consumo-colhedoras-kpi span, .consumo-colhedoras-kpi small, .consumo-colhedoras-chart h5, .consumo-colhedoras-legend span, .consumo-colhedoras-chart p, .consumo-colhedoras-resumo h5, .consumo-colhedoras-resumo strong, .consumo-colhedoras-resumo span, .consumo-colhedoras-resumo small, .consumo-colhedoras-comparacao > h5");
+    for (const el of texts) {
+      const b = box(el), value = compactText(el.textContent || "");
+      if (!b.w || !b.h || !value) continue;
+      const s = getComputedStyle(el);
+      ctx.fillStyle = cssColor(s.color, "#173b63");
+      ctx.font = `${s.fontWeight} ${(parseFloat(s.fontSize) || 13) * scale}px ${s.fontFamily}`;
+      ctx.textBaseline = "middle";
+      const centered = s.textAlign === "center";
+      ctx.textAlign = centered ? "center" : "left";
+      ctx.fillText(value, centered ? b.x + b.w / 2 : b.x, b.y + b.h / 2, b.w);
+    }
+    return out.toDataURL("image/png");
+  } finally { restore(); collapse(); }
+}
+
 /** Captura a versão renderizada com os filtros atuais para um slide. */
 export function capturarVisualApresentacao(root:HTMLElement) {
+  if (root.hasAttribute("data-presentation-whole")) return composeConsumoCompleto(root);
   if(root.hasAttribute("data-presentation-group")) {
     const partes=[...root.querySelectorAll<HTMLElement>("[data-presentation-part]")].filter(el=>{
       const r=el.getBoundingClientRect();return r.width>2 && r.height>2;

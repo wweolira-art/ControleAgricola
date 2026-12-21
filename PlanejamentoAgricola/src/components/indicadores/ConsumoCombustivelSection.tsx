@@ -232,7 +232,7 @@ function ConsumoGrupo({
       { nome: "Litros por tonelada", valor: fmt2(geral), detalhe: "L/t", icone: "M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z" },
       { nome: "Custo por tonelada", valor: fmt2(totaisVisiveis?.rsTon), detalhe: "R$/t", icone: "M12 2v20M17 6H9a4 4 0 0 0 0 8h6a3 3 0 0 1 0 6H6" },
     ];
-    return <section className="consumo-grupo consumo-colhedoras">
+    return <section className="consumo-grupo consumo-colhedoras" data-presentation-whole data-presentation-visual={title} data-copy-title={title}>
       <header className="consumo-grupo-head">
         <div className="consumo-equip-filter no-print"><QualidadeEquipamentoFilter opcoes={opcoes} selected={selected} onChange={setSelected} /></div>
         <h4>{title}</h4>

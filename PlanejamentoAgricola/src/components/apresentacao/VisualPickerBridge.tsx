@@ -12,6 +12,8 @@ function catalogar() {
   if(!main) return [];
   const candidatos=[...main.querySelectorAll<HTMLElement>(seletor)].filter(el=>{
     const r=el.getBoundingClientRect();
+    const inteiro=el.closest("[data-presentation-whole]");
+    if(inteiro && inteiro!==el) return false;
     return r.width>40 && r.height>30 && (el.hasAttribute("data-presentation-visual") || !!el.querySelector("table,canvas,svg[role=img],svg.recharts-surface,[role=img]")) &&
       !el.closest("[data-picker-ui]");
   });
