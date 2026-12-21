@@ -48,32 +48,35 @@ export function renderizarConsumoComparativo(json: string): HTMLCanvasElement {
   function grafico(x: number, y: number, w: number, h: number, titulo: string, campo: "tonelada" | "secundario", meta?: number) {
     caixa(x, y, w, h, "#fff");
     texto(titulo, x + 16, y + 24, 21, "#17324e", 700);
-    const codigos = [...new Set(d.periodos.flatMap(p => p.equipamentos.map(e => e.codigo)))].sort((a,b) => a.localeCompare(b, "pt-BR", { numeric: true }));
-    const mapas = d.periodos.map(p => new Map(p.equipamentos.map(e => [e.codigo, e[campo]])));
+    const periodosGrafico = d.periodos.slice(0, 2);
+    const codigos = [...new Set(periodosGrafico.flatMap(p => p.equipamentos.map(e => e.codigo)))].sort((a,b) => a.localeCompare(b, "pt-BR", { numeric: true }));
+    const mapas = periodosGrafico.map(p => new Map(p.equipamentos.map(e => [e.codigo, e[campo]])));
     const valores = mapas.flatMap(m => [...m.values()].filter((v): v is number => v != null && Number.isFinite(v) && v >= 0));
     if (!codigos.length || !valores.length) { texto("Sem dados disponíveis", x + w/2, y + h/2, 18, "#62788e", 500, "center"); return; }
-    const max = Math.max(...valores, meta ?? 0, 0.01) * 1.22;
-    const l = x + 55, top = y + 53, pw = w - 72, ph = h - 91, bottom = top + ph;
+    const max = Math.max(...valores, meta ?? 0, 0.01) * 1.25;
+    const l = x + 85, top = y + 65, pw = w - 115, ph = h - 99, bottom = top + ph;
     for (let i = 0; i <= 4; i++) {
-      const yy = bottom - ph * i / 4;
-      c.strokeStyle = "#e1e8f0"; c.lineWidth = 1; c.beginPath(); c.moveTo(l, yy); c.lineTo(l + pw, yy); c.stroke();
-      texto(numero(max * i / 4, campo === "tonelada" ? 1 : 0), l - 7, yy, 13, "#62788e", 500, "right");
+      const xx = l + pw * i / 4;
+      c.strokeStyle = "#e1e8f0"; c.lineWidth = 1; c.beginPath(); c.moveTo(xx, top); c.lineTo(xx, bottom); c.stroke();
+      texto(numero(max * i / 4, campo === "tonelada" ? 1 : 0), xx, bottom + 17, 13, "#62788e", 500, "center");
     }
-    const passo = pw / codigos.length, bw = Math.min(34, passo * .75 / d.periodos.length), gap = Math.min(3, passo * .04);
+    const passo = ph / codigos.length, gap = Math.min(3, passo * .06);
+    const bh = Math.max(1, Math.min(15, (passo * .78 - gap * (periodosGrafico.length - 1)) / periodosGrafico.length));
     codigos.forEach((codigo, i) => {
-      const centro = l + passo * (i + .5), largura = bw * d.periodos.length + gap * (d.periodos.length - 1);
+      const centro = top + passo * (i + .5), altura = bh * periodosGrafico.length + gap * (periodosGrafico.length - 1);
+      if (passo >= 12) texto(codigo, l - 12, centro, Math.min(17, passo * .7), "#334e68", 700, "right", 65);
+      if (i > 0) { c.strokeStyle = "#edf2f7"; c.beginPath(); c.moveTo(x + 12, top + passo * i); c.lineTo(x + w - 12, top + passo * i); c.stroke(); }
       mapas.forEach((m, j) => {
         const v = m.get(codigo); if (v == null || !Number.isFinite(v) || v < 0) return;
-        const bh = ph * v / max, bx = centro - largura / 2 + j * (bw + gap);
-        c.fillStyle = CORES[j]!; c.fillRect(bx, bottom - bh, bw, bh);
-        if (codigos.length <= 12) texto(numero(v), bx + bw/2, bottom - bh - 9, Math.min(13, passo / d.periodos.length * 1.15), "#334e68", 600, "center");
+        const bw = pw * v / max, yy = centro - altura / 2 + j * (bh + gap);
+        c.fillStyle = CORES[j]!; c.fillRect(l, yy, bw, bh);
+        if (bh >= 9) texto(numero(v), l + bw + 5, yy + bh / 2, Math.min(14, bh * .9), "#334e68", 600, "left", Math.max(1, l + pw - (l + bw + 5)));
       });
-      if (codigos.length <= 22 || i % Math.ceil(codigos.length / 22) === 0) texto(codigo, centro, bottom + 17, 13, "#475569", 600, "center", passo - 2);
     });
     if (meta != null) {
-      const yy = bottom - ph * meta / max;
-      c.save(); c.strokeStyle = "#dc2626"; c.lineWidth = 2; c.setLineDash([7, 5]); c.beginPath(); c.moveTo(l, yy); c.lineTo(l + pw, yy); c.stroke(); c.restore();
-      texto(`Meta ${numero(meta)} L/t`, l + pw - 3, yy - 10, 13, "#b91c1c", 700, "right");
+      const xx = l + pw * meta / max;
+      c.save(); c.strokeStyle = "#dc2626"; c.lineWidth = 2; c.setLineDash([6, 4]); c.beginPath(); c.moveTo(xx, top); c.lineTo(xx, bottom); c.stroke(); c.restore();
+      texto(`Meta ${numero(meta)} L/t`, xx, top - 12, 14, "#b91c1c", 700, "center");
     }
   }
   grafico(32, 300, 760, 390, "Consumo por tonelada (L/t)", "tonelada", d.meta);
