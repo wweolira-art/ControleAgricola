@@ -255,7 +255,7 @@ function ComparativoChart({ data }: { data: ConsumoOleoHidraulicoData }) {
 
   if (!equipamentos.length) return <p className="lead">Sem comparativo de safras no período.</p>;
   return (
-    <>
+    <section data-presentation-whole data-presentation-visual="Comparativo safra — Consumo de óleo hidráulico">
       <OleoCopyable className="oleo-hid-chart oleo-hid-chart-wide" title="CONSUMO ÓLEO HIDRAULICO LT - COLHEDORAS">
         <h4>CONSUMO ÓLEO HIDRAULICO LT - COLHEDORAS</h4>
         <p>Comparativo safra — setembro a agosto</p>
@@ -274,7 +274,7 @@ function ComparativoChart({ data }: { data: ConsumoOleoHidraulicoData }) {
           </p>
         ))}
       </OleoCopyable>
-    </>
+    </section>
   );
 }
 
