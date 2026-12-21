@@ -534,7 +534,7 @@ export function IndicadoresLubrificacao() {
   const [inicioEdicao, setInicioEdicao] = useState(inicioMesAtual);
   const [fimEdicao, setFimEdicao] = useState(hoje);
   const [view, setView] = useState<LubView>("acompanhamento");
-  const [equipamentoFiltro, setEquipamentoFiltro] = useState("");
+  const [equipamentoFiltro, setEquipamentoFiltro] = useState<number[] | null>(null);
   const [data, setData] = useState<LubrificacaoDashboardData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -562,8 +562,9 @@ export function IndicadoresLubrificacao() {
   useReportAutoRefresh(load);
 
   const filtrada = useMemo(() => {
-    if (!data || !equipamentoFiltro) return data;
-    const corresponde = (row: {codEquipamento: number}) => String(row.codEquipamento) === equipamentoFiltro;
+    if (!data || equipamentoFiltro === null) return data;
+    const selecionados = new Set(equipamentoFiltro);
+    const corresponde = (row: {codEquipamento: number}) => selecionados.has(row.codEquipamento);
     const vencimentos = data.vencimentos.filter(corresponde);
     return {...data, frota:data.frota.filter(corresponde), eventos:data.eventos.filter(corresponde),
       pontos:data.pontos.filter(corresponde), horas:data.horas.filter(corresponde),
@@ -819,20 +820,6 @@ export function IndicadoresLubrificacao() {
         </button>
       </nav>
 
-      <label className="lub-equip-filter no-print">
-        Equipamento
-        <select value={equipamentoFiltro} onChange={event => {
-          setEquipamentoFiltro(event.target.value); setPontoTip(null); setEquipTip(null);
-        }}>
-          <option value="">Todos os equipamentos</option>
-          {(data?.frota ?? []).slice().sort((a,b) => a.codEquipamento-b.codEquipamento).map(eq => (
-            <option key={eq.codEquipamento} value={eq.codEquipamento}>
-              {eq.codEquipamento}{eq.descricao ? ` — ${eq.descricao}` : ""}
-            </option>
-          ))}
-        </select>
-      </label>
-
       <div className="lub-dashboard" data-presentation-whole
         data-presentation-visual={view === "vencimentos" ? "Controle de lubrificação — Vencimentos" : "Controle de lubrificação — Acompanhamento"}
         data-lubrificacao-dashboard>
@@ -906,6 +893,39 @@ export function IndicadoresLubrificacao() {
             ) : null}
           </div>
         </header>
+        <div className="lub-equip-filter no-print">
+          <input type="hidden" data-lub-equipment-control aria-label="Equipamentos de lubrificação"
+            value={JSON.stringify(equipamentoFiltro)} onInput={event => {
+              try {
+                const valor: unknown = JSON.parse(event.currentTarget.value);
+                if (valor === null || (Array.isArray(valor) && valor.every(n => Number.isInteger(n)))) {
+                  setEquipamentoFiltro(valor); setPontoTip(null); setEquipTip(null);
+                }
+              } catch { /* Ignora seleção inválida. */ }
+            }} />
+          <details>
+            <summary>Equipamentos · {equipamentoFiltro === null ? "Todos" : `${equipamentoFiltro.length} selecionado(s)`}</summary>
+            <div className="lub-equip-options">
+              <div className="lub-equip-actions">
+                <button type="button" onClick={() => {setEquipamentoFiltro(null);setPontoTip(null);setEquipTip(null);}}>Todos</button>
+                <button type="button" onClick={() => {setEquipamentoFiltro([]);setPontoTip(null);setEquipTip(null);}}>Limpar</button>
+              </div>
+              {(data?.frota ?? []).slice().sort((a,b) => a.codEquipamento-b.codEquipamento).map(eq => (
+                <label key={eq.codEquipamento}>
+                  <input type="checkbox" checked={equipamentoFiltro === null || equipamentoFiltro.includes(eq.codEquipamento)}
+                    onChange={() => {
+                      setEquipamentoFiltro(anterior => {
+                        const atuais = anterior ?? (data?.frota ?? []).map(item => item.codEquipamento);
+                        return atuais.includes(eq.codEquipamento) ? atuais.filter(c => c !== eq.codEquipamento) : [...atuais, eq.codEquipamento];
+                      });
+                      setPontoTip(null);setEquipTip(null);
+                    }} />
+                  {eq.codEquipamento}{eq.descricao ? ` — ${eq.descricao}` : ""}
+                </label>
+              ))}
+            </div>
+          </details>
+        </div>
         {view === "vencimentos" ? (
           <VencimentosTable
             itens={filtrada?.vencimentos ?? []}

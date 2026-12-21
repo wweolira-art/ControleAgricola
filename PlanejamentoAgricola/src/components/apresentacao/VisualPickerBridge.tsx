@@ -31,14 +31,14 @@ function catalogar() {
 }
 function controlesAtuais() {
   const main=document.querySelector(".main");
-  return [...(main?.querySelectorAll<HTMLInputElement|HTMLSelectElement>("input[type=date],select")??[])]
-    .filter(el=>el.getBoundingClientRect().width>0 && !el.closest("[data-picker-ui], .consumo-comparar-filtros, [data-manutencao-filtro]"))
+  return [...(main?.querySelectorAll<HTMLInputElement|HTMLSelectElement>("input[type=date],select,[data-lub-equipment-control]")??[])]
+    .filter(el=>(el.hasAttribute("data-lub-equipment-control") || el.getBoundingClientRect().width>0) && !el.closest("[data-picker-ui], .consumo-comparar-filtros, [data-manutencao-filtro]"))
     .slice(0,30).map((el,indice)=>{
       const label=el.labels?.[0]?.cloneNode(true) as HTMLElement|undefined;
       label?.querySelectorAll("input,select,button").forEach(n=>n.remove());
       const nome=label?.textContent?.replace(/\s+/g," ").trim()||el.getAttribute("aria-label")||"Filtro";
       const valor=el instanceof HTMLSelectElement ? el.selectedOptions[0]?.textContent?.trim()??el.value : el.value;
-      const controle:ControleVisual={tipo:el instanceof HTMLSelectElement?"select":"date",nome,valor:el.value,indice};
+      const controle:ControleVisual={tipo:el instanceof HTMLSelectElement || el.hasAttribute("data-lub-equipment-control")?"select":"date",nome,valor:el.value,indice};
       return {el,controle,texto:nome+": "+valor};
     });
 }
