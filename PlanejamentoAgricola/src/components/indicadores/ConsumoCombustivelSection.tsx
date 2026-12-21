@@ -17,7 +17,6 @@ import { CopyVisualButton, CopyableKpis } from "../CopyVisualButton";
 import { QualidadeEquipamentoFilter } from "./QualidadeEquipamentoFilter";
 import { MapaConsumoCombustivel } from "./MapaConsumoCombustivel";
 import { RelatorioAnaliticoCombustivel } from "./RelatorioAnaliticoCombustivel";
-import { safraPeriodo } from "../../lib/gestao-desempenho-slides";
 
 ChartJS.register(
   CategoryScale,
@@ -58,14 +57,6 @@ function fmt0(n: number | null | undefined) {
 function formatarDataConsumo(iso: string) {
   const partes = iso.split("-");
   return partes.length === 3 ? partes.reverse().join("/") : iso;
-}
-
-function periodoAnterior(inicio: string, fim: string) {
-  const dia = 86400000;
-  const a = Date.parse(inicio + "T00:00:00Z"), b = Date.parse(fim + "T00:00:00Z");
-  if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) return { inicio: "", fim: "" };
-  const iso = (n: number) => new Date(n).toISOString().slice(0, 10);
-  return { inicio: iso(a - (b - a + dia)), fim: iso(a - dia) };
 }
 
 function fmtMeta(n: number) {
@@ -185,7 +176,6 @@ function ConsumoGrupo({
   dias,
   comparacao,
   periodoBase,
-  mes,
 }: {
   title: string;
   kind: GrupoKind;
@@ -193,7 +183,6 @@ function ConsumoGrupo({
   totais: IndicadoresProducaoLinha | null;
   dias: number;
   periodoBase: { inicio: string; fim: string };
-  mes?: { linhas: IndicadoresProducaoLinha[]; totais: IndicadoresProducaoLinha | null; inicio: string; fim: string; dias: number };
   comparacao?: { linhas: IndicadoresProducaoLinha[]; totais: IndicadoresProducaoLinha | null; inicio: string; fim: string; dias: number };
 }) {
   const painelColhedorasRef = useRef<HTMLDivElement>(null);
@@ -241,11 +230,6 @@ function ConsumoGrupo({
       periodos: [
         { ...periodoBase, indicadores: [tonDia.valor, kind === "caminhao" ? totaisVisiveis?.kmRodados : totaisVisiveis?.hrsMotor, geral, totaisVisiveis?.rsTon],
           equipamentos: visiveis.map(r => ({ codigo: labelEquipamento(r), tonelada: r.ltTon, secundario: kind === "caminhao" ? r.kmLt : r.ltHr })) },
-        ...(mes ? [{ inicio: mes.inicio, fim: mes.fim, indicadores: (() => {
-          const linhas = mes.linhas.filter(r => !selected.size || selected.has(r.codEquipamento));
-          const total = selected.size ? totaisDasLinhas(kind, linhas) : mes.totais;
-          return [resumoTonMaquinaDia(kind, linhas, total, mes.dias).valor, kind === "caminhao" ? total?.kmRodados : total?.hrsMotor, total?.ltTon, total?.rsTon];
-        })(), equipamentos: mes.linhas.filter(r => !selected.size || selected.has(r.codEquipamento)).map(r => ({ codigo: labelEquipamento(r), tonelada: r.ltTon, secundario: kind === "caminhao" ? r.kmLt : r.ltHr })) }] : []),
         { inicio: comparacao.inicio, fim: comparacao.fim, indicadores: [tonDiaComparada?.valor, kind === "caminhao" ? totaisComparados?.kmRodados : totaisComparados?.hrsMotor, totaisComparados?.ltTon, totaisComparados?.rsTon],
           equipamentos: linhasComparadas.map(r => ({ codigo: labelEquipamento(r), tonelada: r.ltTon, secundario: kind === "caminhao" ? r.kmLt : r.ltHr })) },
       ],
@@ -269,7 +253,7 @@ function ConsumoGrupo({
           <GraficoConsumoColhedoras linhas={visiveis} unidade={kind === "caminhao" ? "km/L" : "L/h"} meta={meta} />
         </div>
         {comparacao && <section className="consumo-colhedoras-comparacao">
-          <h5>Período de comparação · {formatarDataConsumo(comparacao.inicio)} a {formatarDataConsumo(comparacao.fim)}</h5>
+          <h5>Mês até o fim da semana · {formatarDataConsumo(comparacao.inicio)} a {formatarDataConsumo(comparacao.fim)}</h5>
           <div className="consumo-colhedoras-kpis">
             {[
               ["Toneladas por máquina/dia", fmt2(tonDiaComparada?.valor)],
@@ -304,19 +288,17 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
   const [subAba, setSubAba] = useState<"painel" | "mapa" | "analitico">("painel");
   const [aberto, setAberto] = useState(false);
   const [semana, setSemana] = useState({ inicio: dataInicio, fim: dataFim });
-  const [periodo, setPeriodo] = useState(() => periodoAnterior(dataInicio, dataFim));
-  const [comparado, setComparado] = useState<{ data: IndicadoresColheitaProducaoData; inicio: string; fim: string; semanaData: IndicadoresColheitaProducaoData; semana: {inicio: string; fim: string}; mesData: IndicadoresColheitaProducaoData; mesInicio: string } | null>(null);
+  const [comparado, setComparado] = useState<{ semanaData: IndicadoresColheitaProducaoData; semana: {inicio: string; fim: string}; mesData: IndicadoresColheitaProducaoData; mesInicio: string } | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
   const requisicao = useRef(0);
   useEffect(() => {
     requisicao.current++;
-    setPeriodo(periodoAnterior(dataInicio, dataFim));
     setSemana({ inicio: dataInicio, fim: dataFim });
     setComparado(null); setCarregando(false); setErro("");
   }, [dataInicio, dataFim]);
   async function consultarComparacao() {
-    if (!semana.inicio || !semana.fim || semana.inicio > semana.fim || !periodo.inicio || !periodo.fim || periodo.inicio > periodo.fim) {
+    if (!semana.inicio || !semana.fim || semana.inicio > semana.fim) {
       setErro("Informe um período de comparação válido."); return;
     }
     const id = ++requisicao.current;
@@ -324,27 +306,22 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
     try {
       const mesInicio = semana.fim.slice(0, 7) + "-01";
       const consultar = (inicio: string, fim: string) => api.indicadoresColheitaProducao({ dataInicio: inicio, dataFim: fim, refDate: fim });
-      const [resultado, semanaData, mesData] = await Promise.all([
-        consultar(periodo.inicio, periodo.fim),
+      const [semanaData, mesData] = await Promise.all([
         data && semana.inicio === dataInicio && semana.fim === dataFim ? Promise.resolve(data) : consultar(semana.inicio, semana.fim),
         consultar(mesInicio, semana.fim),
       ]);
-      if (id === requisicao.current) setComparado({ data: resultado, ...periodo, semanaData, semana, mesData, mesInicio });
+      if (id === requisicao.current) setComparado({ semanaData, semana, mesData, mesInicio });
     } catch (e) {
       if (id === requisicao.current) setErro(e instanceof Error ? e.message : "Não foi possível consultar o período.");
     } finally { if (id === requisicao.current) setCarregando(false); }
   }
   const propsComparacao = (kind: GrupoKind) => comparado ? {
-    ...comparado.data.tabelas[kind], inicio: comparado.inicio, fim: comparado.fim,
-    dias: Math.max(1, comparado.data.filtros.dias || 1),
+    ...comparado.mesData.tabelas[kind], inicio: comparado.mesInicio, fim: comparado.semana.fim,
+    dias: Math.max(1, comparado.mesData.filtros.dias || 1),
   } : undefined;
   const base = comparado?.semanaData ?? data;
   const basePeriodo = comparado?.semana ?? { inicio: dataInicio, fim: dataFim };
   const diasBase = Math.max(1, base?.filtros.dias || dias);
-  const propsMes = (kind: GrupoKind) => comparado ? {
-    ...comparado.mesData.tabelas[kind], inicio: comparado.mesInicio, fim: comparado.semana.fim,
-    dias: Math.max(1, comparado.mesData.filtros.dias || 1),
-  } : undefined;
   return (
     <div className="consumo-dash">
       <nav className="consumo-subtabs no-print" aria-label="Visualizações de consumo de combustível">
@@ -364,11 +341,7 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
           <strong>Semana de referência</strong>
           <label>Início da semana <input type="date" value={semana.inicio} onChange={e => setSemana(p => ({ ...p, inicio: e.target.value }))} /></label>
           <label>Fim da semana <input type="date" value={semana.fim} onChange={e => setSemana(p => ({ ...p, fim: e.target.value }))} /></label>
-          <button type="button" className="btn" onClick={() => setPeriodo(periodoAnterior(semana.inicio, semana.fim))}>Período anterior</button>
-          <button type="button" className="btn" onClick={() => setPeriodo({ inicio: safraPeriodo(semana.fim).inicio, fim: semana.fim })}>Safra até o fim da semana</button>
-          <label>De <input type="date" value={periodo.inicio} onChange={e => setPeriodo(p => ({ ...p, inicio: e.target.value }))} /></label>
-          <label>Até <input type="date" value={periodo.fim} onChange={e => setPeriodo(p => ({ ...p, fim: e.target.value }))} /></label>
-          <button type="button" className="btn primary" disabled={carregando} onClick={() => void consultarComparacao()}>{carregando ? "Consultando…" : "Consultar comparação"}</button>
+          <button type="button" className="btn primary" disabled={carregando} onClick={() => void consultarComparacao()}>{carregando ? "Consultando…" : "Consultar semana e mês"}</button>
           {erro && <span role="alert">{erro}</span>}
         </div>}
       </section>}
@@ -380,7 +353,6 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
         totais={base.tabelas.colhedora.totais}
         dias={diasBase}
         periodoBase={basePeriodo}
-        mes={propsMes("colhedora")}
         comparacao={propsComparacao("colhedora")}
       />
       <ConsumoGrupo
@@ -390,7 +362,6 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
         totais={base.tabelas.trator.totais}
         dias={diasBase}
         periodoBase={basePeriodo}
-        mes={propsMes("trator")}
         comparacao={propsComparacao("trator")}
       />
       <ConsumoGrupo
@@ -400,7 +371,6 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
         totais={base.tabelas.caminhao.totais}
         dias={diasBase}
         periodoBase={basePeriodo}
-        mes={propsMes("caminhao")}
         comparacao={propsComparacao("caminhao")}
       />
       </>}
