@@ -334,7 +334,7 @@ function MensalChart({ data }: { data: ConsumoOleoHidraulicoData }) {
 
   if (!mensal.length) return <p className="lead">Sem toneladas de cana na safra.</p>;
   return (
-    <div className="oleo-hid-mensal">
+    <div className="oleo-hid-mensal" data-presentation-whole data-presentation-visual="Mensal L/t — Consumo de óleo hidráulico">
       <OleoCopyable className="oleo-hid-chart oleo-hid-chart-wide" title="CONSUMO ÓLEO HIDRAULICO L/ ton. COLHEDORAS">
         <h4>CONSUMO ÓLEO HIDRAULICO L/ ton. COLHEDORAS</h4>
         <p>Mensal{ safraAtual ? ` - ${safraAtual.label} (${periodoSafra(safraAtual)})` : ""} — somente remontas</p>

@@ -932,12 +932,12 @@ function composeConsumoCompleto(root: HTMLElement) {
       const r = el.getBoundingClientRect();
       return { x: (r.left - base.left) * scale, y: (r.top - base.top) * scale, w: r.width * scale, h: r.height * scale };
     };
-    for (const el of root.querySelectorAll(".consumo-colhedoras-kpi, .consumo-colhedoras-chart, .consumo-colhedoras-resumo, .consumo-colhedoras-progress, .consumo-colhedoras-progress i, .oleo-hid-kpi-copyable, .oleo-hid-chart, .oleo-hid-indices")) {
+    for (const el of root.querySelectorAll(".consumo-colhedoras-kpi, .consumo-colhedoras-chart, .consumo-colhedoras-resumo, .consumo-colhedoras-progress, .consumo-colhedoras-progress i, .oleo-hid-kpi-copyable, .oleo-hid-chart, .oleo-hid-indices, .oleo-hid-meta-box")) {
       const b = box(el); if (!b.w || !b.h) continue;
       const s = getComputedStyle(el);
       ctx.fillStyle = cssColor(s.backgroundColor, "#fff");
       ctx.fillRect(b.x, b.y, b.w, b.h);
-      if (el.matches(".consumo-colhedoras-kpi, .consumo-colhedoras-chart, .consumo-colhedoras-resumo, .oleo-hid-kpi-copyable, .oleo-hid-chart")) {
+      if (el.matches(".consumo-colhedoras-kpi, .consumo-colhedoras-chart, .consumo-colhedoras-resumo, .oleo-hid-kpi-copyable, .oleo-hid-chart, .oleo-hid-meta-box")) {
         ctx.strokeStyle = "#dce5ef"; ctx.strokeRect(b.x, b.y, b.w, b.h);
       }
     }
@@ -945,7 +945,7 @@ function composeConsumoCompleto(root: HTMLElement) {
       const b = box(canvas); if (b.w && b.h) ctx.drawImage(canvas, b.x, b.y, b.w, b.h);
     }
     const texts = root.querySelectorAll(".consumo-colhedoras-kpi strong, .consumo-colhedoras-kpi span, .consumo-colhedoras-kpi small, .consumo-colhedoras-chart h5, .consumo-colhedoras-legend span, .consumo-colhedoras-chart p, .consumo-colhedoras-resumo h5, .consumo-colhedoras-resumo strong, .consumo-colhedoras-resumo span, .consumo-colhedoras-resumo small, .consumo-colhedoras-comparacao > h5, .oleo-hid-kpi-copyable span, .oleo-hid-kpi-copyable strong, .oleo-hid-chart h4");
-    for (const el of [...texts, ...root.querySelectorAll(".oleo-hid-chart p, .oleo-hid-indices strong, .oleo-hid-indices p")]) {
+    for (const el of [...texts, ...root.querySelectorAll(".oleo-hid-chart p, .oleo-hid-indices strong, .oleo-hid-indices p, .oleo-hid-meta-box strong, .oleo-hid-meta-box li")]) {
       const b = box(el), value = compactText(el.textContent || "");
       if (!b.w || !b.h || !value) continue;
       const s = getComputedStyle(el);
