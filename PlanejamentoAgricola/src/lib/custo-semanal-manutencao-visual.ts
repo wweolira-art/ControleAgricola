@@ -1,5 +1,5 @@
 import type {GestaoManutencaoData} from "../api";
-export type DadosCustoSemanal={inicio:string;fim:string;mesInicio:string;semana:GestaoManutencaoData["custo"];mes:GestaoManutencaoData["custo"]};
+export type DadosCustoSemanal={inicio:string;fim:string;acumuladoInicio:string;semana:GestaoManutencaoData["custo"];acumulado:GestaoManutencaoData["custo"]};
 export function renderizarCustoSemanal(d:DadosCustoSemanal) {
   const canvas=document.createElement("canvas");canvas.width=1600;canvas.height=820;
   const c=canvas.getContext("2d");if(!c) throw new Error("Não foi possível preparar o comparativo.");
@@ -12,7 +12,6 @@ export function renderizarCustoSemanal(d:DadosCustoSemanal) {
   const money=(v:number)=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
   const pct=(v:number)=>v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})+"%";
   ret(0,0,1600,820,"#fff");
-  const mesNome=new Date(d.fim+"T12:00:00Z").toLocaleDateString("pt-BR",{month:"long",timeZone:"UTC"});
   const painel=(x:number,titulo:string,custo:GestaoManutencaoData["custo"])=>{
     const w=782;ret(x,6,w,806,"#a9bfd2");ret(x+1,7,w-2,804,"#fff");ret(x+1,7,w-2,60,blue);
     txt(titulo,x+14,37,w-28,26,"#fff",true);
@@ -47,6 +46,6 @@ export function renderizarCustoSemanal(d:DadosCustoSemanal) {
     }
   };
   painel(4,"Resultado da Semana",d.semana);
-  painel(814,`Acumulado do Mês (${mesNome})`,d.mes);
+  painel(814,"Acumulado da Safra",d.acumulado);
   return canvas;
 }

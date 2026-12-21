@@ -20,15 +20,16 @@ export function CustoSemanalManutencaoVisual({dataFim,filtros}:{dataFim:string;f
   const consultar=useCallback(async (alvo:{inicio:string;fim:string},salvos?:Filtros)=>{
     const duracao=Date.parse(alvo.fim)-Date.parse(alvo.inicio);
     if(!Number.isFinite(duracao)||duracao<0||duracao>6*86400000) throw new Error("Informe uma semana de até sete dias.");
-    const id=++requisicao.current,mesInicio=alvo.fim.slice(0,7)+"-01";
+    const ano=Number(alvo.fim.slice(0,4)),mes=Number(alvo.fim.slice(5,7));
+    const id=++requisicao.current,acumuladoInicio=`${mes>=9?ano:ano-1}-09-01`;
     setLoading(true);setErro("");setDados(null);
     try {
       const base={...(salvos??estaveis),modo:"custo" as const};
-      const [semana,mes]=await Promise.all([
+      const [semana,acumulado]=await Promise.all([
         api.indicadoresGestaoManutencao({...base,dataInicio:alvo.inicio,dataFim:alvo.fim}),
-        api.indicadoresGestaoManutencao({...base,dataInicio:mesInicio,dataFim:alvo.fim}),
+        api.indicadoresGestaoManutencao({...base,dataInicio:acumuladoInicio,dataFim:alvo.fim}),
       ]);
-      if(id===requisicao.current) {setPeriodo(alvo);setDados({...alvo,mesInicio,semana:semana.custo,mes:mes.custo});}
+      if(id===requisicao.current) {setPeriodo(alvo);setDados({...alvo,acumuladoInicio,semana:semana.custo,acumulado:acumulado.custo});}
     } catch(e) {
       if(id===requisicao.current) setErro(e instanceof Error?e.message:"Falha ao consultar custos.");
       throw e;
@@ -55,9 +56,9 @@ export function CustoSemanalManutencaoVisual({dataFim,filtros}:{dataFim:string;f
     requisicao.current++;setLoading(false);setDados(null);setErro("");setPeriodo(p=>({...p,[campo]:valor}));
   };
   const contexto=dados?JSON.stringify({tipo:"custo-semanal",inicio:dados.inicio,fim:dados.fim,filtros:estaveis} satisfies Contexto):undefined;
-  return <section className="panel" data-presentation-whole data-presentation-visual={dados?"Relatório de Custo — Semana e Mês":undefined}
+  return <section className="panel" data-presentation-whole data-presentation-visual={dados?"Relatório de Custo — Semana e Acumulado":undefined}
     data-custo-semanal={dados?true:undefined} data-presentation-contexto={contexto}
-    data-presentation-filters={dados?JSON.stringify([`Semana: ${dados.inicio} a ${dados.fim}`,`Mês: ${dados.mesInicio} a ${dados.fim}`]):undefined}>
+    data-presentation-filters={dados?JSON.stringify([`Semana: ${dados.inicio} a ${dados.fim}`,`Acumulado da safra: ${dados.acumuladoInicio} a ${dados.fim}`]):undefined}>
     <div className="no-print" data-custo-semanal-filtro style={{display:"flex",flexWrap:"wrap",gap:12,alignItems:"end"}}>
       <strong>Resultado da semana</strong>
       <label>Início da semana <input type="date" value={periodo.inicio} onChange={e=>alterar("inicio",e.target.value)}/></label>
