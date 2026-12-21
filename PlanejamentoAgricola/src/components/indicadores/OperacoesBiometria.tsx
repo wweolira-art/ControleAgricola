@@ -199,10 +199,10 @@ export function OperacoesBiometria(props:React.PropsWithChildren<Props>) {
     {props.children}
     {lotes.size > 0 && <section className="bio-operacoes">
     <h3>Água, solo e manejo</h3>
-    <PainelIrrigacao {...props} hoje={hoje} lotes={lotes} chuva={chuva} inicioChuva={inicioChuva} fimChuva={fimChuva} onArea={setAreaAplicada} />
-    <ChuvaBiometria resumo={resumo} aviso={chuva.aviso} onModo={setModoChuva} />
     <InsumosBiometria itens={aplicacoes} aviso={produtos.aviso}
       fazenda={r => lotes.get(chave(r))?.fazendaLabel ?? String(r.FAZENDA)} />
+    <PainelIrrigacao {...props} hoje={hoje} lotes={lotes} chuva={chuva} inicioChuva={inicioChuva} fimChuva={fimChuva} onArea={setAreaAplicada} />
+    <ChuvaBiometria resumo={resumo} aviso={chuva.aviso} onModo={setModoChuva} />
     </section>}
   </>;
 }
