@@ -186,16 +186,13 @@ export async function renderizarSlide(slide:SlidePersonalizado):Promise<HTMLCanv
   if(!ctx) throw new Error("Canvas indisponível.");
   if(slide.tipo) {await renderizarAbertura(ctx,slide);return canvas;}
   ctx.fillStyle="#fff";ctx.fillRect(0,0,1600,900);
-  const mostrarTitulo=!!slide.titulo.trim() && !/^Slide \d+$/.test(slide.titulo.trim());
-  if(mostrarTitulo) {
-    ctx.fillStyle="#12385a";ctx.fillRect(0,0,1600,82);
-    ctx.fillStyle="#fff";ctx.font="bold 34px Arial";ctx.textBaseline="middle";
-    ctx.fillText(slide.titulo,32,42,1500);
-  }
+  ctx.fillStyle="#12385a";ctx.fillRect(0,0,1600,82);
+  ctx.fillStyle="#fff";ctx.font="bold 34px Arial";ctx.textBaseline="middle";
+  ctx.fillText(slide.titulo.trim()||"Apresentação",32,42,1500);
   const total=slide.visuais.length, colunas=total<=1?1:total<=4?2:Math.ceil(Math.sqrt(total));
   const linhas=Math.max(1,Math.ceil(total/colunas)), gap=20, margem=26;
   const largura=(1600-2*margem-gap*(colunas-1))/colunas;
-  const inicioY=mostrarTitulo?100:26;
+  const inicioY=100;
   const altura=(880-inicioY-gap*(linhas-1))/linhas;
   const imagens=await Promise.all(slide.visuais.map(v=>imagem(v.imagem)));
   slide.visuais.forEach((v,i)=>{
