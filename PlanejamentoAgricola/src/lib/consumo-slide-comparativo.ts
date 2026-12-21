@@ -1,6 +1,6 @@
 type Equipamento = { codigo: string; tonelada: number | null; secundario: number | null };
 type Periodo = { inicio: string; fim: string; indicadores: Array<number | null | undefined>; equipamentos: Equipamento[] };
-type Dados = { titulo: string; meta: number; unidadeSecundaria: string; periodos: Periodo[] };
+type Dados = { titulo: string; meta: number; metaHora?: number; unidadeSecundaria: string; periodos: Periodo[] };
 
 const CORES = ["#2563eb", "#0f9c83", "#7c55bb"];
 const numero = (v: number | null | undefined, casas = 2) => v == null || !Number.isFinite(v) ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
@@ -76,11 +76,11 @@ export function renderizarConsumoComparativo(json: string): HTMLCanvasElement {
     if (meta != null) {
       const xx = l + pw * meta / max;
       c.save(); c.strokeStyle = "#dc2626"; c.lineWidth = 2; c.setLineDash([6, 4]); c.beginPath(); c.moveTo(xx, top); c.lineTo(xx, bottom); c.stroke(); c.restore();
-      texto(`Meta ${numero(meta)} L/t`, xx, top - 12, 14, "#b91c1c", 700, "center");
+      texto(`Meta ${numero(meta)} ${campo === "tonelada" ? "L/t" : "L/h"}`, xx, top - 12, 14, "#b91c1c", 700, "center");
     }
   }
   grafico(32, 300, 760, 390, "Consumo por tonelada (L/t)", "tonelada", d.meta);
-  grafico(808, 300, 760, 390, d.unidadeSecundaria === "km/L" ? "Rendimento (km/L)" : "Consumo por hora (L/h)", "secundario");
+  grafico(808, 300, 760, 390, d.unidadeSecundaria === "km/L" ? "Rendimento (km/L)" : "Consumo por hora (L/h)", "secundario", d.unidadeSecundaria === "L/h" ? d.metaHora : undefined);
   caixa(32, 710, 1536, 112, "#fff");
   texto("Equipamentos dentro da meta de L/t", 48, 731, 18, "#17324e", 700);
   periodos.forEach((p, i) => {

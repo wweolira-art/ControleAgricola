@@ -17,6 +17,7 @@ import { CopyVisualButton, CopyableKpis } from "../CopyVisualButton";
 import { QualidadeEquipamentoFilter } from "./QualidadeEquipamentoFilter";
 import { MapaConsumoCombustivel } from "./MapaConsumoCombustivel";
 import { RelatorioAnaliticoCombustivel } from "./RelatorioAnaliticoCombustivel";
+import { readMetaCtt } from "../../lib/metas-locais";
 
 ChartJS.register(
   CategoryScale,
@@ -94,19 +95,20 @@ function resumoTonMaquinaDia(
   };
 }
 
-function GraficoConsumoColhedoras({ linhas, unidade, meta }: { linhas: IndicadoresProducaoLinha[]; unidade: "L/t" | "L/h" | "km/L"; meta: number }) {
+function GraficoConsumoColhedoras({ linhas, unidade, meta, metaHora }: { linhas: IndicadoresProducaoLinha[]; unidade: "L/t" | "L/h" | "km/L"; meta: number; metaHora?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (!ref.current || !linhas.length) return;
     const porTon = unidade === "L/t";
+    const metaLinha = porTon ? meta : unidade === "L/h" ? metaHora : undefined;
     const valores = linhas.map(r => porTon ? r.ltTon : unidade === "km/L" ? r.kmLt : r.ltHr);
     const chart = new ChartJS(ref.current, {
       type: "bar",
       data: { labels: linhas.map(labelEquipamento), datasets: [
         { type: "bar", label: unidade, data: valores, borderRadius: 4, maxBarThickness: 42,
           backgroundColor: valores.map(v => porTon ? (v != null && v <= meta ? COR_VERDE : COR_LARANJA) : COR_AZUL) },
-        ...(porTon ? [{ type: "line" as const, label: `Meta: ${fmt2(meta)} L/t`,
-          data: linhas.map(() => meta), borderColor: COR_VERMELHA, borderDash: [5, 4],
+        ...(metaLinha != null ? [{ type: "line" as const, label: `Meta: ${fmt2(metaLinha)} ${unidade}`,
+          data: linhas.map(() => metaLinha), borderColor: COR_VERMELHA, borderDash: [5, 4],
           borderWidth: 2, pointRadius: 0, datalabels: { display: false } }] : []),
       ] },
       options: {
@@ -126,11 +128,12 @@ function GraficoConsumoColhedoras({ linhas, unidade, meta }: { linhas: Indicador
       },
     });
     return () => chart.destroy();
-  }, [linhas, unidade, meta]);
+  }, [linhas, unidade, meta, metaHora]);
   return <article className="consumo-colhedoras-chart">
     <h5>{unidade === "km/L" ? "Rendimento" : `Consumo por ${unidade === "L/t" ? "tonelada" : "hora"}`} ({unidade})</h5>
     {linhas.length ? <div className="consumo-colhedoras-scroll"><div className="consumo-colhedoras-plot" style={{ minWidth: Math.max(220, linhas.length * 48) }}><canvas ref={ref} /></div></div> : <p>Sem equipamentos no período.</p>}
     {unidade === "L/t" && <div className="consumo-colhedoras-legend"><span>● Dentro da meta</span><span>● Acima da meta</span><span>┄ Meta {fmt2(meta)} L/t</span></div>}
+    {unidade === "L/h" && metaHora != null && <div className="consumo-colhedoras-legend"><span className="consumo-meta-hora">┄ Meta {fmt2(metaHora)} L/h</span></div>}
   </article>;
 }
 
@@ -214,6 +217,7 @@ function ConsumoGrupo({
   const tonDiaComparada = comparacao ? resumoTonMaquinaDia(kind, linhasComparadas, totaisComparados, comparacao.dias) : null;
   {
     const meta = kind === "colhedora" ? META.colhedoraLtTon : kind === "trator" ? META.tratorLtTon : META.caminhaoLtTon;
+    const metaHora = kind === "caminhao" ? undefined : readMetaCtt(kind, "dieselHr", kind === "colhedora" ? 35 : META.tratorLtHr);
     const avaliadas = visiveis.filter(r => r.ltTon != null && Number.isFinite(r.ltTon) && r.ltTon >= 0);
     const dentro = avaliadas.filter(r => r.ltTon! <= meta).length;
     const percentual = avaliadas.length ? dentro / avaliadas.length * 100 : null;
@@ -226,7 +230,7 @@ function ConsumoGrupo({
       { nome: "Custo por tonelada", valor: fmt2(totaisVisiveis?.rsTon), detalhe: "R$/t", icone: "M12 2v20M17 6H9a4 4 0 0 0 0 8h6a3 3 0 0 1 0 6H6" },
     ];
     const dadosExportacao = comparacao ? {
-      titulo: title, meta, unidadeSecundaria: kind === "caminhao" ? "km/L" : "L/h",
+      titulo: title, meta, metaHora, unidadeSecundaria: kind === "caminhao" ? "km/L" : "L/h",
       periodos: [
         { ...periodoBase, indicadores: [tonDia.valor, kind === "caminhao" ? totaisVisiveis?.kmRodados : totaisVisiveis?.hrsMotor, geral, totaisVisiveis?.rsTon],
           equipamentos: visiveis.map(r => ({ codigo: labelEquipamento(r), tonelada: r.ltTon, secundario: kind === "caminhao" ? r.kmLt : r.ltHr })) },
@@ -250,7 +254,7 @@ function ConsumoGrupo({
         </CopyableKpis>
         <div className="consumo-colhedoras-charts">
           <GraficoConsumoColhedoras linhas={visiveis} unidade="L/t" meta={meta} />
-          <GraficoConsumoColhedoras linhas={visiveis} unidade={kind === "caminhao" ? "km/L" : "L/h"} meta={meta} />
+          <GraficoConsumoColhedoras linhas={visiveis} unidade={kind === "caminhao" ? "km/L" : "L/h"} meta={meta} metaHora={metaHora} />
         </div>
         {comparacao && <section className="consumo-colhedoras-comparacao">
           <h5>Mês até o fim da semana · {formatarDataConsumo(comparacao.inicio)} a {formatarDataConsumo(comparacao.fim)}</h5>
@@ -264,7 +268,7 @@ function ConsumoGrupo({
           </div>
           <div className="consumo-colhedoras-charts">
             <GraficoConsumoColhedoras linhas={linhasComparadas} unidade="L/t" meta={meta} />
-            <GraficoConsumoColhedoras linhas={linhasComparadas} unidade={kind === "caminhao" ? "km/L" : "L/h"} meta={meta} />
+            <GraficoConsumoColhedoras linhas={linhasComparadas} unidade={kind === "caminhao" ? "km/L" : "L/h"} meta={meta} metaHora={metaHora} />
           </div>
         </section>}
         <section className="consumo-colhedoras-resumo">

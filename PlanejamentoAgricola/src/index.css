@@ -11533,6 +11533,7 @@ html[data-theme="dark"] .consumo-analitico table.data tfoot :is(th, td) { backgr
 .consumo-colhedoras-legend span:nth-child(1), .consumo-colhedoras-resumo .is-good { color: #15803d; }
 .consumo-colhedoras-legend span:nth-child(2) { color: #b45309; }
 .consumo-colhedoras-legend span:nth-child(3), .consumo-colhedoras-resumo .is-bad { color: #b91c1c; }
+.consumo-colhedoras-legend .consumo-meta-hora:nth-child(1) { color: #b91c1c; }
 .consumo-colhedoras-resumo-grid > div { display: grid; gap: 5px; align-content: start; }
 .consumo-colhedoras-progress { height: 7px; border-radius: 9px; overflow: hidden; background: #e2e8f0; }
 .consumo-colhedoras-progress i { display: block; height: 100%; background: #22c55e; border-radius: inherit; }
