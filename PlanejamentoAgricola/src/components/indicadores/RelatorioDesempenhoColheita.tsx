@@ -505,6 +505,7 @@ export function RelatorioDesempenhoColheita({
   disponibilidade,
   safraLabel,
   motivos,
+  entradaLocal,
 }: {
   data: IndicadoresColheitaProducaoData | null;
   dataInicio?: string | null;
@@ -514,6 +515,7 @@ export function RelatorioDesempenhoColheita({
   disponibilidade?: ComparativoDisponibilidadeMensal | null;
   safraLabel?: string | null;
   motivos?: ReactNode;
+  entradaLocal?: ReactNode;
 }) {
   const periodoInicio = dataInicio || data?.filtros.dataInicio;
   const periodoFim = dataFim || data?.filtros.dataFim;
@@ -732,7 +734,7 @@ export function RelatorioDesempenhoColheita({
       ) : view === "disponibilidade" ? (
         <ComparativoDisponibilidadeMensalChart data={disponibilidade ?? null} safraLabel={safraLabel} />
       ) : !data ? (
-        <p className="lead">
+        view === "producao" && entradaLocal ? entradaLocal : <p className="lead">
           {view === "horas"
             ? "Consulte o período para ver as horas trabalhadas e paradas."
             : view === "ctt"

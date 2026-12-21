@@ -3593,13 +3593,14 @@ export const api = {
     send<{ id: number }>("/api/producao-operador/faixas-preco", "POST", body),
   excluirProducaoFaixaPreco: (id: number) =>
     send<{ ok: boolean }>(`/api/producao-operador/faixas-preco/${id}`, "DELETE"),
-  colheitaEntradaMaquina: (params: { dataInicio?: string; dataFim?: string; busca?: string; maquina?: string; somenteColhedeiras?: boolean }) => {
+  colheitaEntradaMaquina: (params: { dataInicio?: string; dataFim?: string; busca?: string; maquina?: string; somenteColhedeiras?: boolean; somenteLocal?: boolean }) => {
     const q = new URLSearchParams();
     if (params.dataInicio) q.set("dataInicio", params.dataInicio);
     if (params.dataFim) q.set("dataFim", params.dataFim);
     if (params.busca) q.set("busca", params.busca);
     if (params.maquina) q.set("maquina", params.maquina);
     if (params.somenteColhedeiras) q.set("somenteColhedeiras", "1");
+    if (params.somenteLocal) q.set("somenteLocal", "1");
     return get<{ resumo: ColheitaListResumo; dados: ColheitaMaquinaRow[]; aviso?: string | null }>(`/api/entrada-cana-maquina?${q}`);
   },
   corrigirEquipamentoEntradaMaquina: (body: { chaves: string[]; codEquipamento: number }) =>

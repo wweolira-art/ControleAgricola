@@ -6,6 +6,7 @@ import {
   type IndicadoresColheitaProducaoData,
   type IndicadoresColheitaQualidadeData,
   type RelatorioDiarioProducaoData,
+  type ColheitaMaquinaRow,
 } from "../../api";
 import { useApp } from "../../store";
 import { safraDefaultRange } from "../colheita/colheita-utils";
@@ -22,6 +23,7 @@ import type { ComparativoDisponibilidadeMensal } from "../../lib/comparativo-dis
 import { ParadasColheitaSection } from "./ParadasColheitaSection";
 import { ColheitaPowerPointSection } from "./ColheitaPowerPointSection";
 import { DashboardCtt } from "./DashboardCtt";
+import { EntradaCanaLocal } from "./EntradaCanaLocal";
 
 type ColheitaSubAba =
   | "dashboard-ctt"
@@ -125,6 +127,9 @@ export function IndicadoresColheitaProducao({
   const [revisaoQualidade,setRevisaoQualidade]=useState(0);
   const [relatorioDiarioData, setRelatorioDiarioData] = useState<RelatorioDiarioProducaoData | null>(null);
   const [producaoData, setProducaoData] = useState<IndicadoresColheitaProducaoData | null>(null);
+  const [entradaLocal, setEntradaLocal] = useState<{ rows: ColheitaMaquinaRow[]; inicio: string; fim: string } | null>(null);
+  const [completandoEntrada, setCompletandoEntrada] = useState(false);
+  const desempenhoReqRef = useRef(0);
   const [horasData, setHorasData] = useState<IndicadoresColheitaProducaoData | null>(null);
   const [cttData, setCttData] = useState<IndicadoresColheitaProducaoData | null>(null);
   const [desempenhoView, setDesempenhoView] = useState<DesempenhoView>(initialDesempenhoView ?? (initialSubAba ? "producao" : "motivos"));
@@ -169,6 +174,9 @@ export function IndicadoresColheitaProducao({
 
   const navigateSubAba = useCallback(
     (next: ColheitaSubAba) => {
+      desempenhoReqRef.current++;
+      setLoadingDesempenho(false);
+      setCompletandoEntrada(false);
       setSubAba(next);
       const nextView = next === "desempenho-producao" ? desempenhoView : null;
       onSubNavigate?.(nextView ? [(SUB_ABA_PATHS[next] ?? "frota-e-disponibilidade"), DESEMPENHO_VIEW_PATHS[nextView]] : [(SUB_ABA_PATHS[next] ?? "frota-e-disponibilidade")]);
@@ -178,6 +186,9 @@ export function IndicadoresColheitaProducao({
 
   const navigateDesempenhoView = useCallback(
     (next: DesempenhoView) => {
+      desempenhoReqRef.current++;
+      setLoadingDesempenho(false);
+      setCompletandoEntrada(false);
       setDesempenhoView(next);
       onSubNavigate?.([(SUB_ABA_PATHS["desempenho-producao"] ?? "desempenho-e-producao"), DESEMPENHO_VIEW_PATHS[next]]);
     },
@@ -314,14 +325,28 @@ export function IndicadoresColheitaProducao({
 
   const loadDesempenho = useCallback(async (vista: DesempenhoView) => {
     if (vista === "periodos-equipamento" || vista === "motivos") return;
+    const req = ++desempenhoReqRef.current;
+    let exibiuLocal = false;
     try {
       setLoadingDesempenho(true);
       setErrPeriod(null);
+      if (vista === "producao") {
+        setProducaoData(null);
+        setEntradaLocal(null);
+        setCompletandoEntrada(false);
+        const local = await api.colheitaEntradaMaquina({ dataInicio, dataFim, somenteLocal: true });
+        if (req !== desempenhoReqRef.current) return;
+        setEntradaLocal({ rows: local.dados, inicio: dataInicio, fim: dataFim });
+        exibiuLocal = true;
+        setLoadingDesempenho(false);
+        setCompletandoEntrada(true);
+      }
       if (vista === "disponibilidade") {
         const result = await api.indicadoresDisponibilidadeComparativoMensal({
           safraCode: safra?.code,
           dataFim,
         });
+        if (req !== desempenhoReqRef.current) return;
         setDispCompData(result);
         return;
       }
@@ -331,18 +356,25 @@ export function IndicadoresColheitaProducao({
         refDate: dataFim,
         modo: vista === "horas" ? "horas" : vista === "ctt" ? "ctt" : "entrada",
       });
+      if (req !== desempenhoReqRef.current) return;
       if (vista === "horas") setHorasData(result);
       else if (vista === "ctt") setCttData(result);
       else setProducaoData(result);
     } catch (e) {
+      if (req !== desempenhoReqRef.current) return;
       const message = e instanceof Error ? e.message : String(e);
-      if (/failed to fetch|network|proxy|ECONNREFUSED|ECONNRESET/i.test(message)) {
+      if (exibiuLocal) {
+        setErrPeriod("Os dados locais estão disponíveis. Não foi possível completar os indicadores com os dados do Oracle.");
+      } else if (/failed to fetch|network|proxy|ECONNREFUSED|ECONNRESET/i.test(message)) {
         setErrPeriod("Não foi possível consultar a API. Aguarde o servidor reiniciar e clique em Consultar novamente.");
       } else {
         setErrPeriod(message);
       }
     } finally {
-      setLoadingDesempenho(false);
+      if (req === desempenhoReqRef.current) {
+        setLoadingDesempenho(false);
+        setCompletandoEntrada(false);
+      }
     }
   }, [dataFim, dataInicio, safra?.code]);
 
@@ -598,6 +630,7 @@ export function IndicadoresColheitaProducao({
           disponibilidade={dispCompData}
           safraLabel={safra?.code ? `Safra ${safra.code}` : null}
           motivos={<FrotaDisponibilidadeDashboard frotaData={frotaData} periodData={periodData} relatorioDiarioData={relatorioDiarioData} loading={loadingFrota || loadingPeriod} />}
+          entradaLocal={entradaLocal ? <><EntradaCanaLocal {...entradaLocal} />{completandoEntrada ? <p role="status" className="lead">Dados locais carregados. Consultando indicadores complementares no Oracle…</p> : null}</> : null}
         />
       ) : null}
     </>

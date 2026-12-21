@@ -273,6 +273,7 @@ export function registerColheitaRoutes(app: Express) {
           dataFim: queryStr(req, "dataFim"),
           maquina: queryStr(req, "maquina"),
           somenteColhedeiras: queryStr(req, "somenteColhedeiras") === "1",
+          somenteLocal: queryStr(req, "somenteLocal") === "1",
         }),
       );
     } catch (e) {

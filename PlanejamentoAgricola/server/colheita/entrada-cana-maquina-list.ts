@@ -29,6 +29,7 @@ type EntradaCanaMaquinaFiltros = {
   limit?: number | null;
   /** Mantém somente equipamentos classificados como colhedeira na data do lançamento. */
   somenteColhedeiras?: boolean;
+  somenteLocal?: boolean;
 };
 
 function baseUrl() {
@@ -152,7 +153,9 @@ function coletarLinhasLocais(filtros: EntradaCanaMaquinaFiltros) {
   const maquina = filtros.maquina?.trim() || null;
   const userLimit = toNumber(filtros.limit);
   const maxRows = userLimit != null && userLimit > 0 ? userLimit : Number.MAX_SAFE_INTEGER;
-  const rows = (db.prepare("SELECT chave, dados_json, equipamento_manual FROM entrada_cana_maquina_local ORDER BY data_iso DESC, chave DESC").all() as { chave: string; dados_json: string; equipamento_manual: number }[])
+  const rows = (db.prepare(`SELECT chave, dados_json, equipamento_manual FROM entrada_cana_maquina_local
+    WHERE data_iso IS NULL OR ((@inicio IS NULL OR data_iso >= @inicio) AND (@fim IS NULL OR data_iso <= @fim))
+    ORDER BY data_iso DESC, chave DESC`).all({ inicio: dataInicio, fim: dataFim }) as { chave: string; dados_json: string; equipamento_manual: number }[])
     .map((item) => {
       try { return { ...JSON.parse(item.dados_json), chave: item.chave, equipamentoManual: Boolean(item.equipamento_manual) } as EntradaCanaMaquinaRow; } catch { return null; }
     })
@@ -263,6 +266,7 @@ export async function listarEntradaCanaMaquinaList(filtros: EntradaCanaMaquinaFi
   let aviso: string | null = null;
   try {
     for (let i = 0; i < tags.length; i += 400) {
+      if (filtros.somenteLocal) break;
       for (const [tag, entries] of await vinculosOraclePorTag(tags.slice(i, i + 400), { propagarErro: true })) vinculos.set(tag, entries);
     }
   } catch (error) {
@@ -281,6 +285,7 @@ export async function listarEntradaCanaMaquinaList(filtros: EntradaCanaMaquinaFi
     return codigos.length === 1 ? { ...row, codEquipamento: codigos[0] } : row;
   });
   const somenteColhedeiras = filtros.somenteColhedeiras === true;
+  if (somenteColhedeiras && filtros.somenteLocal) throw new Error("A classificação de colhedeiras requer consulta ao Oracle.");
   if (somenteColhedeiras) {
     const referenciasColhedeira = await referenciasColhedeiraPorData();
     dados = dados.filter((row) => ehColhedeiraNaData(row, referenciasColhedeira));
