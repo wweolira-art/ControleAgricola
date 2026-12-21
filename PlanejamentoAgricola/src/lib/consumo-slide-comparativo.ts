@@ -15,7 +15,7 @@ export function renderizarConsumoComparativo(json: string): HTMLCanvasElement {
     .sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
   const mapas = periodos.map(p => new Map(p.equipamentos.map(e => [e.codigo, e])));
   const inicioTabela = 328, linhaH = 34, fimTabela = inicioTabela + 91 + Math.max(codigos.length, 1) * linhaH + 46;
-  const altura = Math.max(850, fimTabela + 135);
+  const altura = Math.max(740, fimTabela + 135 - 110);
   const canvas = document.createElement("canvas");
   const escala = Math.min(1.5, 4096 / altura);
   canvas.width = Math.round(1600 * escala); canvas.height = Math.round(altura * escala);
@@ -34,13 +34,8 @@ export function renderizarConsumoComparativo(json: string): HTMLCanvasElement {
   };
   const curta = (s: string) => { const p = s.split("-"); return p.length === 3 ? `${p[2]}/${p[1]}` : data(s); };
   const valido = (v: number | null | undefined): v is number => v != null && Number.isFinite(v) && v >= 0;
-  const safra = periodos[2]?.inicio.split("-")[0];
-  const titulo = d.titulo.startsWith("TRATORES") ? "TRATORES AGRÍCOLAS" : d.titulo;
-  const ano = safra && Number.isFinite(Number(safra)) ? Number(safra) : null;
   c.fillStyle = "#eef2f6"; c.fillRect(0, 0, 1600, altura);
-  caixa(16, 14, 1568, 91, "#153852", "#153852", 12);
-  texto(titulo, 39, 44, 29, "#fff", 700, "left", 1500);
-  texto(`Desempenho operacional${ano ? ` | Safra ${String(ano).slice(-2)}/${String(ano + 1).slice(-2)}` : ""}`, 39, 82, 17, "#dcebf7");
+  c.translate(0, -110);
   periodos.forEach((p, i) => {
     const x = 32 + i * 510;
     texto(nomes[i]!, x, 130, 19, CORES[i]!, 700);
