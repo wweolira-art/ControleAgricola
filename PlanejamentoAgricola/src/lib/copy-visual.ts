@@ -1106,6 +1106,11 @@ function composeLubrificacaoDashboard(root: HTMLElement) {
 /** Captura a versão renderizada com os filtros atuais para um slide. */
 export function capturarVisualApresentacao(root:HTMLElement) {
   if(root.dataset.pneusExportacao) return renderizarDescartePneus(JSON.parse(root.dataset.pneusExportacao) as DadosDescartePneus).toDataURL("image/png");
+  if(root.hasAttribute("data-pneus-semanal")) {
+    const restaurar=boostChartResolution(visibleCanvases(root));
+    try { return composeCanvasesImage(root,"Comparativo Semanal de Descartes de pneus").toDataURL("image/png"); }
+    finally { restaurar(); }
+  }
   const lubrificacao=root.closest<HTMLElement>("[data-lubrificacao-dashboard]");
   if(lubrificacao) return composeLubrificacaoDashboard(lubrificacao);
   if(root.dataset.manutencaoExportacao) return renderizarDisponibilidadeManutencao(
