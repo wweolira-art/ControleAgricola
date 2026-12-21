@@ -33,7 +33,7 @@ function catalogar() {
 function controlesAtuais() {
   const main=document.querySelector(".main");
   return [...(main?.querySelectorAll<HTMLInputElement|HTMLSelectElement>("input[type=date],select,[data-lub-equipment-control]")??[])]
-    .filter(el=>(el.hasAttribute("data-lub-equipment-control") || el.getBoundingClientRect().width>0) && !el.closest("[data-picker-ui], .consumo-comparar-filtros, [data-manutencao-filtro]"))
+    .filter(el=>(el.hasAttribute("data-lub-equipment-control") || el.getBoundingClientRect().width>0) && !el.closest("[data-picker-ui], .consumo-comparar-filtros, [data-manutencao-filtro], [data-custo-semanal-filtro]"))
     .slice(0,30).map((el,indice)=>{
       const label=el.labels?.[0]?.cloneNode(true) as HTMLElement|undefined;
       label?.querySelectorAll("input,select,button").forEach(n=>n.remove());
@@ -116,12 +116,18 @@ export function VisualPickerBridge() {
         try {
           let tipoContexto="";
           try {tipoContexto=contexto?JSON.parse(contexto).tipo??"":"";} catch {/* contexto antigo de consumo */}
-          if(tipoContexto!=="manutencao" && (!Array.isArray(controles) || !controles.length))
+          const especial=tipoContexto==="manutencao" || tipoContexto==="custo-semanal";
+          if(!especial && (!Array.isArray(controles) || !controles.length))
             throw new Error("O visual não possui filtros salvos. Adicione-o novamente uma vez.");
           const antes={...consultas.estado};
           const atuais=controlesAtuais();
           const mudou=Array.isArray(controles) && controles.some((c:ControleVisual)=>atuais.find(a=>a.controle.indice===c.indice)?.controle.valor!==c.valor);
-          if(tipoContexto!=="manutencao" && !await restaurarControles(controles)) throw new Error("Não foi possível restaurar os filtros salvos.");
+          if(!especial && !await restaurarControles(controles)) throw new Error("Não foi possível restaurar os filtros salvos.");
+          if(tipoContexto==="custo-semanal") {
+            window.dispatchEvent(new Event("agro:abrir-custo-semanal"));
+            for(let i=0;i<30 && !document.querySelector("[data-custo-semanal-filtro]");i++) await pausa(200);
+            if(!document.querySelector("[data-custo-semanal-filtro]")) throw new Error("Relatório de custo indisponível.");
+          }
           await pausa(400);
           const aguardarDados=async ()=>{
             for(let i=0;i<240;i++) {
@@ -137,7 +143,7 @@ export function VisualPickerBridge() {
             throw new Error("A consulta não terminou. O visual salvo foi preservado.");
           };
           const botao=botaoConsultar();
-          if(tipoContexto==="manutencao") {
+          if(especial) {
             // O painel consulta semana e safra com seus próprios filtros salvos.
           } else if(botao) {
             botao.click();
@@ -150,7 +156,7 @@ export function VisualPickerBridge() {
           if(contexto) {
             await new Promise<void>((resolve,reject)=>{
               const timer=window.setTimeout(()=>reject(new Error("A origem não respondeu à atualização.")),120000);
-              window.dispatchEvent(new CustomEvent(tipoContexto==="manutencao"?"agro:atualizar-manutencao":"agro:atualizar-consumo",{detail:{contexto,
+              window.dispatchEvent(new CustomEvent(tipoContexto==="manutencao"?"agro:atualizar-manutencao":tipoContexto==="custo-semanal"?"agro:atualizar-custo-semanal":"agro:atualizar-consumo",{detail:{contexto,
                 concluir:()=>{clearTimeout(timer);resolve();},
                 falhar:(erro:string)=>{clearTimeout(timer);reject(new Error(erro));}}}));
             });
@@ -202,7 +208,7 @@ export function VisualPickerBridge() {
         let filtros=controles.map(c=>c.texto);
         if(declarados) {try {const parsed=JSON.parse(declarados);if(Array.isArray(parsed)) filtros=parsed.map(String);} catch {/* mantém filtros da tela */}}
         window.parent.postMessage({tipo:"visual-picker:imagem",pedido:ev.data.pedido,titulo:item.titulo,
-          imagem,contexto:item.el.dataset.presentationContexto,layoutAmplo:!!(item.el.hasAttribute("data-pneus-semanal")||item.el.hasAttribute("data-pneus-exportacao")||item.el.hasAttribute("data-pneus-economia")||item.el.hasAttribute("data-lubrificacao-dashboard")||item.el.dataset.consumoExportacao||item.el.dataset.manutencaoExportacao),filtros,filtrosDeclarados:!!declarados,controles:controles.map(c=>c.controle),caminho:window.location.pathname},window.location.origin);
+          imagem,contexto:item.el.dataset.presentationContexto,layoutAmplo:!!(item.el.hasAttribute("data-custo-semanal")||item.el.hasAttribute("data-pneus-semanal")||item.el.hasAttribute("data-pneus-exportacao")||item.el.hasAttribute("data-pneus-economia")||item.el.hasAttribute("data-lubrificacao-dashboard")||item.el.dataset.consumoExportacao||item.el.dataset.manutencaoExportacao),filtros,filtrosDeclarados:!!declarados,controles:controles.map(c=>c.controle),caminho:window.location.pathname},window.location.origin);
       } catch(e) {
         window.parent.postMessage({tipo:"visual-picker:erro",pedido:ev.data.pedido,
           erro:e instanceof Error?e.message:"Falha ao capturar visual."},window.location.origin);

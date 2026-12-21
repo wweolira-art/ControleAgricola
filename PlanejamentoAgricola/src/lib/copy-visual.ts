@@ -1106,6 +1106,8 @@ function composeLubrificacaoDashboard(root: HTMLElement) {
 
 /** Captura a versão renderizada com os filtros atuais para um slide. */
 export function capturarVisualApresentacao(root:HTMLElement) {
+  const custoSemanal=root.querySelector("canvas");
+  if(root.hasAttribute("data-custo-semanal") && custoSemanal) return custoSemanal.toDataURL("image/png");
   if(root.dataset.pneusEconomia) return renderizarEconomiaPneus(JSON.parse(root.dataset.pneusEconomia) as DadosEconomiaPneus).toDataURL("image/png");
   if(root.dataset.pneusExportacao) return renderizarDescartePneus(JSON.parse(root.dataset.pneusExportacao) as DadosDescartePneus).toDataURL("image/png");
   if(root.hasAttribute("data-pneus-semanal")) {

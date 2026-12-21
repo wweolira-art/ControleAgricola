@@ -22,7 +22,7 @@ export function prepararVisualConsumo(v:VisualSlide):VisualSlide {
 export function atualizarVisualSalvo(v:VisualSlide):Promise<VisualSlide> {
   v=prepararVisualConsumo(v);
   let manutencao=false;
-  try {manutencao=JSON.parse(v.contexto??"{}").tipo==="manutencao";} catch {/* contexto antigo */}
+  try {const tipo=JSON.parse(v.contexto??"{}").tipo;manutencao=tipo==="manutencao" || tipo==="custo-semanal";} catch {/* contexto antigo */}
   if(!v.controles?.length && !manutencao) return Promise.reject(new Error("Este visual não tem filtros salvos. Adicione-o novamente uma vez."));
   if(v.layoutAmplo && !v.contexto) return Promise.reject(new Error("Esta comparação foi salva sem os períodos de origem. Adicione-a novamente uma vez."));
   const url=new URL(v.caminho,window.location.origin);

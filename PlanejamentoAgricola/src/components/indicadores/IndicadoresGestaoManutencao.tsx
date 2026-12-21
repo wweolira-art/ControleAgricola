@@ -35,6 +35,7 @@ import { useCanEditItems } from "../../lib/editAccess";
 import { CopyGroupBar, CopyGroupCheckbox, CopyVisualButton } from "../CopyVisualButton";
 import { DisponibilidadeManutencaoVisual } from "./DisponibilidadeManutencaoVisual";
 import { visualPickerAtivo } from "../apresentacao/VisualPickerBridge";
+import { CustoSemanalManutencaoVisual } from "./CustoSemanalManutencaoVisual";
 
 ChartJS.register(
   CategoryScale,
@@ -422,6 +423,12 @@ export function IndicadoresGestaoManutencao() {
   const [err, setErr] = useState<string | null>(null);
   const [showMetas, setShowMetas] = useState(false);
   const [subAba, setSubAba] = useState<"indicadores" | "custo">("indicadores");
+  useEffect(()=>{
+    if(!visualPickerAtivo) return;
+    const abrir=()=>setSubAba("custo");
+    window.addEventListener("agro:abrir-custo-semanal",abrir);
+    return ()=>window.removeEventListener("agro:abrir-custo-semanal",abrir);
+  },[]);
   const [loadedTabs, setLoadedTabs] = useState<Set<"indicadores" | "custo">>(new Set());
   const [savingMetas, setSavingMetas] = useState(false);
   const [metaMttr, setMetaMttr] = useState(() => readMetaMttr(null, 15));
@@ -1767,6 +1774,9 @@ export function IndicadoresGestaoManutencao() {
           {subAba === "custo" && !loadedTabs.has("custo") && !loading ? (
             <p className="lead">Defina os filtros e clique em Consultar para exibir o relatório de custo.</p>
           ) : null}
+
+          {visualPickerAtivo && subAba === "custo" && <CustoSemanalManutencaoVisual dataFim={dataFim}
+            filtros={{categoria,codTipoEquipamento,codEquipamento,codEquipamentos,tipoMaterial:tipoMaterialCusto,codObjetoCusto}} />}
 
           {subAba === "custo" && (loadedTabs.has("custo") || loading) ? (
           <section className="gm-cost-dashboard">
