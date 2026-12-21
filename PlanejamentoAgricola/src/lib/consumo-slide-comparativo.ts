@@ -24,8 +24,6 @@ export function renderizarConsumoComparativo(json: string): HTMLCanvasElement {
   };
   const nomes = ["Semana", "Mês", "Safra acumulada"];
   c.fillStyle = "#f5f8fc"; c.fillRect(0, 0, 1600, 850);
-  c.fillStyle = "#153b60"; c.fillRect(0, 0, 1600, 74);
-  texto(d.titulo, 32, 37, 30, "#fff", 700);
   periodos.forEach((p, i) => {
     const x = 32 + i * 515;
     c.fillStyle = CORES[i]!; c.beginPath(); c.arc(x + 7, 103, 7, 0, 2 * Math.PI); c.fill();

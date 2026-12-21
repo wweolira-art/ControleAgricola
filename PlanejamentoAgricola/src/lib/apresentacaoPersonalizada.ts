@@ -186,23 +186,27 @@ export async function renderizarSlide(slide:SlidePersonalizado):Promise<HTMLCanv
   if(!ctx) throw new Error("Canvas indisponível.");
   if(slide.tipo) {await renderizarAbertura(ctx,slide);return canvas;}
   ctx.fillStyle="#fff";ctx.fillRect(0,0,1600,900);
-  ctx.fillStyle="#12385a";ctx.fillRect(0,0,1600,82);
-  ctx.fillStyle="#fff";ctx.font="bold 34px Arial";ctx.textBaseline="middle";
-  ctx.fillText(slide.titulo||"Apresentação",32,42,1500);
+  const mostrarTitulo=!!slide.titulo.trim() && !/^Slide \d+$/.test(slide.titulo.trim());
+  if(mostrarTitulo) {
+    ctx.fillStyle="#12385a";ctx.fillRect(0,0,1600,82);
+    ctx.fillStyle="#fff";ctx.font="bold 34px Arial";ctx.textBaseline="middle";
+    ctx.fillText(slide.titulo,32,42,1500);
+  }
   const total=slide.visuais.length, colunas=total<=1?1:total<=4?2:Math.ceil(Math.sqrt(total));
   const linhas=Math.max(1,Math.ceil(total/colunas)), gap=20, margem=26;
   const largura=(1600-2*margem-gap*(colunas-1))/colunas;
-  const altura=(780-gap*(linhas-1))/linhas;
+  const inicioY=mostrarTitulo?100:26;
+  const altura=(880-inicioY-gap*(linhas-1))/linhas;
   const imagens=await Promise.all(slide.visuais.map(v=>imagem(v.imagem)));
   slide.visuais.forEach((v,i)=>{
-    const x=margem+(i%colunas)*(largura+gap), y=100+Math.floor(i/colunas)*(altura+gap);
+    const x=margem+(i%colunas)*(largura+gap), y=inicioY+Math.floor(i/colunas)*(altura+gap);
     ctx.strokeStyle="#d1dde5";ctx.strokeRect(x,y,largura,altura);
     const img=imagens[i]!, rodape=v.layoutAmplo ? 0 : Math.min(44,altura*0.15), h=altura-rodape-12;
     const escala=Math.min((largura-16)/img.width,h/img.height);
     const w=img.width*escala, ih=img.height*escala;
     ctx.drawImage(img,x+(largura-w)/2,y+6+(h-ih)/2,w,ih);
     ctx.fillStyle="#476072";ctx.font=`${Math.min(19,Math.max(10,largura/48))}px Arial`;
-    if(!v.layoutAmplo) ctx.fillText(v.filtros.join(" · ")||v.titulo,x+8,y+altura-rodape/2,largura-16);
+    if(!v.layoutAmplo) ctx.fillText(v.filtros.join(" · "),x+8,y+altura-rodape/2,largura-16);
   });
   return canvas;
 }

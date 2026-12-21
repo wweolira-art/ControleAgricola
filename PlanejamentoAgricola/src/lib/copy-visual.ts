@@ -394,7 +394,7 @@ function composeConsumoKpiGrid(root: HTMLElement, title: string) {
   const cardH = 104 * scale;
   const gap = 10 * scale;
   const pad = 14 * scale;
-  const headerH = 32 * scale;
+  const headerH = title ? 32 * scale : 0;
   const rows = Math.ceil(cards.length / cols);
   const out = document.createElement("canvas");
   out.width = Math.ceil(pad * 2 + cols * cardW + Math.max(cols - 1, 0) * gap);
@@ -403,13 +403,15 @@ function composeConsumoKpiGrid(root: HTMLElement, title: string) {
   if (!ctx) throw new Error("Não foi possível copiar o visual.");
   ctx.fillStyle = "#243044";
   ctx.fillRect(0, 0, out.width, out.height);
-  ctx.fillStyle = "#f4f6f9";
-  ctx.fillRect(0, 0, out.width, headerH);
-  ctx.fillStyle = "#1a2138";
-  ctx.font = `800 ${12 * scale}px Calibri, Arial, sans-serif`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(title.toLocaleUpperCase("pt-BR"), out.width / 2, headerH / 2);
+  if (title) {
+    ctx.fillStyle = "#f4f6f9";
+    ctx.fillRect(0, 0, out.width, headerH);
+    ctx.fillStyle = "#1a2138";
+    ctx.font = `800 ${12 * scale}px Calibri, Arial, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(title.toLocaleUpperCase("pt-BR"), out.width / 2, headerH / 2);
+  }
   cards.forEach((card, index) => {
     const col = index % cols;
     const row = Math.floor(index / cols);
@@ -890,8 +892,8 @@ function composeQualidadeKpi(root:HTMLElement,box?:CssSize) {
   return out;
 }
 
-function rasterizeVisual(root: HTMLElement, box?: CssSize) {
-  const title = visualTitle(root);
+function rasterizeVisual(root: HTMLElement, box?: CssSize, semTitulo = false) {
+  const title = semTitulo ? "" : visualTitle(root);
   if(root.hasAttribute("data-presentation-part") && root.classList.contains("qualidade-kpi-card")) {
     return composeQualidadeKpi(root,box);
   }
@@ -939,7 +941,7 @@ function composeConsumoCompleto(root: HTMLElement) {
     for (const canvas of visibleCanvases(root)) {
       const b = box(canvas); if (b.w && b.h) ctx.drawImage(canvas, b.x, b.y, b.w, b.h);
     }
-    const texts = root.querySelectorAll(".consumo-grupo-head h4, .consumo-colhedoras-kpi strong, .consumo-colhedoras-kpi span, .consumo-colhedoras-kpi small, .consumo-colhedoras-chart h5, .consumo-colhedoras-legend span, .consumo-colhedoras-chart p, .consumo-colhedoras-resumo h5, .consumo-colhedoras-resumo strong, .consumo-colhedoras-resumo span, .consumo-colhedoras-resumo small, .consumo-colhedoras-comparacao > h5");
+    const texts = root.querySelectorAll(".consumo-colhedoras-kpi strong, .consumo-colhedoras-kpi span, .consumo-colhedoras-kpi small, .consumo-colhedoras-chart h5, .consumo-colhedoras-legend span, .consumo-colhedoras-chart p, .consumo-colhedoras-resumo h5, .consumo-colhedoras-resumo strong, .consumo-colhedoras-resumo span, .consumo-colhedoras-resumo small, .consumo-colhedoras-comparacao > h5");
     for (const el of texts) {
       const b = box(el), value = compactText(el.textContent || "");
       if (!b.w || !b.h || !value) continue;
@@ -964,24 +966,13 @@ export function capturarVisualApresentacao(root:HTMLElement) {
       const r=el.getBoundingClientRect();return r.width>2 && r.height>2;
     });
     if(!partes.length) throw new Error("O dashboard ainda não possui visuais disponíveis.");
-    const grupo=composeGroupImage(partes);
-    const cab=HEADER_H*EXPORT_SCALE;
-    const fator=Math.min(1,MAX_CANVAS_EDGE/grupo.width,MAX_CANVAS_EDGE/(grupo.height+cab));
-    const {out,ctx}=makeCanvas(grupo.width*fator,(grupo.height+cab)*fator);
-    ctx.fillStyle="#eef2f6";ctx.fillRect(0,0,out.width,out.height);
-    paintHeader(ctx,visualTitle(root),out.width,EXPORT_SCALE*fator);
-    const logo=root.querySelector<HTMLImageElement>(".qualidade-dashboard-logo");
-    if(logo?.complete && logo.naturalWidth>0) {
-      const h=cab*fator*.7,w=h*logo.naturalWidth/logo.naturalHeight;
-      if(w<out.width*.2) ctx.drawImage(logo,out.width-w-8*fator, cab*fator*.15,w,h);
-    }
-    ctx.drawImage(grupo,0,cab*fator,grupo.width*fator,grupo.height*fator);
-    return out.toDataURL("image/png");
+    const grupo=composeGroupImage(partes, true);
+    return grupo.toDataURL("image/png");
   }
   const expandir=expandScrollableCopyRoots([root]);
   const restaurar=boostChartResolution(visibleCanvases(root));
   try {
-    const imagem=rasterizeVisualSafe(root);
+    const imagem=rasterizeVisualSafe(root, undefined, true);
     if(!imagem) throw new Error("Não foi possível capturar este visual.");
     return imagem.toDataURL("image/png");
   } finally {restaurar();expandir();}
@@ -1274,24 +1265,24 @@ export async function copyVisualElement(root: HTMLElement) {
   }
 }
 
-function rasterizeVisualSafe(root: HTMLElement, box?: CssSize) {
+function rasterizeVisualSafe(root: HTMLElement, box?: CssSize, semTitulo = false) {
   try {
     const rect = box ?? root.getBoundingClientRect();
     if (!(rect.width > 2 && rect.height > 2)) return null;
-    return rasterizeVisual(root, { width: rect.width, height: rect.height });
+    return rasterizeVisual(root, { width: rect.width, height: rect.height }, semTitulo);
   } catch (error) {
     console.error("[copy-visual]", error);
     return null;
   }
 }
 
-function composeGroupImage(roots: HTMLElement[]) {
+function composeGroupImage(roots: HTMLElement[], semTitulo = false) {
   const collapse = expandScrollableCopyRoots(roots);
   const restore = boostChartResolution(roots.flatMap((root) => visibleCanvases(root)));
   try {
     const boxes = roots.flatMap((root) => {
       const rect = root.getBoundingClientRect();
-      const image = rasterizeVisualSafe(root, rect);
+      const image = rasterizeVisualSafe(root, rect, semTitulo);
       return image ? [{ rect, image }] : [];
     });
     if (!boxes.length) throw new Error("Não foi possível copiar os visuais selecionados.");
