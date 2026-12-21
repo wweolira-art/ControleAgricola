@@ -184,12 +184,16 @@ function ConsumoGrupo({
   totais,
   dias,
   comparacao,
+  periodoBase,
+  mes,
 }: {
   title: string;
   kind: GrupoKind;
   linhas: IndicadoresProducaoLinha[];
   totais: IndicadoresProducaoLinha | null;
   dias: number;
+  periodoBase: { inicio: string; fim: string };
+  mes?: { linhas: IndicadoresProducaoLinha[]; totais: IndicadoresProducaoLinha | null; inicio: string; fim: string; dias: number };
   comparacao?: { linhas: IndicadoresProducaoLinha[]; totais: IndicadoresProducaoLinha | null; inicio: string; fim: string; dias: number };
 }) {
   const painelColhedorasRef = useRef<HTMLDivElement>(null);
@@ -232,7 +236,22 @@ function ConsumoGrupo({
       { nome: "Litros por tonelada", valor: fmt2(geral), detalhe: "L/t", icone: "M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z" },
       { nome: "Custo por tonelada", valor: fmt2(totaisVisiveis?.rsTon), detalhe: "R$/t", icone: "M12 2v20M17 6H9a4 4 0 0 0 0 8h6a3 3 0 0 1 0 6H6" },
     ];
-    return <section className="consumo-grupo consumo-colhedoras" data-presentation-whole data-presentation-visual={title} data-copy-title={title}>
+    const dadosExportacao = comparacao ? {
+      titulo: title, meta, unidadeSecundaria: kind === "caminhao" ? "km/L" : "L/h",
+      periodos: [
+        { ...periodoBase, indicadores: [tonDia.valor, kind === "caminhao" ? totaisVisiveis?.kmRodados : totaisVisiveis?.hrsMotor, geral, totaisVisiveis?.rsTon],
+          equipamentos: visiveis.map(r => ({ codigo: labelEquipamento(r), tonelada: r.ltTon, secundario: kind === "caminhao" ? r.kmLt : r.ltHr })) },
+        ...(mes ? [{ inicio: mes.inicio, fim: mes.fim, indicadores: (() => {
+          const linhas = mes.linhas.filter(r => !selected.size || selected.has(r.codEquipamento));
+          const total = selected.size ? totaisDasLinhas(kind, linhas) : mes.totais;
+          return [resumoTonMaquinaDia(kind, linhas, total, mes.dias).valor, kind === "caminhao" ? total?.kmRodados : total?.hrsMotor, total?.ltTon, total?.rsTon];
+        })(), equipamentos: mes.linhas.filter(r => !selected.size || selected.has(r.codEquipamento)).map(r => ({ codigo: labelEquipamento(r), tonelada: r.ltTon, secundario: kind === "caminhao" ? r.kmLt : r.ltHr })) }] : []),
+        { inicio: comparacao.inicio, fim: comparacao.fim, indicadores: [tonDiaComparada?.valor, kind === "caminhao" ? totaisComparados?.kmRodados : totaisComparados?.hrsMotor, totaisComparados?.ltTon, totaisComparados?.rsTon],
+          equipamentos: linhasComparadas.map(r => ({ codigo: labelEquipamento(r), tonelada: r.ltTon, secundario: kind === "caminhao" ? r.kmLt : r.ltHr })) },
+      ],
+    } : undefined;
+    return <section className="consumo-grupo consumo-colhedoras" data-presentation-whole data-presentation-visual={title} data-copy-title={title}
+      data-consumo-exportacao={dadosExportacao ? JSON.stringify(dadosExportacao) : undefined}>
       <header className="consumo-grupo-head">
         <div className="consumo-equip-filter no-print"><QualidadeEquipamentoFilter opcoes={opcoes} selected={selected} onChange={setSelected} /></div>
         <h4>{title}</h4>
@@ -284,25 +303,33 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
   const dias = Math.max(1, data?.filtros.dias || 1);
   const [subAba, setSubAba] = useState<"painel" | "mapa" | "analitico">("painel");
   const [aberto, setAberto] = useState(false);
+  const [semana, setSemana] = useState({ inicio: dataInicio, fim: dataFim });
   const [periodo, setPeriodo] = useState(() => periodoAnterior(dataInicio, dataFim));
-  const [comparado, setComparado] = useState<{ data: IndicadoresColheitaProducaoData; inicio: string; fim: string } | null>(null);
+  const [comparado, setComparado] = useState<{ data: IndicadoresColheitaProducaoData; inicio: string; fim: string; semanaData: IndicadoresColheitaProducaoData; semana: {inicio: string; fim: string}; mesData: IndicadoresColheitaProducaoData; mesInicio: string } | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
   const requisicao = useRef(0);
   useEffect(() => {
     requisicao.current++;
     setPeriodo(periodoAnterior(dataInicio, dataFim));
+    setSemana({ inicio: dataInicio, fim: dataFim });
     setComparado(null); setCarregando(false); setErro("");
   }, [dataInicio, dataFim]);
   async function consultarComparacao() {
-    if (!periodo.inicio || !periodo.fim || periodo.inicio > periodo.fim) {
+    if (!semana.inicio || !semana.fim || semana.inicio > semana.fim || !periodo.inicio || !periodo.fim || periodo.inicio > periodo.fim) {
       setErro("Informe um período de comparação válido."); return;
     }
     const id = ++requisicao.current;
     setCarregando(true); setErro(""); setComparado(null);
     try {
-      const resultado = await api.indicadoresColheitaProducao({ dataInicio: periodo.inicio, dataFim: periodo.fim, refDate: periodo.fim });
-      if (id === requisicao.current) setComparado({ data: resultado, ...periodo });
+      const mesInicio = semana.fim.slice(0, 7) + "-01";
+      const consultar = (inicio: string, fim: string) => api.indicadoresColheitaProducao({ dataInicio: inicio, dataFim: fim, refDate: fim });
+      const [resultado, semanaData, mesData] = await Promise.all([
+        consultar(periodo.inicio, periodo.fim),
+        data && semana.inicio === dataInicio && semana.fim === dataFim ? Promise.resolve(data) : consultar(semana.inicio, semana.fim),
+        consultar(mesInicio, semana.fim),
+      ]);
+      if (id === requisicao.current) setComparado({ data: resultado, ...periodo, semanaData, semana, mesData, mesInicio });
     } catch (e) {
       if (id === requisicao.current) setErro(e instanceof Error ? e.message : "Não foi possível consultar o período.");
     } finally { if (id === requisicao.current) setCarregando(false); }
@@ -310,6 +337,13 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
   const propsComparacao = (kind: GrupoKind) => comparado ? {
     ...comparado.data.tabelas[kind], inicio: comparado.inicio, fim: comparado.fim,
     dias: Math.max(1, comparado.data.filtros.dias || 1),
+  } : undefined;
+  const base = comparado?.semanaData ?? data;
+  const basePeriodo = comparado?.semana ?? { inicio: dataInicio, fim: dataFim };
+  const diasBase = Math.max(1, base?.filtros.dias || dias);
+  const propsMes = (kind: GrupoKind) => comparado ? {
+    ...comparado.mesData.tabelas[kind], inicio: comparado.mesInicio, fim: comparado.semana.fim,
+    dias: Math.max(1, comparado.mesData.filtros.dias || 1),
   } : undefined;
   return (
     <div className="consumo-dash">
@@ -327,38 +361,46 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
           <path d="M3 20h18M6 16v-5h3v5M11 16V5h3v11M16 16V8h3v8" />
         </svg></button>
         {aberto && <div className="consumo-comparar-filtros">
-          <span>Base: {formatarDataConsumo(dataInicio)} a {formatarDataConsumo(dataFim)}</span>
-          <button type="button" className="btn" onClick={() => setPeriodo(periodoAnterior(dataInicio, dataFim))}>Período anterior</button>
-          <button type="button" className="btn" onClick={() => setPeriodo({ inicio: safraPeriodo(dataFim).inicio, fim: dataFim })}>Safra até o fim do período</button>
+          <strong>Semana de referência</strong>
+          <label>Início da semana <input type="date" value={semana.inicio} onChange={e => setSemana(p => ({ ...p, inicio: e.target.value }))} /></label>
+          <label>Fim da semana <input type="date" value={semana.fim} onChange={e => setSemana(p => ({ ...p, fim: e.target.value }))} /></label>
+          <button type="button" className="btn" onClick={() => setPeriodo(periodoAnterior(semana.inicio, semana.fim))}>Período anterior</button>
+          <button type="button" className="btn" onClick={() => setPeriodo({ inicio: safraPeriodo(semana.fim).inicio, fim: semana.fim })}>Safra até o fim da semana</button>
           <label>De <input type="date" value={periodo.inicio} onChange={e => setPeriodo(p => ({ ...p, inicio: e.target.value }))} /></label>
           <label>Até <input type="date" value={periodo.fim} onChange={e => setPeriodo(p => ({ ...p, fim: e.target.value }))} /></label>
           <button type="button" className="btn primary" disabled={carregando} onClick={() => void consultarComparacao()}>{carregando ? "Consultando…" : "Consultar comparação"}</button>
           {erro && <span role="alert">{erro}</span>}
         </div>}
       </section>}
-      {subAba === "analitico" ? <RelatorioAnaliticoCombustivel linhas={data?.consumoAnalitico ?? []} /> : subAba === "mapa" ? <MapaConsumoCombustivel dataInicio={dataInicio} dataFim={dataFim} /> : !data ? <p className="lead">Consulte o período para ver o painel de combustível. O mapa possui consulta própria.</p> : <>
+      {subAba === "analitico" ? <RelatorioAnaliticoCombustivel linhas={data?.consumoAnalitico ?? []} /> : subAba === "mapa" ? <MapaConsumoCombustivel dataInicio={dataInicio} dataFim={dataFim} /> : !base ? <p className="lead">Consulte o período para ver o painel de combustível. O mapa possui consulta própria.</p> : <>
       <ConsumoGrupo
         title="COLHEDEIRA DE CANA"
         kind="colhedora"
-        linhas={data.tabelas.colhedora.linhas}
-        totais={data.tabelas.colhedora.totais}
-        dias={dias}
+        linhas={base.tabelas.colhedora.linhas}
+        totais={base.tabelas.colhedora.totais}
+        dias={diasBase}
+        periodoBase={basePeriodo}
+        mes={propsMes("colhedora")}
         comparacao={propsComparacao("colhedora")}
       />
       <ConsumoGrupo
         title="TRATORES DE TRANSBORDOS"
         kind="trator"
-        linhas={data.tabelas.trator.linhas}
-        totais={data.tabelas.trator.totais}
-        dias={dias}
+        linhas={base.tabelas.trator.linhas}
+        totais={base.tabelas.trator.totais}
+        dias={diasBase}
+        periodoBase={basePeriodo}
+        mes={propsMes("trator")}
         comparacao={propsComparacao("trator")}
       />
       <ConsumoGrupo
         title="CAMINHÕES CANAVIEIROS"
         kind="caminhao"
-        linhas={data.tabelas.caminhao.linhas}
-        totais={data.tabelas.caminhao.totais}
-        dias={dias}
+        linhas={base.tabelas.caminhao.linhas}
+        totais={base.tabelas.caminhao.totais}
+        dias={diasBase}
+        periodoBase={basePeriodo}
+        mes={propsMes("caminhao")}
         comparacao={propsComparacao("caminhao")}
       />
       </>}

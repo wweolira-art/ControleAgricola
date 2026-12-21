@@ -121,7 +121,7 @@ export function VisualPickerBridge() {
         let filtros=controles.map(c=>c.texto);
         if(declarados) {try {const parsed=JSON.parse(declarados);if(Array.isArray(parsed)) filtros=parsed.map(String);} catch {/* mantém filtros da tela */}}
         window.parent.postMessage({tipo:"visual-picker:imagem",pedido:ev.data.pedido,titulo:item.titulo,
-          imagem,filtros,filtrosDeclarados:!!declarados,controles:controles.map(c=>c.controle),caminho:window.location.pathname},window.location.origin);
+          imagem,layoutAmplo:!!item.el.dataset.consumoExportacao,filtros,filtrosDeclarados:!!declarados,controles:controles.map(c=>c.controle),caminho:window.location.pathname},window.location.origin);
       } catch(e) {
         window.parent.postMessage({tipo:"visual-picker:erro",pedido:ev.data.pedido,
           erro:e instanceof Error?e.message:"Falha ao capturar visual."},window.location.origin);

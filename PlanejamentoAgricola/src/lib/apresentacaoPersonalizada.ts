@@ -1,7 +1,7 @@
 import {createImageOnlyPptx,downloadPptx} from "./pptx-lite";
 
 export type ControleVisual={tipo:"date"|"select";nome:string;valor:string;indice:number};
-export type VisualSlide={id:string;titulo:string;imagem:string;filtros:string[];caminho:string;fonteId:string;controles?:ControleVisual[];versaoCaptura?:number};
+export type VisualSlide={id:string;titulo:string;imagem:string;filtros:string[];caminho:string;fonteId:string;controles?:ControleVisual[];versaoCaptura?:number;layoutAmplo?:boolean};
 export type TextoCapa={id:string;texto:string;x:number;y:number;tamanho:number;cor:string};
 export type SecaoSubcapa={titulo:string;itens:string[]};
 export type ConteudoAbertura={imagem?:string;subtitulo:string;descricao:string;campos:Array<{rotulo:string;valor:string}>;mostrarTexto?:boolean;textos?:TextoCapa[];secoes?:SecaoSubcapa[]};
@@ -197,12 +197,12 @@ export async function renderizarSlide(slide:SlidePersonalizado):Promise<HTMLCanv
   slide.visuais.forEach((v,i)=>{
     const x=margem+(i%colunas)*(largura+gap), y=100+Math.floor(i/colunas)*(altura+gap);
     ctx.strokeStyle="#d1dde5";ctx.strokeRect(x,y,largura,altura);
-    const img=imagens[i]!, rodape=Math.min(44,altura*0.15), h=altura-rodape-12;
+    const img=imagens[i]!, rodape=v.layoutAmplo ? 0 : Math.min(44,altura*0.15), h=altura-rodape-12;
     const escala=Math.min((largura-16)/img.width,h/img.height);
     const w=img.width*escala, ih=img.height*escala;
     ctx.drawImage(img,x+(largura-w)/2,y+6+(h-ih)/2,w,ih);
     ctx.fillStyle="#476072";ctx.font=`${Math.min(19,Math.max(10,largura/48))}px Arial`;
-    ctx.fillText(v.filtros.join(" · ")||v.titulo,x+8,y+altura-rodape/2,largura-16);
+    if(!v.layoutAmplo) ctx.fillText(v.filtros.join(" · ")||v.titulo,x+8,y+altura-rodape/2,largura-16);
   });
   return canvas;
 }

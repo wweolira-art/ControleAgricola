@@ -117,7 +117,7 @@ export function GerarApresentacao() {
       }
       const visual:VisualSlide={id:pedido.substituir??novoId(),titulo:String(d.titulo),imagem:d.imagem,
         filtros:Array.isArray(d.filtros)?d.filtros.map(String):[],caminho:pedido.fonteId,fonteId:pedido.fonteId,
-        controles:Array.isArray(d.controles)?d.controles:undefined,versaoCaptura:2};
+        controles:Array.isArray(d.controles)?d.controles:undefined,versaoCaptura:2,layoutAmplo:!!d.layoutAmplo};
       setSlides(prev=>prev.map(s=>s.id!==pedido.slide?s:{...s,visuais:pedido.substituir
         ?s.visuais.map(v=>v.id===pedido.substituir?visual:v):[...s.visuais,visual]}));
       setSubstituir(null);setEdicaoPeriodo(null);setStatus(pedido.substituir?"Visual atualizado. Salve a apresentação para manter a alteração.":"Visual adicionado ao slide.");

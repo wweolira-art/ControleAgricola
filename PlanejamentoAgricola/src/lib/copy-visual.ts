@@ -1,4 +1,5 @@
 import { Chart } from "chart.js";
+import { renderizarConsumoComparativo } from "./consumo-slide-comparativo";
 
 /** Resolução da imagem copiada — acima do DPI da tela para não embaçar no PowerPoint. */
 const EXPORT_SCALE = 3;
@@ -956,6 +957,7 @@ function composeConsumoCompleto(root: HTMLElement) {
 
 /** Captura a versão renderizada com os filtros atuais para um slide. */
 export function capturarVisualApresentacao(root:HTMLElement) {
+  if (root.dataset.consumoExportacao) return renderizarConsumoComparativo(root.dataset.consumoExportacao).toDataURL("image/png");
   if (root.hasAttribute("data-presentation-whole")) return composeConsumoCompleto(root);
   if(root.hasAttribute("data-presentation-group")) {
     const partes=[...root.querySelectorAll<HTMLElement>("[data-presentation-part]")].filter(el=>{
