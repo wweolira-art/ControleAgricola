@@ -32,12 +32,15 @@ export function DisponibilidadeManutencaoVisual({dataFim,filtros,tipos,equipamen
   const [tipoLocal,setTipoLocal]=useState("geral");
   const [equipamentosLocais,setEquipamentosLocais]=useState<number[]|null>(null);
   const [buscaEquipamento,setBuscaEquipamento]=useState("");
-  const semanaAtual=useRef(semana);
   const [dados,setDados]=useState<DadosVisualDisponibilidade|null>(null);
   const [filtrosAplicados,setFiltrosAplicados]=useState<Filtros>({});
   const [erro,setErro]=useState("");
   const [carregando,setCarregando]=useState(false);
   const area=useRef<HTMLDivElement>(null),requisicao=useRef(0);
+  function alterarSemana(campo:"inicio"|"fim",valor:string) {
+    requisicao.current++;setCarregando(false);setDados(null);setErro("");
+    setRascunho(p=>({...p,[campo]:valor}));
+  }
   const filtrosTipo=tipoLocal==="geral"?filtros:{
     ...filtros,categoria:null,codEquipamento:null,codEquipamentos:[],
     codTipoEquipamento:tipoLocal==="todos"?null:Number(tipoLocal),
@@ -78,7 +81,7 @@ export function DisponibilidadeManutencaoVisual({dataFim,filtros,tipos,equipamen
         api.indicadoresGestaoManutencao({...base,dataInicio:alvo.inicio,dataFim:alvo.fim}),
       ]);
       if(id===requisicao.current) {
-        semanaAtual.current=alvo;setSemana(alvo);setRascunho(alvo);setFiltrosAplicados(efetivos);
+        setSemana(alvo);setRascunho(alvo);setFiltrosAplicados(efetivos);
         setDados({...alvo,inicioSafra:inicioDaSafra,safra:resumir(safra),semana:resumir(sem)});
       }
     } catch(e) {
@@ -87,11 +90,13 @@ export function DisponibilidadeManutencaoVisual({dataFim,filtros,tipos,equipamen
     } finally {if(id===requisicao.current)setCarregando(false);}
   },[filtrosEstaveis]);
   useEffect(()=>{
-    semanaAtual.current=semanaAte(dataFim);
-    setSemana(semanaAtual.current);setRascunho(semanaAtual.current);
+    const alvo=semanaAte(dataFim);
+    setSemana(alvo);setRascunho(alvo);
   },[dataFim]);
   useEffect(()=>{
-    void consultar(semanaAtual.current).catch(()=>{});
+    // Alterar filtros exige uma nova consulta explícita.
+    requisicao.current++;
+    setDados(null);setCarregando(false);setErro("");
     return ()=>{requisicao.current++;};
   },[dataFim,consultar]);
   useEffect(()=>{
@@ -152,12 +157,13 @@ export function DisponibilidadeManutencaoVisual({dataFim,filtros,tipos,equipamen
           </div>
         </div>
       </details>
-      <label>Início da semana <input type="date" value={rascunho.inicio} onChange={e=>setRascunho(p=>({...p,inicio:e.target.value}))}/></label>
-      <label>Fim da semana <input type="date" value={rascunho.fim} onChange={e=>setRascunho(p=>({...p,fim:e.target.value}))}/></label>
+      <label>Início da semana <input type="date" value={rascunho.inicio} onChange={e=>alterarSemana("inicio",e.target.value)}/></label>
+      <label>Fim da semana <input type="date" value={rascunho.fim} onChange={e=>alterarSemana("fim",e.target.value)}/></label>
       <button className="btn primary" disabled={carregando} onClick={()=>void consultar(rascunho).catch(()=>{})}>Consultar semana</button>
     </div>
     {erro && <p role="alert">{erro}</p>}
     {carregando && <p role="status">Consultando disponibilidade…</p>}
+    {!dados && !carregando && !erro && <p>Selecione os filtros e clique em Consultar semana.</p>}
     <div ref={area}/>
   </section>;
 }
