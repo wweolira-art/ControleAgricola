@@ -1554,6 +1554,7 @@ export function IndicadoresGestaoManutencao() {
 
           {visualPickerAtivo && subAba === "indicadores" && <DisponibilidadeManutencaoVisual dataFim={dataFim}
             tipos={filtrosOpcoes?.tipos ?? data?.filtros.tipos ?? []}
+            equipamentos={filtrosOpcoes?.equipamentos ?? data?.filtros.equipamentos ?? []}
             filtros={{categoria,codTipoEquipamento,codEquipamento,codEquipamentos}} />}
 
           {subAba === "indicadores" && !loadedTabs.has("indicadores") && !loading ? (

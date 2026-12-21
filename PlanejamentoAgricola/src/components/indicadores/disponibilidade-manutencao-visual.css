@@ -1,0 +1,78 @@
+.manutencao-visual-filtros {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 14px;
+  border: 1px solid #b9cbdc;
+  border-radius: 9px;
+  background: #f3f7fb;
+  color: #17324d;
+  color-scheme: light;
+}
+
+html[data-theme] .manutencao-visual-filtros :is(strong, label, summary, small) {
+  color: #17324d;
+}
+
+.manutencao-visual-filtros label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+
+html[data-theme] .manutencao-visual-filtros :is(select, input[type="date"], input[type="search"], option) {
+  background: #fff;
+  color: #142c46;
+  border-color: #8ba4bc;
+  color-scheme: light;
+}
+
+.manutencao-visual-filtros :is(select, input[type="date"], input[type="search"]) {
+  min-height: 36px;
+  padding: 6px 9px;
+  border: 1px solid #8ba4bc;
+  border-radius: 5px;
+}
+
+.manutencao-visual-filtros input::placeholder {
+  color: #53677b;
+  opacity: 1;
+}
+
+.manutencao-visual-filtros input[type="checkbox"] {
+  accent-color: #075386;
+}
+
+.manutencao-visual-filtros summary {
+  cursor: pointer;
+  padding: 9px 12px;
+  border: 1px solid #8ba4bc;
+  border-radius: 5px;
+  background: #fff;
+  font-weight: 600;
+}
+
+.manutencao-visual-filtros details > div {
+  background: #fff;
+  border: 1px solid #b9cbdc;
+  border-radius: 5px;
+}
+
+html[data-theme] .manutencao-visual-filtros button.btn {
+  background: #fff;
+  color: #17324d;
+  border-color: #8ba4bc;
+}
+
+html[data-theme] .manutencao-visual-filtros button.btn.primary {
+  background: #075386;
+  color: #fff;
+  border-color: #075386;
+}
+
+.manutencao-visual-filtros :focus-visible {
+  outline: 2px solid #0876b8;
+  outline-offset: 2px;
+}

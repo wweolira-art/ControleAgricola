@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {api,type GestaoManutencaoData} from "../../api";
 import {renderizarDisponibilidadeManutencao,type DadosVisualDisponibilidade} from "../../lib/disponibilidade-manutencao-visual";
+import "./disponibilidade-manutencao-visual.css";
 
 type Filtros=NonNullable<Parameters<typeof api.indicadoresGestaoManutencao>[0]>;
 type Contexto={tipo:"manutencao";inicio:string;fim:string;filtros:Filtros};
@@ -22,22 +23,41 @@ function resumir(d:GestaoManutencaoData) {
   return {kpis:d.kpis,meta:d.meta,meses:d.meses,semanas:d.semanas};
 }
 
-export function DisponibilidadeManutencaoVisual({dataFim,filtros,tipos}:{
+export function DisponibilidadeManutencaoVisual({dataFim,filtros,tipos,equipamentos}:{
   dataFim:string;filtros:Filtros;tipos:GestaoManutencaoData["filtros"]["tipos"];
+  equipamentos:GestaoManutencaoData["filtros"]["equipamentos"];
 }) {
   const [rascunho,setRascunho]=useState(()=>semanaAte(dataFim));
   const [semana,setSemana]=useState(()=>semanaAte(dataFim));
   const [tipoLocal,setTipoLocal]=useState("geral");
+  const [equipamentosLocais,setEquipamentosLocais]=useState<number[]|null>(null);
+  const [buscaEquipamento,setBuscaEquipamento]=useState("");
   const semanaAtual=useRef(semana);
   const [dados,setDados]=useState<DadosVisualDisponibilidade|null>(null);
   const [filtrosAplicados,setFiltrosAplicados]=useState<Filtros>({});
   const [erro,setErro]=useState("");
   const [carregando,setCarregando]=useState(false);
   const area=useRef<HTMLDivElement>(null),requisicao=useRef(0);
-  const efetivos=tipoLocal==="geral"?filtros:{
+  const filtrosTipo=tipoLocal==="geral"?filtros:{
     ...filtros,categoria:null,codEquipamento:null,codEquipamentos:[],
     codTipoEquipamento:tipoLocal==="todos"?null:Number(tipoLocal),
   };
+  const efetivos=equipamentosLocais===null?filtrosTipo:{
+    ...filtrosTipo,codEquipamento:null,codEquipamentos:equipamentosLocais,
+  };
+  const opcoesEquipamento=equipamentos.filter(e=>
+    (filtrosTipo.codTipoEquipamento==null || e.codTipoEquipamento===filtrosTipo.codTipoEquipamento) &&
+    (!filtrosTipo.categoria || e.categoria===filtrosTipo.categoria));
+  const selecionados=equipamentosLocais??(filtrosTipo.codEquipamentos?.length
+    ?filtrosTipo.codEquipamentos:filtrosTipo.codEquipamento!=null?[filtrosTipo.codEquipamento]:[]);
+  const encontrados=opcoesEquipamento.filter(e=>
+    (String(e.codEquipamento)+" "+e.label).toLocaleLowerCase("pt-BR").includes(buscaEquipamento.trim().toLocaleLowerCase("pt-BR")));
+  function alternarEquipamento(codigo:number) {
+    setEquipamentosLocais(prev=>{
+      const atuais=prev??selecionados;
+      return atuais.includes(codigo)?atuais.filter(c=>c!==codigo):[...atuais,codigo];
+    });
+  }
   const chave=JSON.stringify(efetivos);
   const filtrosEstaveis=useMemo(()=>JSON.parse(chave) as Filtros,[chave]);
   const consultar=useCallback(async (alvo:{inicio:string;fim:string},filtrosSalvos?:Filtros)=>{
@@ -99,18 +119,39 @@ export function DisponibilidadeManutencaoVisual({dataFim,filtros,tipos}:{
     "Safra: "+dados.inicioSafra+" a "+semana.fim,
     ...(filtrosAplicados.categoria?["Categoria: "+filtrosAplicados.categoria]:[]),
     ...(filtrosAplicados.codTipoEquipamento!=null?["Tipo: "+(tipos.find(t=>t.codTipoEquipamento===filtrosAplicados.codTipoEquipamento)?.label??filtrosAplicados.codTipoEquipamento)]:[]),
+    ...(filtrosAplicados.codEquipamentos?.length?["Equipamentos: "+filtrosAplicados.codEquipamentos.join(", ")]:[]),
+    ...(filtrosAplicados.codEquipamento!=null?["Equipamento: "+filtrosAplicados.codEquipamento]:[]),
   ]):undefined;
   return <section className="panel" data-presentation-whole data-presentation-visual={dados?"Disponibilidade Mecânica — Semanal e Safra":undefined}
     data-presentation-contexto={contexto} data-presentation-filters={filtrosDescricao} data-manutencao-exportacao={dados?JSON.stringify(dados):undefined}>
-    <div className="no-print" data-manutencao-filtro style={{display:"flex",alignItems:"end",gap:12,flexWrap:"wrap",marginBottom:12}}>
+    <div className="no-print manutencao-visual-filtros" data-manutencao-filtro>
       <strong>Disponibilidade Mecânica</strong>
       <label>Tipo de equipamento
-        <select value={tipoLocal} onChange={e=>setTipoLocal(e.target.value)}>
+        <select value={tipoLocal} onChange={e=>{setTipoLocal(e.target.value);setEquipamentosLocais(null);setBuscaEquipamento("");}}>
           <option value="geral">Seguir filtros gerais</option>
           <option value="todos">Todos os tipos</option>
           {tipos.map(t=><option key={t.codTipoEquipamento} value={t.codTipoEquipamento}>{t.label}</option>)}
         </select>
       </label>
+      <details>
+        <summary>Equipamentos · {selecionados.length?selecionados.length+" selecionado(s)":"Todos"}</summary>
+        <div style={{display:"grid",gap:8,padding:10,minWidth:260}}>
+          <input type="search" aria-label="Buscar equipamento" placeholder="Buscar código ou descrição"
+            value={buscaEquipamento} onChange={e=>setBuscaEquipamento(e.target.value)}/>
+          <div style={{display:"flex",gap:8}}>
+            <button type="button" className="btn" onClick={()=>setEquipamentosLocais([])}>Todos do tipo</button>
+            <button type="button" className="btn" onClick={()=>setEquipamentosLocais(null)}>Restaurar</button>
+          </div>
+          <div style={{maxHeight:220,overflowY:"auto",display:"grid",gap:4}}>
+            {encontrados.map(e=><label key={e.codEquipamento} style={{display:"flex",alignItems:"center",gap:6}}>
+              <input type="checkbox" checked={selecionados.includes(e.codEquipamento)}
+                onChange={()=>alternarEquipamento(e.codEquipamento)}/>
+              {e.label}
+            </label>)}
+            {!encontrados.length && <small>Nenhum equipamento encontrado.</small>}
+          </div>
+        </div>
+      </details>
       <label>Início da semana <input type="date" value={rascunho.inicio} onChange={e=>setRascunho(p=>({...p,inicio:e.target.value}))}/></label>
       <label>Fim da semana <input type="date" value={rascunho.fim} onChange={e=>setRascunho(p=>({...p,fim:e.target.value}))}/></label>
       <button className="btn primary" disabled={carregando} onClick={()=>void consultar(rascunho).catch(()=>{})}>Consultar semana</button>
