@@ -177,6 +177,7 @@ export function IndicadoresColheitaProducao({
       desempenhoReqRef.current++;
       setLoadingDesempenho(false);
       setCompletandoEntrada(false);
+      setErrPeriod(null);
       setSubAba(next);
       const nextView = next === "desempenho-producao" ? desempenhoView : null;
       onSubNavigate?.(nextView ? [(SUB_ABA_PATHS[next] ?? "frota-e-disponibilidade"), DESEMPENHO_VIEW_PATHS[nextView]] : [(SUB_ABA_PATHS[next] ?? "frota-e-disponibilidade")]);
@@ -189,6 +190,7 @@ export function IndicadoresColheitaProducao({
       desempenhoReqRef.current++;
       setLoadingDesempenho(false);
       setCompletandoEntrada(false);
+      setErrPeriod(null);
       setDesempenhoView(next);
       onSubNavigate?.([(SUB_ABA_PATHS["desempenho-producao"] ?? "desempenho-e-producao"), DESEMPENHO_VIEW_PATHS[next]]);
     },
@@ -377,6 +379,17 @@ export function IndicadoresColheitaProducao({
       }
     }
   }, [dataFim, dataInicio, safra?.code]);
+
+  // Ao abrir esta visão, carregue o retrato local mesmo que outra visão tenha
+  // apresentado erro de Oracle. Mudanças nos campos de data continuam sendo
+  // aplicadas pelo botão Consultar.
+  const loadDesempenhoRef = useRef(loadDesempenho);
+  loadDesempenhoRef.current = loadDesempenho;
+  useEffect(() => {
+    if (subAba === "desempenho-producao" && desempenhoView === "producao" && !producaoData && !entradaLocal) {
+      void loadDesempenhoRef.current("producao");
+    }
+  }, [subAba, desempenhoView]);
 
   useEffect(() => {
     if (!qualidadeConsultada || subAba !== "qualidade-colheita") return;
