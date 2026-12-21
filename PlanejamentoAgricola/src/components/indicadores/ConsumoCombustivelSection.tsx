@@ -179,6 +179,7 @@ function ConsumoGrupo({
   dias,
   comparacao,
   periodoBase,
+  acumulado,
 }: {
   title: string;
   kind: GrupoKind;
@@ -186,6 +187,7 @@ function ConsumoGrupo({
   totais: IndicadoresProducaoLinha | null;
   dias: number;
   periodoBase: { inicio: string; fim: string };
+  acumulado?: { linhas: IndicadoresProducaoLinha[]; totais: IndicadoresProducaoLinha | null; inicio: string; fim: string; dias: number };
   comparacao?: { linhas: IndicadoresProducaoLinha[]; totais: IndicadoresProducaoLinha | null; inicio: string; fim: string; dias: number };
 }) {
   const painelColhedorasRef = useRef<HTMLDivElement>(null);
@@ -215,6 +217,9 @@ function ConsumoGrupo({
   const linhasComparadas = comparacao?.linhas.filter(r => !selected.size || selected.has(r.codEquipamento)) ?? [];
   const totaisComparados = comparacao ? (selected.size ? totaisDasLinhas(kind, linhasComparadas) : comparacao.totais) : null;
   const tonDiaComparada = comparacao ? resumoTonMaquinaDia(kind, linhasComparadas, totaisComparados, comparacao.dias) : null;
+  const linhasSafra = acumulado?.linhas.filter(r => !selected.size || selected.has(r.codEquipamento)) ?? [];
+  const totaisSafra = acumulado ? (selected.size ? totaisDasLinhas(kind, linhasSafra) : acumulado.totais) : null;
+  const tonDiaSafra = acumulado ? resumoTonMaquinaDia(kind, linhasSafra, totaisSafra, acumulado.dias) : null;
   {
     const meta = kind === "colhedora" ? META.colhedoraLtTon : kind === "trator" ? META.tratorLtTon : META.caminhaoLtTon;
     const metaHora = kind === "caminhao" ? undefined : readMetaCtt(kind, "dieselHr", kind === "colhedora" ? 35 : META.tratorLtHr);
@@ -236,6 +241,8 @@ function ConsumoGrupo({
           equipamentos: visiveis.map(r => ({ codigo: labelEquipamento(r), tonelada: r.ltTon, secundario: kind === "caminhao" ? r.kmLt : r.ltHr })) },
         { inicio: comparacao.inicio, fim: comparacao.fim, indicadores: [tonDiaComparada?.valor, kind === "caminhao" ? totaisComparados?.kmRodados : totaisComparados?.hrsMotor, totaisComparados?.ltTon, totaisComparados?.rsTon],
           equipamentos: linhasComparadas.map(r => ({ codigo: labelEquipamento(r), tonelada: r.ltTon, secundario: kind === "caminhao" ? r.kmLt : r.ltHr })) },
+        ...(acumulado ? [{ inicio: acumulado.inicio, fim: acumulado.fim, indicadores: [tonDiaSafra?.valor, kind === "caminhao" ? totaisSafra?.kmRodados : totaisSafra?.hrsMotor, totaisSafra?.ltTon, totaisSafra?.rsTon],
+          equipamentos: linhasSafra.map(r => ({ codigo: labelEquipamento(r), tonelada: r.ltTon, secundario: kind === "caminhao" ? r.kmLt : r.ltHr })) }] : []),
       ],
     } : undefined;
     return <section className="consumo-grupo consumo-colhedoras" data-presentation-whole data-presentation-visual={title} data-copy-title={title}
@@ -271,6 +278,21 @@ function ConsumoGrupo({
             <GraficoConsumoColhedoras linhas={linhasComparadas} unidade={kind === "caminhao" ? "km/L" : "L/h"} meta={meta} metaHora={metaHora} />
           </div>
         </section>}
+        {acumulado && <section className="consumo-colhedoras-comparacao">
+          <h5>Acumulado da safra · {formatarDataConsumo(acumulado.inicio)} a {formatarDataConsumo(acumulado.fim)}</h5>
+          <div className="consumo-colhedoras-kpis">
+            {[
+              ["Toneladas por máquina/dia", fmt2(tonDiaSafra?.valor)],
+              [kind === "caminhao" ? "Quilômetros rodados" : "Horas rodadas", fmt0(kind === "caminhao" ? totaisSafra?.kmRodados : totaisSafra?.hrsMotor)],
+              ["Litros por tonelada (L/t)", fmt2(totaisSafra?.ltTon)],
+              ["Custo por tonelada (R$/t)", fmt2(totaisSafra?.rsTon)],
+            ].map(([nome,valor]) => <article className="consumo-colhedoras-kpi" key={nome}><div><strong>{valor}</strong><span>{nome}</span></div></article>)}
+          </div>
+          <div className="consumo-colhedoras-charts">
+            <GraficoConsumoColhedoras linhas={linhasSafra} unidade="L/t" meta={meta} />
+            <GraficoConsumoColhedoras linhas={linhasSafra} unidade={kind === "caminhao" ? "km/L" : "L/h"} meta={meta} metaHora={metaHora} />
+          </div>
+        </section>}
         <section className="consumo-colhedoras-resumo">
           <h5>Desempenho em relação à meta de consumo</h5>
           <div className="consumo-colhedoras-resumo-grid">
@@ -292,7 +314,7 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
   const [subAba, setSubAba] = useState<"painel" | "mapa" | "analitico">("painel");
   const [aberto, setAberto] = useState(false);
   const [semana, setSemana] = useState({ inicio: dataInicio, fim: dataFim });
-  const [comparado, setComparado] = useState<{ semanaData: IndicadoresColheitaProducaoData; semana: {inicio: string; fim: string}; mesData: IndicadoresColheitaProducaoData; mesInicio: string } | null>(null);
+  const [comparado, setComparado] = useState<{ semanaData: IndicadoresColheitaProducaoData; semana: {inicio: string; fim: string}; mesData: IndicadoresColheitaProducaoData; mesInicio: string; safraData: IndicadoresColheitaProducaoData; safraInicio: string } | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
   const requisicao = useRef(0);
@@ -309,12 +331,17 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
     setCarregando(true); setErro(""); setComparado(null);
     try {
       const mesInicio = semana.fim.slice(0, 7) + "-01";
+      const ano = Number(semana.fim.slice(0, 4));
+      const mes = Number(semana.fim.slice(5, 7));
+      const safraInicio = `${mes >= 9 ? ano : ano - 1}-09-01`;
       const consultar = (inicio: string, fim: string) => api.indicadoresColheitaProducao({ dataInicio: inicio, dataFim: fim, refDate: fim });
-      const [semanaData, mesData] = await Promise.all([
+      const consultaMes = consultar(mesInicio, semana.fim);
+      const [semanaData, mesData, safraData] = await Promise.all([
         data && semana.inicio === dataInicio && semana.fim === dataFim ? Promise.resolve(data) : consultar(semana.inicio, semana.fim),
-        consultar(mesInicio, semana.fim),
+        consultaMes,
+        safraInicio === mesInicio ? consultaMes : consultar(safraInicio, semana.fim),
       ]);
-      if (id === requisicao.current) setComparado({ semanaData, semana, mesData, mesInicio });
+      if (id === requisicao.current) setComparado({ semanaData, semana, mesData, mesInicio, safraData, safraInicio });
     } catch (e) {
       if (id === requisicao.current) setErro(e instanceof Error ? e.message : "Não foi possível consultar o período.");
     } finally { if (id === requisicao.current) setCarregando(false); }
@@ -322,6 +349,10 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
   const propsComparacao = (kind: GrupoKind) => comparado ? {
     ...comparado.mesData.tabelas[kind], inicio: comparado.mesInicio, fim: comparado.semana.fim,
     dias: Math.max(1, comparado.mesData.filtros.dias || 1),
+  } : undefined;
+  const propsAcumulado = (kind: GrupoKind) => comparado ? {
+    ...comparado.safraData.tabelas[kind], inicio: comparado.safraInicio, fim: comparado.semana.fim,
+    dias: Math.max(1, comparado.safraData.filtros.dias || 1),
   } : undefined;
   const base = comparado?.semanaData ?? data;
   const basePeriodo = comparado?.semana ?? { inicio: dataInicio, fim: dataFim };
@@ -345,7 +376,7 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
           <strong>Semana de referência</strong>
           <label>Início da semana <input type="date" value={semana.inicio} onChange={e => setSemana(p => ({ ...p, inicio: e.target.value }))} /></label>
           <label>Fim da semana <input type="date" value={semana.fim} onChange={e => setSemana(p => ({ ...p, fim: e.target.value }))} /></label>
-          <button type="button" className="btn primary" disabled={carregando} onClick={() => void consultarComparacao()}>{carregando ? "Consultando…" : "Consultar semana e mês"}</button>
+          <button type="button" className="btn primary" disabled={carregando} onClick={() => void consultarComparacao()}>{carregando ? "Consultando…" : "Consultar períodos"}</button>
           {erro && <span role="alert">{erro}</span>}
         </div>}
       </section>}
@@ -358,6 +389,7 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
         dias={diasBase}
         periodoBase={basePeriodo}
         comparacao={propsComparacao("colhedora")}
+        acumulado={propsAcumulado("colhedora")}
       />
       <ConsumoGrupo
         title="TRATORES DE TRANSBORDOS"
@@ -367,6 +399,7 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
         dias={diasBase}
         periodoBase={basePeriodo}
         comparacao={propsComparacao("trator")}
+        acumulado={propsAcumulado("trator")}
       />
       <ConsumoGrupo
         title="CAMINHÕES CANAVIEIROS"
@@ -376,6 +409,7 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
         dias={diasBase}
         periodoBase={basePeriodo}
         comparacao={propsComparacao("caminhao")}
+        acumulado={propsAcumulado("caminhao")}
       />
       </>}
     </div>

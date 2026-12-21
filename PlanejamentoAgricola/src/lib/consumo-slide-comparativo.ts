@@ -9,7 +9,7 @@ const data = (s: string) => s.split("-").reverse().join("/");
 /** Slide independente da largura do navegador ou da prévia do catálogo. */
 export function renderizarConsumoComparativo(json: string): HTMLCanvasElement {
   const d = JSON.parse(json) as Dados;
-  const periodos = d.periodos.slice(0, 2);
+  const periodos = d.periodos.slice(0, 3);
   const canvas = document.createElement("canvas");
   canvas.width = 1920; canvas.height = 1020;
   const c = canvas.getContext("2d")!;
@@ -22,14 +22,14 @@ export function renderizarConsumoComparativo(json: string): HTMLCanvasElement {
   const caixa = (x: number, y: number, w: number, h: number, fundo: string, borda = "#dbe5ef") => {
     c.beginPath(); c.roundRect(x, y, w, h, 10); c.fillStyle = fundo; c.fill(); c.strokeStyle = borda; c.lineWidth = 1; c.stroke();
   };
-  const nomes = ["Semana", "Mês"];
+  const nomes = ["Semana", "Mês", "Safra acumulada"];
   c.fillStyle = "#f5f8fc"; c.fillRect(0, 0, 1600, 850);
   c.fillStyle = "#153b60"; c.fillRect(0, 0, 1600, 74);
   texto(d.titulo, 32, 37, 30, "#fff", 700);
   periodos.forEach((p, i) => {
-    const x = 32 + i * 770;
+    const x = 32 + i * 515;
     c.fillStyle = CORES[i]!; c.beginPath(); c.arc(x + 7, 103, 7, 0, 2 * Math.PI); c.fill();
-    texto(`${nomes[i]} · ${data(p.inicio)} a ${data(p.fim)}`, x + 22, 103, 19, "#334e68", 600, "left", 700);
+    texto(`${nomes[i]} · ${data(p.inicio)} a ${data(p.fim)}`, x + 22, 103, 18, "#334e68", 600, "left", 475);
   });
   const labels = ["Toneladas / máquina / dia", d.unidadeSecundaria === "km/L" ? "Quilômetros rodados" : "Horas rodadas", "Consumo (L/t)", "Custo (R$/t)"];
   labels.forEach((label, i) => {
@@ -37,8 +37,8 @@ export function renderizarConsumoComparativo(json: string): HTMLCanvasElement {
     caixa(x, 130, 370, 152, "#fff");
     texto(label, x + 15, 150, 18, "#334e68", 700, "left", 340);
     periodos.forEach((p, j) => {
-      const cx = x + 95 + j * 175;
-      texto(nomes[j]!, cx, 190, 16, CORES[j]!, 600, "center");
+      const cx = x + 65 + j * 120;
+      texto(nomes[j]!, cx, 190, 15, CORES[j]!, 600, "center", 115);
       texto(numero(p.indicadores[i], i === 1 ? 0 : 2), cx, 220, 23, "#17324e", 700, "center", 112);
     });
     const semana = d.periodos[0]?.indicadores[i], mes = d.periodos[1]?.indicadores[i];
@@ -87,10 +87,10 @@ export function renderizarConsumoComparativo(json: string): HTMLCanvasElement {
     const validos = p.equipamentos.filter(e => e.tonelada != null && Number.isFinite(e.tonelada) && e.tonelada >= 0);
     const dentro = validos.filter(e => e.tonelada! <= d.meta).length;
     const pct = validos.length ? dentro / validos.length * 100 : null;
-    const x = 48 + i * 770;
+    const x = 48 + i * 510;
     texto(`${nomes[i]} · ${pct == null ? "—" : `${dentro} de ${validos.length} (${numero(pct, 1)}%)`}`, x, 759, 18, CORES[i]!, 700);
-    c.fillStyle = "#e2e8f0"; c.fillRect(x, 782, 720, 10);
-    if (pct != null) { c.fillStyle = CORES[i]!; c.fillRect(x, 782, 720 * pct / 100, 10); }
+    c.fillStyle = "#e2e8f0"; c.fillRect(x, 782, 460, 10);
+    if (pct != null) { c.fillStyle = CORES[i]!; c.fillRect(x, 782, 460 * pct / 100, 10); }
   });
   return canvas;
 }
