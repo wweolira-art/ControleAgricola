@@ -1,4 +1,5 @@
 import type { Express, Request } from "express";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { withOracle } from "./oracle.js";
@@ -146,20 +147,8 @@ FROM linhas x LEFT JOIN rh.operacaoagricola op ON op.cod_operacaoagricola=x.ativ
 WHERE ${scope} AND x.faz IS NOT NULL AND x.tal IS NOT NULL
 ORDER BY x.faz,x.zona,x.tal,x.mes,x.ativ,x.categoria`;
 
-export function registerCostTalhaoRoutes(app: Express) {
-  app.get("/api/custo-talhao/locais", async (_req, res) => {
-    try {
-      const rows = await withOracle(async c => (await c.execute(
-        "SELECT cod_fazenda,descricao FROM agricola.fazenda ORDER BY descricao,cod_fazenda", {}, { maxRows: 20000 }
-      )).rows ?? []);
-      res.json(rows.map((r: any) => ({ faz: r.COD_FAZENDA, nome: r.DESCRICAO })));
-    } catch (e) { res.status(503).json({ error: e instanceof Error ? e.message : String(e) }); }
-  });
-  app.get("/api/custo-talhao/relatorio", async (req, res) => {
-    let f: ReturnType<typeof parseCostTalhaoPeriod>;
-    try { f = parseCostTalhaoPeriod(req.query); }
-    catch (e) { res.status(400).json({ error: e instanceof Error ? e.message : String(e) }); return; }
-    try {
+type CostFilters = ReturnType<typeof parseCostTalhaoPeriod>;
+async function loadCostReport(f: CostFilters) {
       const result = await withOracle(async c => {
         const binds = { anomesInicio: f.inicio, anomesFim: f.fim, negociosCsv: null, objetoCusto: null,
           processo: null, subprocesso: null, atividade: null, faz: f.faz, zona: f.zona, tal: f.tal };
@@ -196,15 +185,82 @@ export function registerCostTalhaoRoutes(app: Express) {
         }).filter(r => f.zona == null || r.ZONA === f.zona);
         return { rows: resolved, locations };
       });
-      if ("tooMany" in result) { res.status(422).json({ error: "Consulta muito ampla. Selecione uma fazenda ou reduza o período." }); return; }
-      res.json({
+      if ("tooMany" in result) throw new Error("Consulta muito ampla. Selecione uma fazenda ou reduza o período.");
+      return {
         rows: result.rows.map(r => ({ mes: r.MES, faz: r.FAZ, zona: r.ZONA, tal: r.TAL, atividade: r.ATIV,
           atividadeNome: r.ATIV_DESC, categoria: r.CATEGORIA, item: r.ITEM, itemNome: r.ITEM_DESC,
           origem: r.ORIGEM, valor: r.VALOR })),
         locais: result.locations.map((r: any) => ({ faz: r.COD_FAZENDA, zona: r.ZONA, tal: r.COD_TALHAO,
           nome: r.DESCRICAO_TALHAO, area: r.AREAPRODUCAO ?? r.AREAPLANTADA })),
         inicio: f.inicio, fim: f.fim,
-      });
+      };
+}
+
+type Report = Awaited<ReturnType<typeof loadCostReport>>;
+type Job = {
+  id: string; key: string; state: "queued" | "running" | "done" | "error";
+  updated: number; filters: CostFilters; result?: Report; error?: string;
+};
+const jobs = new Map<string, Job>();
+const queue: Job[] = [];
+let running = 0;
+const JOB_TTL = 10 * 60 * 1000;
+function cleanJobs() {
+  for (const [id, job] of jobs) {
+    if ((job.state === "done" || job.state === "error") && Date.now() - job.updated > JOB_TTL) jobs.delete(id);
+  }
+}
+function runQueuedJobs() {
+  while (running < 2 && queue.length) {
+    const job = queue.shift()!;
+    job.state = "running"; job.updated = Date.now(); running++;
+    void loadCostReport(job.filters).then(result => {
+      job.result = result; job.state = "done";
+    }).catch(e => {
+      job.error = e instanceof Error ? e.message : String(e); job.state = "error";
+    }).finally(() => {
+      job.updated = Date.now(); running--; runQueuedJobs();
+    });
+  }
+}
+
+export function registerCostTalhaoRoutes(app: Express) {
+  app.get("/api/custo-talhao/locais", async (_req, res) => {
+    try {
+      const rows = await withOracle(async c => (await c.execute(
+        "SELECT cod_fazenda,descricao FROM agricola.fazenda ORDER BY descricao,cod_fazenda", {}, { maxRows: 20000 }
+      )).rows ?? []);
+      res.json(rows.map((r: any) => ({ faz: r.COD_FAZENDA, nome: r.DESCRICAO })));
     } catch (e) { res.status(503).json({ error: e instanceof Error ? e.message : String(e) }); }
+  });
+  // A consulta Oracle pode durar mais que o limite de um proxy. A resposta
+  // imediata fornece um identificador para consultar o resultado em separado.
+  app.get(["/api/custo-talhao/relatorio/iniciar", "/api/custo-talhao/relatorio"], (req, res) => {
+    res.set("Cache-Control", "no-store");
+    let filters: CostFilters;
+    try { filters = parseCostTalhaoPeriod(req.query); }
+    catch (e) { res.status(400).json({ error: e instanceof Error ? e.message : String(e) }); return; }
+    cleanJobs();
+    const key = JSON.stringify(filters);
+    const active = [...jobs.values()].find(j => j.key === key && (j.state === "queued" || j.state === "running"));
+    if (active) { res.status(202).json({ id: active.id }); return; }
+    if (queue.length >= 10) { res.status(503).json({ error: "Há muitas consultas em andamento. Tente novamente em alguns minutos." }); return; }
+    // Limita a memória usada pelos resultados já concluídos.
+    if (jobs.size >= 20) {
+      const oldest = [...jobs.values()].filter(j => j.state === "done" || j.state === "error").sort((a,b) => a.updated-b.updated)[0];
+      if (oldest) jobs.delete(oldest.id);
+    }
+    const job: Job = { id: randomUUID(), key, filters, state: "queued", updated: Date.now() };
+    jobs.set(job.id, job); queue.push(job); runQueuedJobs();
+    res.status(202).json({ id: job.id });
+  });
+  app.get("/api/custo-talhao/relatorio/:id", (req, res) => {
+    cleanJobs();
+    const job = jobs.get(String(req.params.id));
+    res.set("Cache-Control", "no-store");
+    if (!job) { res.status(404).json({ error: "A consulta expirou ou o servidor reiniciou. Consulte novamente." }); return; }
+    if (job.state === "error") { res.status(503).json({ error: job.error }); return; }
+    if (job.state === "done") { res.json({ state: job.state, result: job.result }); return; }
+    res.json({ state: job.state });
   });
 }

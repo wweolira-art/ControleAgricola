@@ -32,6 +32,7 @@ async function request<T>(url: string, signal?: AbortSignal): Promise<T> {
   if(r.type==="opaqueredirect" || (r.status>=300 && r.status<400)) {
     throw new Error("A consulta foi redirecionada. Entre novamente no sistema e tente consultar.");
   }
+  if(r.status===524) throw new Error("A conexão com o servidor expirou. Tente consultar novamente.");
   const body=await r.text();
   let data: {error?: string};
   try { data=JSON.parse(body); }
@@ -40,6 +41,24 @@ async function request<T>(url: string, signal?: AbortSignal): Promise<T> {
   }
   if(!r.ok) throw new Error(data?.error || "Falha ao consultar custos ("+r.status+").");
   return data as T;
+}
+function waitForReport(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve,reject)=>{
+    if(signal.aborted){reject(new DOMException("Consulta cancelada","AbortError"));return;}
+    const cancel=()=>{clearTimeout(timer);reject(new DOMException("Consulta cancelada","AbortError"));};
+    const timer=setTimeout(()=>{signal.removeEventListener("abort",cancel);resolve();},3000);
+    signal.addEventListener("abort",cancel,{once:true});
+  });
+}
+async function loadReport(query: URLSearchParams, signal: AbortSignal): Promise<Relatorio> {
+  const {id}=await request<{id:string}>("/api/custo-talhao/relatorio/iniciar?"+query,signal);
+  if(!id) throw new Error("A API está desatualizada. Reinicie o Planejamento Agrícola.");
+  for(;;) {
+    const status=await request<{state:"queued"|"running"|"done";result?:Relatorio}>(
+      "/api/custo-talhao/relatorio/"+encodeURIComponent(id),signal);
+    if(status.state==="done" && status.result) return status.result;
+    await waitForReport(signal);
+  }
 }
 const sum = (r: Linha[]) => r.reduce((a,x)=>a+(x.valor ?? 0),0);
 const keyPlot = (r: {faz:number;zona:number|null;tal:number}) => [r.faz,r.zona ?? "?",r.tal].join("/");
@@ -97,7 +116,7 @@ export function CustoTalhao() {
     const ctrl=new AbortController();controller.current=ctrl;setLoading(true);setError("");setCategory("");setAtividade("");setPage(0);
     const q=new URLSearchParams({safraId:String(safra.id),inicio:compactMonth(inicio),fim:compactMonth(fim)});
     if(faz)q.set("faz",faz);if(zona)q.set("zona",zona);if(tal)q.set("tal",tal);
-    try{const result=await request<Relatorio>("/api/custo-talhao/relatorio?"+q,ctrl.signal);
+    try{const result=await loadReport(q,ctrl.signal);
       if(!ctrl.signal.aborted){setData(result);setLoadedPeriod(inicio+" a "+fim);}
     }catch(e){if(!ctrl.signal.aborted){setError(e instanceof Error?e.message:String(e));setData(null);}}
     finally{if(controller.current===ctrl)setLoading(false);}
@@ -128,7 +147,7 @@ export function CustoTalhao() {
   return <div className="ct-report">
     <div className="ct-screen">
       <section className="ct-panel">
-        <div className="ct-heading"><div><h2>Custo por Talhão</h2><p>Custos por atividade, origem e critério de distribuição.</p></div></div>
+        <div className="ct-heading"><div><h2>Custo por Talhão</h2><p>Custos por atividade, origem e critério de distribuição. Consulta em segundo plano.</p></div></div>
         <div className="ct-filters">
           <label>Safra<input value={safra?.label ?? safra?.code ?? ""} readOnly /></label>
           <label>Mês inicial<input type="month" value={inicio} onChange={e=>setInicio(e.target.value)} /></label>
@@ -141,6 +160,7 @@ export function CustoTalhao() {
           <button className="ct-primary" disabled={loading || !safra} onClick={()=>void consultar()}>{loading?"Consultando…":"Consultar"}</button>
         </div>
         {error && <p role="alert" className="ct-error">{error}</p>}
+        {loading && <p role="status" className="ct-note">Consultando os custos no Oracle. Consultas de uma safra inteira podem levar alguns minutos.</p>}
       </section>
       {data && <>
         <div className="ct-toolbar"><span>Consulta de {loadedPeriod}</span><div>
