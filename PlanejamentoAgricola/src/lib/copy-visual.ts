@@ -258,8 +258,8 @@ function cellPaint(cell: HTMLTableCellElement, row: HTMLTableRowElement) {
   const title = row.classList.contains("indicador-ctt-title") || row.classList.contains("indicador-ctt-frente");
   const cols = row.classList.contains("indicador-ctt-cols");
   const meta = cell.classList.contains("indicador-ctt-meta");
-  const ok = cell.classList.contains("indicador-ctt-tom--ok");
-  const bad = cell.classList.contains("indicador-ctt-tom--bad");
+  const ok = cell.classList.contains("indicador-ctt-tom--ok") || cell.classList.contains("gm-conf-metric--ok");
+  const bad = cell.classList.contains("indicador-ctt-tom--bad") || cell.classList.contains("gm-conf-metric--bad");
   const darkHead = inHead && (title || (cell.tagName === "TH" && !cols && !meta));
   return {
     background: cssColor(
@@ -842,7 +842,9 @@ function composeGmConfBoard(root: HTMLElement) {
     const y = tableY + item.y;
     const bg =
       item.section === "head" ? "#0c2a4d" : item.section === "foot" ? "#e8eef7" : item.even ? "#f4f7fb" : "#ffffff";
-    const fg = item.section === "head" ? "#ffffff" : "#0c1d4a";
+    const fg = item.cell.classList.contains("gm-conf-metric--ok") ? "#15803d"
+      : item.cell.classList.contains("gm-conf-metric--bad") ? "#dc2626"
+      : item.section === "head" ? "#ffffff" : "#0c1d4a";
     ctx.fillStyle = bg;
     ctx.fillRect(x, y, item.w, item.h);
     ctx.strokeStyle = item.section === "head" ? "#0c2a4d" : "#d6e0ec";
