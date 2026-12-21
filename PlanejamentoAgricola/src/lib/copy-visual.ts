@@ -961,6 +961,86 @@ function composeConsumoCompleto(root: HTMLElement) {
 }
 
 function composeLubrificacaoDashboard(root: HTMLElement) {
+  const calendario = root.querySelector<HTMLTableElement>(".lub-frota-grid");
+  if (calendario) {
+    const escala = Math.min(2, MAX_CANVAS_EDGE / 1600, MAX_CANVAS_EDGE / (556 + calendario.rows.length * 30));
+    const largura = 1600, margem = 12, larguraUtil = largura - margem * 2;
+    const alturaTabela = Math.max(1, calendario.rows.length) * 30;
+    const altura = 190 + alturaTabela + 330 + margem * 3;
+    const {out,ctx} = makeCanvas(largura * escala, altura * escala);
+    ctx.scale(escala, escala);
+    const ret = (x:number,y:number,w:number,h:number,cor:string) => {
+      ctx.fillStyle=cor;ctx.fillRect(x,y,w,h);
+    };
+    const texto = (v:string,x:number,y:number,w:number,t:number,cor="#0c1d4a",centro=false,peso=600) => {
+      ctx.fillStyle=cor;ctx.font=`${peso} ${t}px Arial, sans-serif`;ctx.textBaseline="middle";
+      ctx.textAlign=centro?"center":"left";ctx.fillText(compactText(v),centro?x+w/2:x,y,Math.max(1,w));
+    };
+    const painel = (x:number,y:number,w:number,h:number) => {
+      ret(x,y,w,h,"#c5d0de");ret(x+1,y+1,w-2,h-2,"#fff");
+    };
+    ret(0,0,largura,altura,"#e8ecf1");
+    const kpis=[...root.querySelectorAll<HTMLElement>(".lub-kpi")];
+    const faixaMes=92, gap=8, kw=(larguraUtil-faixaMes-gap*(Math.max(1,kpis.length)))/Math.max(1,kpis.length);
+    kpis.forEach((el,i)=>{
+      const x=margem+i*(kw+gap);painel(x,margem,kw,166);
+      texto(el.querySelector("span")?.textContent||"",x+8,30,kw-16,15,"#1e4a8a",true);
+      texto(el.querySelector("strong")?.textContent||"",x+8,65,kw-16,36,"#0c1d4a",true,700);
+      [...el.querySelectorAll("small")].forEach((s,j)=>texto(s.textContent||"",x+8,100+j*19,kw-16,13,
+        s.classList.contains("lub-kpi-variacao--negativa")?"#b91c1c":s.classList.contains("lub-kpi-variacao--positiva")?"#15803d":"#476072",true));
+    });
+    const mx=largura-margem-faixaMes; painel(mx,margem,faixaMes,166);
+    texto("MÊS",mx+4,27,faixaMes-8,12,"#0c1d4a",true);
+    [...root.querySelectorAll<HTMLElement>(".lub-month-slicer button")].forEach((b,i)=>{
+      const x=mx+5+(i%2)*41,y=39+Math.floor(i/2)*21;
+      ret(x,y,38,19,b.classList.contains("active")?"#0c1d4a":"#e8ecf1");
+      texto(b.textContent||"",x,y+10,38,12,b.classList.contains("active")?"#fff":"#0c1d4a",true);
+    });
+    const ty=190; let y=ty;
+    const totalCols=Math.max(2,...[...calendario.rows].map(r=>[...r.cells].reduce((n,c)=>n+c.colSpan,0)));
+    const primeira=larguraUtil*0.14, dia=(larguraUtil-primeira)/(totalCols-1);
+    for(const row of calendario.rows) {
+      let x=margem;
+      for(const cell of row.cells) {
+        const w=x===margem?primeira+Math.max(0,cell.colSpan-1)*dia:cell.colSpan*dia;
+        const head=row.parentElement?.tagName==="THEAD";
+        const faixa=row.classList.contains("lub-grid-month");
+        ret(x,y,w,30,"#c5d0de");ret(x+0.6,y+0.6,w-1.2,28.8,faixa?"#0c1d4a":head?"#e8ecf1":row.sectionRowIndex%2?"#f3f6fa":"#fff");
+        const dot=cell.querySelector(".lub-dot");
+        if(dot) {
+          ctx.fillStyle=dot.classList.contains("lub-dot--programado")?"#9ca3af":"#4eb5e8";
+          ctx.beginPath();ctx.arc(x+w/2,y+15,5,0,Math.PI*2);ctx.fill();
+        }
+        const code=cell.querySelector(".lub-frota-code");
+        if(code) {
+          const partes=[...cell.querySelectorAll("span")].map(s=>s.textContent||"").join("   ");
+          texto(partes,x+4,y+15,w-8,12,"#0c1d4a",true);
+        } else texto(cellCopyText(cell),x+2,y+15,w-4,head?12:13,faixa?"#fff":"#0c1d4a",true);
+        x+=w;
+      }
+      y+=30;
+    }
+    const cy=y+margem, dw=larguraUtil*0.25, cw=larguraUtil-dw-gap;
+    const paineis=[...root.querySelectorAll<HTMLElement>(".lub-bottom .lub-panel")];
+    paineis.slice(0,2).forEach((p,i)=>{
+      const x=i?margem+dw+gap:margem,w=i?cw:dw;
+      painel(x,cy,w,330);texto(p.querySelector("h4")?.textContent||"",x+12,cy+20,w-24,17);
+      const canvas=p.querySelector("canvas");
+      if(canvas && canvas.width && canvas.height) {
+        if(i===0) {
+          const ajuste=Math.min((w-24)/canvas.width,278/canvas.height);
+          const iw=canvas.width*ajuste, ih=canvas.height*ajuste;
+          ctx.drawImage(canvas,x+(w-iw)/2,cy+40+(278-ih)/2,iw,ih);
+        } else ctx.drawImage(canvas,x+12,cy+40,w-24,278);
+        const centro=p.querySelector(".lub-donut-center");
+        if(centro) {
+          texto(centro.querySelector("small")?.textContent||"",x+12,cy+165,(w-24)*0.62,14,"#0c1d4a",true);
+          texto(centro.querySelector("strong")?.textContent||"",x+12,cy+186,(w-24)*0.62,24,"#0c1d4a",true,700);
+        }
+      }
+    });
+    return out.toDataURL("image/png");
+  }
   const larguraAnterior = root.style.width;
   const scrolls = [...root.querySelectorAll<HTMLElement>(".lub-grid-scroll, .lub-venc-scroll")].map(el => ({
     el, style: el.getAttribute("style"), left: el.scrollLeft, top: el.scrollTop,
@@ -1024,7 +1104,8 @@ function composeLubrificacaoDashboard(root: HTMLElement) {
 
 /** Captura a versão renderizada com os filtros atuais para um slide. */
 export function capturarVisualApresentacao(root:HTMLElement) {
-  if(root.hasAttribute("data-lubrificacao-dashboard")) return composeLubrificacaoDashboard(root);
+  const lubrificacao=root.closest<HTMLElement>("[data-lubrificacao-dashboard]");
+  if(lubrificacao) return composeLubrificacaoDashboard(lubrificacao);
   if(root.dataset.manutencaoExportacao) return renderizarDisponibilidadeManutencao(
     JSON.parse(root.dataset.manutencaoExportacao) as DadosVisualDisponibilidade).toDataURL("image/png");
   if (root.dataset.consumoExportacao) return renderizarConsumoComparativo(root.dataset.consumoExportacao).toDataURL("image/png");
