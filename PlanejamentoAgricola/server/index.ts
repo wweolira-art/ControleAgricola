@@ -83,6 +83,7 @@ import { loadEnvFile } from "./oracle.js";
 import { registerColheitaRoutes } from "./colheita-routes.js";
 import { registerIndicadoresRoutes } from "./indicadores-routes.js";
 import { registerCustoRoutes } from "./custo-routes.js";
+import { registerCostTalhaoRoutes } from "./custo-talhao.js";
 import { registerRecursosHumanosRoutes } from "./recursos-humanos.js";
 import {
   createSessionToken,
@@ -1183,6 +1184,7 @@ registerIndicadoresRoutes(app);
 registerAutomotivoFerramentasRoutes(app);
 registerMultasRoutes(app);
 registerCustoRoutes(app);
+registerCostTalhaoRoutes(app);
 registerRecursosHumanosRoutes(app);
 
 app.get("/api/entrada-cana/config", (_req, res) => {

@@ -6,6 +6,7 @@ import { canAccessPage, firstAllowedPage } from "./lib/permissions";
 
 export type CostPlanningView =
   | { tab: "dash" }
+  | { tab: "custoTalhao" }
   | { tab: "premissas" }
   | { tab: "autoCalc" }
   | { tab: "orcadoRealizado" }

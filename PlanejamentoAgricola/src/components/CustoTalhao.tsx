@@ -1,0 +1,214 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { authStorage } from "../api";
+import { useApp } from "../store";
+
+type Local = { faz: number; zona: number | null; tal: number; nome: string | null; area: number | null };
+type Linha = { mes: string; faz: number; zona: number | null; tal: number; atividade: number | null;
+  atividadeNome: string | null; categoria: string; item: string | null; itemNome: string | null; origem: string; valor: number | null };
+type Relatorio = { rows: Linha[]; locais: Local[]; inicio: string; fim: string };
+type Fazenda = { faz: number; nome: string };
+const palette = ["#167758","#287bb5","#e29a32","#7356ad","#0f8795","#ad6544","#64748b","#b24c76","#819342"];
+const categories = ["Insumos","Mão de obra","Máquinas","Serviços de terceiros","Oficina","Transporte","Administrativo e apoio","Arrendamento","Outros indiretos"];
+const color = (s: string) => palette[Math.max(0,categories.indexOf(s)) % palette.length];
+const brl = (n: number) => n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const num = (n: number) => n.toLocaleString("pt-BR",{maximumFractionDigits:2});
+const month = (s: string) => s.slice(0,4)+"-"+s.slice(4,6);
+const compactMonth = (s: string) => s.replace("-","");
+const monthLabel = (s: string) => s.slice(4,6)+"/"+s.slice(2,4);
+function range(code: string) {
+  const yy=Number(code.match(/^(\d{2})\//)?.[1] ?? new Date().getFullYear()%100);
+  const y=yy>=90?1900+yy:2000+yy;
+  return {inicio:y+"09",fim:(y+1)+"08"};
+}
+async function request<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const token=authStorage.getToken();
+  const r=await fetch(url,{signal,headers:token?{Authorization:"Bearer "+token}:{},cache:"no-store"});
+  const data=await r.json();
+  if(!r.ok) throw new Error(data.error || "Falha ao consultar custos.");
+  return data as T;
+}
+const sum = (r: Linha[]) => r.reduce((a,x)=>a+(x.valor ?? 0),0);
+const keyPlot = (r: {faz:number;zona:number|null;tal:number}) => [r.faz,r.zona ?? "?",r.tal].join("/");
+function groupRows<T>(rows: T[], key: (r:T)=>string) {
+  const map=new Map<string,T[]>();
+  for(const r of rows){const k=key(r); const a=map.get(k); if(a)a.push(r);else map.set(k,[r]);}
+  return map;
+}
+function exportRows(rows: Linha[], farms: Fazenda[], filename: string) {
+  return import("xlsx").then(XLSX=>{
+    const sheet=XLSX.utils.json_to_sheet(rows.map(r=>({
+      Mês:monthLabel(r.mes),Fazenda:r.faz,Nome:farms.find(f=>f.faz===r.faz)?.nome ?? "",
+      Zona:r.zona,Talhão:r.tal,Atividade:r.atividade,Descrição:r.atividadeNome,Categoria:r.categoria,
+      Item:r.item,Produto:r.itemNome,Origem:r.origem,Valor:r.valor
+    })));
+    const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,"Lançamentos");
+    const summary=[...groupRows(rows,r=>r.categoria)].map(([categoria,items])=>({Categoria:categoria,Valor:sum(items)}));
+    XLSX.utils.book_append_sheet(book,XLSX.utils.json_to_sheet(summary),"Resumo por categoria");
+    const activities=[...groupRows(rows,r=>r.atividadeNome ?? "Sem atividade")].map(([atividade,items])=>({Atividade:atividade,Valor:sum(items)}));
+    XLSX.utils.book_append_sheet(book,XLSX.utils.json_to_sheet(activities),"Resumo por atividade");
+    XLSX.writeFile(book,filename);
+  });
+}
+
+export function CustoTalhao() {
+  const {safra}=useApp();
+  const initial=range(safra?.code ?? "");
+  const [inicio,setInicio]=useState(month(initial.inicio)),[fim,setFim]=useState(month(initial.fim));
+  const [faz,setFaz]=useState(""),[zona,setZona]=useState(""),[tal,setTal]=useState(""),[atividade,setAtividade]=useState("");
+  const [farms,setFarms]=useState<Fazenda[]>([]),[data,setData]=useState<Relatorio|null>(null);
+  const [loading,setLoading]=useState(false),[error,setError]=useState(""),[category,setCategory]=useState("");
+  const [audit,setAudit]=useState(false),[page,setPage]=useState(0),[sort,setSort]=useState<"total"|"ha">("total");
+  const [loadedPeriod,setLoadedPeriod]=useState("");
+  useEffect(()=>{
+    const r=range(safra?.code ?? "");setInicio(month(r.inicio));setFim(month(r.fim));
+    setData(null);setCategory("");setError("");setZona("");setTal("");setAtividade("");
+  },[safra?.id,safra?.code]);
+  useEffect(()=>{
+    const ctrl=new AbortController();
+    request<Fazenda[]>("/api/custo-talhao/locais",ctrl.signal).then(setFarms).catch(e=>{if(e.name!=="AbortError")setError(e.message);});
+    return ()=>ctrl.abort();
+  },[]);
+  const controller=useRef<AbortController|null>(null);
+  useEffect(()=>{
+    controller.current?.abort();
+    setLoading(false);setData(null);setError("");setCategory("");setAtividade("");setPage(0);
+    return ()=>controller.current?.abort();
+  },[safra?.id,inicio,fim,faz,zona,tal]);
+  async function consultar(){
+    if(!safra) return;
+    if(!inicio || !fim || inicio>fim){setError("Informe um período válido.");return;}
+    const bounds=range(safra.code);
+    if(compactMonth(inicio)<bounds.inicio || compactMonth(fim)>bounds.fim){setError("Selecione meses dentro da safra.");return;}
+    controller.current?.abort();
+    const ctrl=new AbortController();controller.current=ctrl;setLoading(true);setError("");setCategory("");setAtividade("");setPage(0);
+    const q=new URLSearchParams({safraId:String(safra.id),inicio:compactMonth(inicio),fim:compactMonth(fim)});
+    if(faz)q.set("faz",faz);if(zona)q.set("zona",zona);if(tal)q.set("tal",tal);
+    try{const result=await request<Relatorio>("/api/custo-talhao/relatorio?"+q,ctrl.signal);
+      if(!ctrl.signal.aborted){setData(result);setLoadedPeriod(inicio+" a "+fim);}
+    }catch(e){if(!ctrl.signal.aborted){setError(e instanceof Error?e.message:String(e));setData(null);}}
+    finally{if(controller.current===ctrl)setLoading(false);}
+  }
+  const all=data?.rows ?? [];
+  const activities=useMemo(()=>[...groupRows(all,r=>String(r.atividade ?? "")+"|"+(r.atividadeNome ?? "Sem atividade")).keys()].sort(),[all]);
+  const rows=useMemo(()=>all.filter(r=>!atividade || String(r.atividade ?? "")+"|"+(r.atividadeNome ?? "Sem atividade")===atividade),[all,atividade]);
+  const visible=useMemo(()=>rows.filter(r=>!category || r.categoria===category),[rows,category]);
+  const byCategory=useMemo(()=>[...groupRows(rows,r=>r.categoria)].map(([name,items])=>({name,value:sum(items)})).sort((a,b)=>b.value-a.value),[rows]);
+  const total=sum(rows);
+  const locMap=useMemo(()=>new Map((data?.locais ?? []).map(l=>[keyPlot(l),l])),[data]);
+  const plots=useMemo(()=>[...groupRows(rows,keyPlot)].map(([key,items])=>{
+    const r=items[0],loc=locMap.get(key);return {key,faz:r.faz,zona:r.zona,tal:r.tal,area:loc?.area ?? null,nome:loc?.nome,value:sum(items)};
+  }).sort((a,b)=>sort==="ha"?(b.area && a.area ? b.value/b.area-a.value/a.area : a.area ? -1 : b.area ? 1 : 0):b.value-a.value),[rows,locMap,sort]);
+  const area=plots.length && plots.every(p=>p.area!=null && p.area>0) ? plots.reduce((a,p)=>a+(p.area ?? 0),0) : null;
+  const byActivity=useMemo(()=>[...groupRows(visible,r=>String(r.atividade ?? "")+"|"+(r.atividadeNome ?? "Sem atividade"))]
+    .map(([name,items])=>({name,items,value:sum(items)})).sort((a,b)=>b.value-a.value),[visible]);
+  const months=useMemo(()=>[...groupRows(rows,r=>r.mes)].sort(([a],[b])=>a.localeCompare(b)).map(([mes,items])=>({
+    mes,values:[...groupRows(items,r=>r.categoria)].map(([name,rs])=>({name,value:sum(rs)})),value:sum(items)
+  })),[rows]);
+  const maxMonth=Math.max(1,...months.map(m=>m.values.reduce((a,v)=>a+Math.max(0,v.value),0)));
+  const maxNeg=Math.max(0,...months.map(m=>m.values.reduce((a,v)=>a+Math.max(0,-v.value),0)));
+  const positive=byCategory.reduce((a,c)=>a+Math.max(0,c.value),0);
+  let pos=0;
+  const donut=byCategory.filter(c=>c.value>0).map(c=>{const start=pos;pos+=100*c.value/positive;return color(c.name)+" "+start+"% "+pos+"%";}).join(",");
+  const farmName=(id:number)=>farms.find(f=>f.faz===id)?.nome ?? String(id);
+  const exportExcel=()=>void exportRows(visible,farms,"custo-por-talhao.xlsx").catch(e=>setError(String(e)));
+  return <div className="ct-report">
+    <div className="ct-screen">
+      <section className="ct-panel">
+        <div className="ct-heading"><div><h2>Custo por Talhão</h2><p>Custos por atividade, origem e critério de distribuição.</p></div></div>
+        <div className="ct-filters">
+          <label>Safra<input value={safra?.label ?? safra?.code ?? ""} readOnly /></label>
+          <label>Mês inicial<input type="month" value={inicio} onChange={e=>setInicio(e.target.value)} /></label>
+          <label>Mês final<input type="month" value={fim} onChange={e=>setFim(e.target.value)} /></label>
+          <label>Fazenda<select value={faz} onChange={e=>{setFaz(e.target.value);setZona("");setTal("");}}>
+            <option value="">Todas as fazendas</option>{farms.map(f=><option key={f.faz} value={f.faz}>{f.nome} ({f.faz})</option>)}
+          </select></label>
+          <label>Zona<input type="number" min="0" placeholder="Todas" value={zona} onChange={e=>setZona(e.target.value)} /></label>
+          <label>Talhão<input type="number" min="0" placeholder="Todos" value={tal} onChange={e=>setTal(e.target.value)} /></label>
+          <button className="ct-primary" disabled={loading || !safra} onClick={()=>void consultar()}>{loading?"Consultando…":"Consultar"}</button>
+        </div>
+        {error && <p role="alert" className="ct-error">{error}</p>}
+      </section>
+      {data && <>
+        <div className="ct-toolbar"><span>Consulta de {loadedPeriod}</span><div>
+          <button onClick={exportExcel}>Exportar Excel</button><button onClick={()=>window.print()}>Imprimir / PDF</button>
+        </div></div>
+        <div className="ct-cards">
+          {[["Custo total",brl(total)],["Custos diretos",brl(sum(rows.filter(r=>r.origem.startsWith("Direto"))))],
+            ["Rateados e estimados",brl(sum(rows.filter(r=>!r.origem.startsWith("Direto"))))],
+            ["Custo por hectare",area?brl(total/area):"Indisponível"]].map(([label,value])=>
+            <div className="ct-card" key={label}><span>{label}</span><strong>{value}</strong></div>)}
+        </div>
+        <div className="ct-grid">
+          <section className="ct-panel"><h3>Composição do custo</h3>
+            {byCategory.length ? <div className="ct-composition">
+              <div className="ct-donut" style={{background:donut?"conic-gradient("+donut+")":"#dbe4e9"}}><div>{brl(total)}</div></div>
+              <div className="ct-legend">{byCategory.map(c=><button key={c.name} onClick={()=>{setCategory(category===c.name?"":c.name);setPage(0);}} className={category===c.name?"selected":""}>
+                <i style={{background:color(c.name)}}/><span>{c.name}</span><b>{brl(c.value)}</b>
+              </button>)}</div>
+            </div>:<p>Sem lançamentos no período.</p>}
+          </section>
+          <section className="ct-panel"><h3>Evolução mensal</h3>
+            <div className="ct-months">{months.map(m=><div className="ct-month" key={m.mes}>
+              <b>{brl(m.value)}</b><div className="ct-positive" title={m.values.map(v=>v.name+": "+brl(v.value)).join("\n")}>
+                {m.values.filter(v=>v.value>0).map(v=><i key={v.name} style={{height:100*v.value/maxMonth+"%",background:color(v.name)}}/>)}
+              </div><div className="ct-negative" style={{height:maxNeg?45:0}}>
+                {m.values.filter(v=>v.value<0).map(v=><i key={v.name} style={{height:100*(-v.value)/maxNeg+"%",background:color(v.name)}}/>)}
+              </div><span>{monthLabel(m.mes)}</span>
+            </div>)}</div>
+            <p className="ct-note">Valores negativos aparecem abaixo da linha de base.</p>
+          </section>
+        </div>
+        <section className="ct-panel"><div className="ct-heading"><h3>Custos por atividade</h3>
+          <label>Atividade <select value={atividade} onChange={e=>{setAtividade(e.target.value);setPage(0);}}>
+            <option value="">Todas</option>{activities.map(a=><option key={a} value={a}>{a.split("|")[1]}</option>)}
+          </select></label></div>
+          {category && <button onClick={()=>setCategory("")}>Limpar categoria · {category}</button>}
+          <div className="ct-table-wrap"><table><thead><tr><th>Atividade</th><th>Insumos</th><th>Máquinas</th><th>Mão de obra</th><th>Terceiros</th><th>Total</th></tr></thead>
+          <tbody>{byActivity.map(a=>{
+            const cat=(name:string)=>sum(a.items.filter(r=>r.categoria===name));
+            return <tr key={a.name}><td><details><summary>{a.name.split("|")[1]}</summary>
+              <div className="ct-detail">{a.items.map((r,i)=><div key={i}><span>{r.itemNome ?? r.item ?? "Sem descrição"} · {r.categoria}</span><b>{brl(r.valor ?? 0)}</b></div>)}</div>
+            </details></td><td>{brl(cat("Insumos"))}</td><td>{brl(cat("Máquinas"))}</td><td>{brl(cat("Mão de obra"))}</td><td>{brl(cat("Serviços de terceiros"))}</td><td><b>{brl(a.value)}</b></td></tr>;
+          })}</tbody></table></div>
+          <p className="ct-note">O total da atividade inclui também os custos indiretos.</p>
+        </section>
+        <section className="ct-panel"><div className="ct-heading"><h3>Comparativo entre talhões</h3>
+          <label>Ordenar por <select value={sort} onChange={e=>setSort(e.target.value as "total"|"ha")}><option value="total">Custo total</option><option value="ha">R$/ha</option></select></label></div>
+          <div className="ct-table-wrap"><table><thead><tr><th>Fazenda</th><th>Zona</th><th>Talhão</th><th>Área (ha)</th><th>Custo total</th><th>R$/ha</th></tr></thead>
+          <tbody>{plots.map(p=><tr key={p.key}><td>{farmName(p.faz)} ({p.faz})</td><td>{p.zona ?? "—"}</td><td>{p.tal}</td>
+            <td>{p.area?num(p.area):"—"}</td><td>{brl(p.value)}</td><td>{p.area?brl(p.value/p.area):"—"}</td></tr>)}</tbody></table></div>
+          <p className="ct-note">Área cadastral mais recente dos talhões com lançamentos. Áreas ausentes impedem o cálculo de R$/ha.</p>
+        </section>
+        <section className="ct-panel"><button className="ct-toggle" onClick={()=>{setAudit(!audit);setPage(0);}}>
+          {audit?"▾":"▸"} Auditoria dos lançamentos ({visible.length})
+        </button>
+        {audit && <><div className="ct-table-wrap"><table><thead><tr><th>Mês</th><th>Fazenda / talhão</th><th>Atividade</th><th>Item</th><th>Origem</th><th>Valor</th></tr></thead>
+          <tbody>{visible.slice(page*100,(page+1)*100).map((r,i)=><tr key={i}><td>{monthLabel(r.mes)}</td>
+            <td>{farmName(r.faz)} / {r.tal}</td><td>{r.atividadeNome ?? "—"}</td><td>{r.item} · {r.itemNome ?? "—"}</td>
+            <td><span className={"ct-badge "+(r.origem.startsWith("Direto")?"direct":r.origem.startsWith("Estimado")?"estimated":"allocated")}>{r.origem}</span></td>
+            <td>{brl(r.valor ?? 0)}</td></tr>)}</tbody></table></div>
+          <div className="ct-toolbar"><span>Página {page+1} de {Math.max(1,Math.ceil(visible.length/100))}</span><div>
+            <button disabled={!page} onClick={()=>setPage(page-1)}>Anterior</button>
+            <button disabled={(page+1)*100>=visible.length} onClick={()=>setPage(page+1)}>Próxima</button></div></div></>}
+        </section>
+        <p className="ct-note">Rateio de máquinas por horas e histórico do equipamento. Apontamentos de RH vinculados ao subprocesso de máquinas são excluídos para reduzir dupla contagem. Despesas contábeis e indiretas são estimadas por área apontada no mês e objeto de custo. A conciliação pode exigir revisão de sobreposições. Serviços sem zona só recebem atribuição quando o cadastro identifica uma única zona.</p>
+      </>}
+      {!data && !loading && <section className="ct-panel"><p>Selecione os filtros e consulte os custos da safra.</p></section>}
+    </div>
+    {data && <div className="ct-print"><h1>Custo por Talhão</h1><p>{loadedPeriod} · Total {brl(total)}</p>
+      <h2>Resumo por categoria</h2>
+      <table><thead><tr><th>Categoria</th><th>Valor</th></tr></thead><tbody>
+        {byCategory.map(c=><tr key={c.name}><td>{c.name}</td><td>{brl(c.value)}</td></tr>)}
+      </tbody></table>
+      <h2>Custos por atividade</h2>
+      <table><thead><tr><th>Atividade</th><th>Valor</th></tr></thead><tbody>
+        {byActivity.map(a=><tr key={a.name}><td>{a.name.split("|")[1]}</td><td>{brl(a.value)}</td></tr>)}
+      </tbody></table>
+      <h2>Detalhamento</h2>
+      <table><thead><tr><th>Fazenda / talhão</th><th>Atividade</th><th>Categoria</th><th>Item</th><th>Origem</th><th>Valor</th></tr></thead>
+      <tbody>{visible.map((r,i)=><tr key={i}><td>{farmName(r.faz)} / {r.tal}</td><td>{r.atividadeNome}</td>
+        <td>{r.categoria}</td><td>{r.itemNome}</td><td>{r.origem}</td><td>{brl(r.valor ?? 0)}</td></tr>)}</tbody></table>
+      <p>Valores rateados e estimados sujeitos a conciliação contábil.</p>
+    </div>}
+  </div>;
+}

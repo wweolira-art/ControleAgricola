@@ -18006,3 +18006,64 @@ html[data-theme="dark"] .gm-root .gm-metas-btn.active {
     height: 320px;
   }
 }
+
+/* Custo por Talhão */
+.ct-report { color:#19364b; }
+.ct-screen { display:grid; gap:14px; }
+.ct-panel,.ct-card { background:#fff; border:1px solid #d7e2e8; border-radius:12px; padding:18px; box-shadow:0 3px 12px #14365012; }
+.ct-panel h2,.ct-panel h3 { color:#143650; margin:0 0 9px; }
+.ct-panel p { margin:5px 0 12px; }
+.ct-heading,.ct-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.ct-filters { display:flex; align-items:end; flex-wrap:wrap; gap:12px; }
+.ct-report label { display:grid; gap:5px; font-size:12px; font-weight:650; color:#38556a; }
+.ct-report input,.ct-report select { color:#19364b; background:#fff; border:1px solid #b9cbd5; border-radius:7px; padding:8px 10px; min-height:36px; max-width:100%; }
+.ct-report input[type=number] { width:100px; }
+.ct-report button { color:#173b55; background:#f1f6f8; border:1px solid #c3d4dc; border-radius:7px; padding:8px 12px; cursor:pointer; }
+.ct-report button:disabled { opacity:.55; cursor:default; }
+.ct-report .ct-primary { background:#176b51; border-color:#176b51; color:white; font-weight:700; }
+.ct-toolbar > div { display:flex; gap:8px; }
+.ct-toolbar { color:#526b79; font-size:13px; }
+.ct-cards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.ct-card { display:grid; gap:8px; }
+.ct-card span { color:#536b78; font-size:13px; }
+.ct-card strong { font-size:clamp(17px,2vw,27px); color:#123552; overflow-wrap:anywhere; }
+.ct-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.ct-composition { display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+.ct-donut { width:150px; aspect-ratio:1; border-radius:50%; display:grid; place-items:center; flex:none; }
+.ct-donut > div { width:72%; height:72%; background:white; border-radius:50%; display:grid; place-items:center; font-size:13px; font-weight:bold; }
+.ct-legend { flex:1; min-width:180px; display:grid; gap:4px; }
+.ct-legend button { display:flex; align-items:center; gap:7px; background:white; border-color:transparent; text-align:left; font-size:12px; padding:5px; }
+.ct-legend button.selected { border-color:#287bb5; background:#edf6fb; }
+.ct-legend i { width:10px; height:10px; border-radius:3px; flex:none; }
+.ct-legend b { margin-left:auto; white-space:nowrap; }
+.ct-months { display:flex; gap:9px; overflow-x:auto; padding:10px 2px; align-items:end; }
+.ct-month { flex:1 0 52px; text-align:center; display:grid; font-size:11px; gap:3px; color:#506978; }
+.ct-month b { font-size:10px; white-space:nowrap; }
+.ct-positive,.ct-negative { display:flex; flex-direction:column-reverse; justify-content:flex-start; align-items:center; }
+.ct-positive { height:150px; border-bottom:1px solid #9db1bd; }
+.ct-negative { flex-direction:column; }
+.ct-positive i,.ct-negative i { width:65%; min-width:12px; display:block; }
+.ct-table-wrap { overflow:auto; max-width:100%; }
+.ct-report table { border-collapse:collapse; width:100%; font-size:13px; color:#19364b; }
+.ct-report th { background:#173c58; color:#fff; text-align:left; padding:10px; white-space:nowrap; }
+.ct-report td { padding:9px 10px; border-bottom:1px solid #e0e8eb; vertical-align:top; }
+.ct-report tbody tr:nth-child(even) { background:#f3f7f8; }
+.ct-report summary { cursor:pointer; font-weight:650; min-width:160px; }
+.ct-detail { display:grid; gap:5px; padding:10px 0; min-width:260px; }
+.ct-detail div { display:flex; justify-content:space-between; gap:10px; }
+.ct-note { font-size:12px; color:#536b78; }
+.ct-error { color:#a42424; background:#fff0ef; padding:9px; border-radius:6px; }
+.ct-badge { border-radius:12px; padding:3px 7px; font-size:11px; background:#e5eff8; white-space:nowrap; }
+.ct-badge.direct { background:#e2f3e9; color:#176642; }
+.ct-badge.estimated { background:#fff0d2; color:#805000; }
+.ct-print { display:none; }
+@media(max-width:900px) { .ct-grid { grid-template-columns:1fr; } .ct-cards { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:480px) { .ct-panel,.ct-card { padding:11px; } .ct-cards { gap:6px; } }
+@media print {
+  body:has(.ct-report) * { visibility:hidden !important; }
+  body:has(.ct-report) .ct-print,body:has(.ct-report) .ct-print * { visibility:visible !important; }
+  body:has(.ct-report) .ct-print { display:block; position:absolute; left:0; top:0; width:100%; }
+  .ct-print table { font-size:9pt; }
+  .ct-print tr { break-inside:avoid; }
+  .ct-print thead { display:table-header-group; }
+}

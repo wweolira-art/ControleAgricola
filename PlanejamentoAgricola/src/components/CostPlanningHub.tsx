@@ -26,6 +26,7 @@ import { externalFrameTitle, isFuncionarioExternalReport, mergeTabsByLabel } fro
 import { MergedTabPicker, useMergedTabSelection } from "./MergedTabPicker";
 import { FuncionarioOrcamentoRefreshBar } from "./FuncionarioOrcamentoRefresh";
 import { SafraLoadProvider } from "./SafraLoadProgress";
+import { CustoTalhao } from "./CustoTalhao";
 
 const COST_PLANNING_MAIN_TABS = COST_PLANNING_TABS.filter(
   (row) => row.tab !== "resumo" && row.tab !== "dash",
@@ -97,6 +98,8 @@ export function costPlanningSubtitle(view: CostPlanningView, safraLabel?: string
   switch (view.tab) {
     case "dash":
       return "Totais por processo, comparativo de safra e orçamento por subprocesso.";
+    case "custoTalhao":
+      return "Custos por atividade e talhão, com origem e critérios de rateio.";
     case "premissas":
       return "Parâmetros que alimentam todas as outras abas.";
     case "autoCalc":
@@ -332,6 +335,7 @@ export function CostPlanningHub({
         ) : null}
       </SafraLoadProvider>
       {view.tab === "premissas" && canAccessCostTab(permissions, "premissas") ? <Premissas /> : null}
+      {view.tab === "custoTalhao" && canAccessCostTab(permissions, "custoTalhao") ? <CustoTalhao /> : null}
       {view.tab === "autoCalc" && canAccessCostTab(permissions, "autoCalc") ? <AutoCalc /> : null}
       {view.tab === "orcadoRealizado" && canAccessCostTab(permissions, "orcadoRealizado") ? (
         <OrcadoRealizado embedded />

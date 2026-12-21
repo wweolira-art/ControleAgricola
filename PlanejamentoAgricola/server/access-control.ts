@@ -20,6 +20,7 @@ const PUBLIC_MUTATION_PREFIXES = ["/api/auth/login", "/api/auth/logout"];
 const SAFRA_NAV_PREFIXES = ["/api/safras/current"];
 
 const SCOPED_COST_PLANNING_GLOBAL_PATHS = [
+  "/api/custo-talhao",
   "/api/dashboard",
   "/api/resumo",
   "/api/premissas",
@@ -196,6 +197,7 @@ function resolveEditPermission(req: Request): string | string[] | null | undefin
  * somente uma subaba poderia consultar diretamente os dados das demais.
  */
 function resolveCostPlanningViewPermission(path: string): string | undefined {
+  if (path.startsWith("/api/custo-talhao/")) return "tab:custoTalhao";
   if (path === "/api/dashboard" || path.startsWith("/api/dashboard/")) return "tab:dash";
   if (path === "/api/resumo" || path.startsWith("/api/resumo/")) return "tab:resumo";
   if (path === "/api/premissas" || path.startsWith("/api/premissas/")) return "tab:premissas";

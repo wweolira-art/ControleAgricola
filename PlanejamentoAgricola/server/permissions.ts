@@ -31,6 +31,7 @@ export const PAGE_PERMISSIONS = [
 
 export const COST_PLANNING_TABS = [
   { key: "tab:dash", label: "Visão geral" },
+  { key: "tab:custoTalhao", label: "Custo por Talhão" },
   { key: "tab:premissas", label: "Premissas" },
   { key: "tab:autoCalc", label: "Cálculo automático" },
   { key: "tab:orcadoRealizado", label: "Orçado x realizado" },
