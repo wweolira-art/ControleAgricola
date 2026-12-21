@@ -1,7 +1,26 @@
 import {novoId,type VisualSlide} from "./apresentacaoPersonalizada";
 
+/** Recupera capturas antigas feitas após navegar entre as subabas de colheita. */
+export function prepararVisualConsumo(v:VisualSlide):VisualSlide {
+  if(!/^(COLHEDEIRA DE CANA|TRATORES DE TRANSBORDOS|CAMINHÕES CANAVIEIROS)$/i.test(v.titulo)) return v;
+  const base=v.caminho.match(/^(.*\/colheita-producao)(?:\/.*)?$/i)?.[1];
+  if(!base) return v;
+  const controles=v.controles??[];
+  const inicio=controles.find(c=>c.tipo==="date" && /in[ií]cio da semana/i.test(c.nome));
+  const fim=controles.find(c=>c.tipo==="date" && /fim da semana/i.test(c.nome));
+  let contexto=v.contexto;
+  if(!contexto && (!v.layoutAmplo || (inicio?.valor && fim?.valor))) {
+    contexto=JSON.stringify({titulo:v.titulo,selecionados:[],
+      semana:v.layoutAmplo?{inicio:inicio!.valor,fim:fim!.valor}:undefined});
+  }
+  const filtros=controles.filter(c=>!(/in[ií]cio da semana|fim da semana/i.test(c.nome)))
+    .map((c,indice)=>({...c,indice}));
+  return {...v,caminho:base+"/consumo-de-combustivel",controles:filtros,contexto};
+}
+
 /** Consulta novamente a origem em uma janela isolada, usando os filtros da captura. */
 export function atualizarVisualSalvo(v:VisualSlide):Promise<VisualSlide> {
+  v=prepararVisualConsumo(v);
   if(!v.controles?.length) return Promise.reject(new Error("Este visual não tem filtros salvos. Adicione-o novamente uma vez."));
   if(v.layoutAmplo && !v.contexto) return Promise.reject(new Error("Esta comparação foi salva sem os períodos de origem. Adicione-a novamente uma vez."));
   const url=new URL(v.caminho,window.location.origin);

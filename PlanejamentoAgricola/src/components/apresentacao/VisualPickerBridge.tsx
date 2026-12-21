@@ -32,7 +32,7 @@ function catalogar() {
 function controlesAtuais() {
   const main=document.querySelector(".main");
   return [...(main?.querySelectorAll<HTMLInputElement|HTMLSelectElement>("input[type=date],select")??[])]
-    .filter(el=>el.getBoundingClientRect().width>0 && !el.closest("[data-picker-ui]"))
+    .filter(el=>el.getBoundingClientRect().width>0 && !el.closest("[data-picker-ui], .consumo-comparar-filtros"))
     .slice(0,30).map((el,indice)=>{
       const label=el.labels?.[0]?.cloneNode(true) as HTMLElement|undefined;
       label?.querySelectorAll("input,select,button").forEach(n=>n.remove());

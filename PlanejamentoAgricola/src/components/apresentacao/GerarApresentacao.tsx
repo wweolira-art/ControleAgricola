@@ -38,6 +38,8 @@ export function GerarApresentacao() {
         section:"agricola",tabKey:"colheita-producao",subPath:["desempenho-e-producao","indicador-ctt"]});
       add("Indicador CTT · Perdas na colheita",{kind:"siteGroup",groupId:grupo.id,
         section:"agricola",tabKey:"colheita-producao",subPath:["qualidade-colheita"]});
+      add("Gestão de colheita-CTT · Consumo de combustível",{kind:"siteGroup",groupId:grupo.id,
+        section:"agricola",tabKey:"colheita-producao",subPath:["consumo-de-combustivel"]});
       for(const sec of INDICADORES_GROUPS) for(const rel of sec.reports)
         if(rel.native && !grupo.hiddenNativeTabs?.includes(rel.id))
           add(sec.title+" · "+rel.label,{kind:"siteGroup",groupId:grupo.id,section:sec.id,tabKey:rel.id});
@@ -118,7 +120,9 @@ export function GerarApresentacao() {
         setStatus("O relatório ainda mostra outro período. Clique em Consultar na origem e tente novamente.");return;
       }
       const visual:VisualSlide={id:pedido.substituir??novoId(),titulo:String(d.titulo),imagem:d.imagem,
-        filtros:Array.isArray(d.filtros)?d.filtros.map(String):[],caminho:pedido.fonteId,fonteId:pedido.fonteId,
+        filtros:Array.isArray(d.filtros)?d.filtros.map(String):[],
+        caminho:typeof d.caminho==="string" && d.caminho.startsWith("/") && !d.caminho.startsWith("//")?d.caminho:pedido.fonteId,
+        fonteId:pedido.fonteId,
         controles:Array.isArray(d.controles)?d.controles:undefined,versaoCaptura:3,layoutAmplo:!!d.layoutAmplo,
         contexto:typeof d.contexto==="string"?d.contexto:undefined};
       setSlides(prev=>prev.map(s=>s.id!==pedido.slide?s:{...s,visuais:pedido.substituir
@@ -168,7 +172,10 @@ export function GerarApresentacao() {
   }
   async function atualizarVisual(s:SlidePersonalizado,v:VisualSlide) {
     if(atualizandoVisual) return;
-    if(!fontes.some(f=>f.caminho===v.caminho)) {setStatus("Origem indisponível para este usuário.");return;}
+    if(!fontes.some(f=>f.id===v.fonteId || f.caminho===v.caminho ||
+      (v.caminho.startsWith(f.caminho+"/") && f.caminho.endsWith("/colheita-producao")))) {
+      setStatus("Origem indisponível para este usuário.");return;
+    }
     setAtualizandoVisual(v.id);setStatus("Consultando a origem com os filtros salvos…");
     try {
       const novo=await atualizarVisualSalvo(v);
@@ -191,7 +198,7 @@ export function GerarApresentacao() {
     setSlideAtivo(s.id);setSubstituir(null);setEdicaoPeriodo(null);setStatus("");
   }
   function editarPeriodo(s:SlidePersonalizado,v:VisualSlide) {
-    const f=fontes.find(x=>x.caminho===v.caminho);
+    const f=fontes.find(x=>x.caminho===v.caminho)??fontes.find(x=>x.id===v.fonteId);
     if(!f) {setStatus("Origem indisponível para este usuário.");return;}
     if(!v.controles?.some(c=>c.tipo==="date")) {
       setStatus("Este visual não tem datas salvas. Abra a origem, ajuste o período e capture-o novamente.");
