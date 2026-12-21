@@ -22,15 +22,23 @@ function resumir(d:GestaoManutencaoData) {
   return {kpis:d.kpis,meta:d.meta,meses:d.meses,semanas:d.semanas};
 }
 
-export function DisponibilidadeManutencaoVisual({dataFim,filtros}:{dataFim:string;filtros:Filtros}) {
+export function DisponibilidadeManutencaoVisual({dataFim,filtros,tipos}:{
+  dataFim:string;filtros:Filtros;tipos:GestaoManutencaoData["filtros"]["tipos"];
+}) {
   const [rascunho,setRascunho]=useState(()=>semanaAte(dataFim));
   const [semana,setSemana]=useState(()=>semanaAte(dataFim));
+  const [tipoLocal,setTipoLocal]=useState("geral");
+  const semanaAtual=useRef(semana);
   const [dados,setDados]=useState<DadosVisualDisponibilidade|null>(null);
   const [filtrosAplicados,setFiltrosAplicados]=useState<Filtros>({});
   const [erro,setErro]=useState("");
   const [carregando,setCarregando]=useState(false);
   const area=useRef<HTMLDivElement>(null),requisicao=useRef(0);
-  const chave=JSON.stringify(filtros);
+  const efetivos=tipoLocal==="geral"?filtros:{
+    ...filtros,categoria:null,codEquipamento:null,codEquipamentos:[],
+    codTipoEquipamento:tipoLocal==="todos"?null:Number(tipoLocal),
+  };
+  const chave=JSON.stringify(efetivos);
   const filtrosEstaveis=useMemo(()=>JSON.parse(chave) as Filtros,[chave]);
   const consultar=useCallback(async (alvo:{inicio:string;fim:string},filtrosSalvos?:Filtros)=>{
     const invalida=!alvo.inicio || !alvo.fim || alvo.inicio>alvo.fim;
@@ -50,7 +58,7 @@ export function DisponibilidadeManutencaoVisual({dataFim,filtros}:{dataFim:strin
         api.indicadoresGestaoManutencao({...base,dataInicio:alvo.inicio,dataFim:alvo.fim}),
       ]);
       if(id===requisicao.current) {
-        setSemana(alvo);setRascunho(alvo);setFiltrosAplicados(efetivos);
+        semanaAtual.current=alvo;setSemana(alvo);setRascunho(alvo);setFiltrosAplicados(efetivos);
         setDados({...alvo,inicioSafra:inicioDaSafra,safra:resumir(safra),semana:resumir(sem)});
       }
     } catch(e) {
@@ -59,8 +67,11 @@ export function DisponibilidadeManutencaoVisual({dataFim,filtros}:{dataFim:strin
     } finally {if(id===requisicao.current)setCarregando(false);}
   },[filtrosEstaveis]);
   useEffect(()=>{
-    const alvo=semanaAte(dataFim);
-    void consultar(alvo).catch(()=>{});
+    semanaAtual.current=semanaAte(dataFim);
+    setSemana(semanaAtual.current);setRascunho(semanaAtual.current);
+  },[dataFim]);
+  useEffect(()=>{
+    void consultar(semanaAtual.current).catch(()=>{});
     return ()=>{requisicao.current++;};
   },[dataFim,consultar]);
   useEffect(()=>{
@@ -87,12 +98,19 @@ export function DisponibilidadeManutencaoVisual({dataFim,filtros}:{dataFim:strin
     "Semana: "+semana.inicio+" a "+semana.fim,
     "Safra: "+dados.inicioSafra+" a "+semana.fim,
     ...(filtrosAplicados.categoria?["Categoria: "+filtrosAplicados.categoria]:[]),
-    ...(filtrosAplicados.codTipoEquipamento!=null?["Tipo: "+filtrosAplicados.codTipoEquipamento]:[]),
+    ...(filtrosAplicados.codTipoEquipamento!=null?["Tipo: "+(tipos.find(t=>t.codTipoEquipamento===filtrosAplicados.codTipoEquipamento)?.label??filtrosAplicados.codTipoEquipamento)]:[]),
   ]):undefined;
   return <section className="panel" data-presentation-whole data-presentation-visual={dados?"Disponibilidade Mecânica — Semanal e Safra":undefined}
     data-presentation-contexto={contexto} data-presentation-filters={filtrosDescricao} data-manutencao-exportacao={dados?JSON.stringify(dados):undefined}>
     <div className="no-print" data-manutencao-filtro style={{display:"flex",alignItems:"end",gap:12,flexWrap:"wrap",marginBottom:12}}>
       <strong>Disponibilidade Mecânica</strong>
+      <label>Tipo de equipamento
+        <select value={tipoLocal} onChange={e=>setTipoLocal(e.target.value)}>
+          <option value="geral">Seguir filtros gerais</option>
+          <option value="todos">Todos os tipos</option>
+          {tipos.map(t=><option key={t.codTipoEquipamento} value={t.codTipoEquipamento}>{t.label}</option>)}
+        </select>
+      </label>
       <label>Início da semana <input type="date" value={rascunho.inicio} onChange={e=>setRascunho(p=>({...p,inicio:e.target.value}))}/></label>
       <label>Fim da semana <input type="date" value={rascunho.fim} onChange={e=>setRascunho(p=>({...p,fim:e.target.value}))}/></label>
       <button className="btn primary" disabled={carregando} onClick={()=>void consultar(rascunho).catch(()=>{})}>Consultar semana</button>

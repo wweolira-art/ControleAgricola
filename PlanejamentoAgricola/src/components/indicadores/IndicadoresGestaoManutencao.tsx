@@ -34,6 +34,7 @@ import { ConsultaProgressBar } from "../ConsultaProgressBar";
 import { useCanEditItems } from "../../lib/editAccess";
 import { CopyGroupBar, CopyGroupCheckbox, CopyVisualButton } from "../CopyVisualButton";
 import { DisponibilidadeManutencaoVisual } from "./DisponibilidadeManutencaoVisual";
+import { visualPickerAtivo } from "../apresentacao/VisualPickerBridge";
 
 ChartJS.register(
   CategoryScale,
@@ -1551,7 +1552,8 @@ export function IndicadoresGestaoManutencao() {
 
           {subAba !== "custo" ? <CopyGroupBar scopeRef={copyScopeRef} /> : null}
 
-          {subAba === "indicadores" && <DisponibilidadeManutencaoVisual dataFim={dataFim}
+          {visualPickerAtivo && subAba === "indicadores" && <DisponibilidadeManutencaoVisual dataFim={dataFim}
+            tipos={filtrosOpcoes?.tipos ?? data?.filtros.tipos ?? []}
             filtros={{categoria,codTipoEquipamento,codEquipamento,codEquipamentos}} />}
 
           {subAba === "indicadores" && !loadedTabs.has("indicadores") && !loading ? (
