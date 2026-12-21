@@ -5,6 +5,7 @@ import {canAccessPage} from "../../lib/permissions";
 import {GESTAO_COLHEITA_EMBED_TABS,INDICADORES_GROUPS} from "../../lib/nativeEmbedTabs";
 import {COST_PLANNING_TABS} from "../../lib/permissions";
 import {atualizarDashboardsExportacao} from "../../lib/atualizarDashboardApresentacao";
+import {atualizarVisualSalvo} from "../../lib/atualizarVisualApresentacao";
 import {
   exportarApresentacao,lerApresentacao,novoId,renderizarSlide,salvarApresentacao,
   lerBibliotecaApresentacoes,salvarBibliotecaApresentacoes,
@@ -64,6 +65,7 @@ export function GerarApresentacao() {
   const [salvando,setSalvando]=useState(false);
   const [status,setStatus]=useState("");
   const [exportando,setExportando]=useState(false);
+  const [atualizandoVisual,setAtualizandoVisual]=useState<string|null>(null);
   const [atualizarAntesExportar,setAtualizarAntesExportar]=useState(false);
   const [apresentando,setApresentando]=useState(false);
   const [pos,setPos]=useState(0);
@@ -117,7 +119,8 @@ export function GerarApresentacao() {
       }
       const visual:VisualSlide={id:pedido.substituir??novoId(),titulo:String(d.titulo),imagem:d.imagem,
         filtros:Array.isArray(d.filtros)?d.filtros.map(String):[],caminho:pedido.fonteId,fonteId:pedido.fonteId,
-        controles:Array.isArray(d.controles)?d.controles:undefined,versaoCaptura:2,layoutAmplo:!!d.layoutAmplo};
+        controles:Array.isArray(d.controles)?d.controles:undefined,versaoCaptura:3,layoutAmplo:!!d.layoutAmplo,
+        contexto:typeof d.contexto==="string"?d.contexto:undefined};
       setSlides(prev=>prev.map(s=>s.id!==pedido.slide?s:{...s,visuais:pedido.substituir
         ?s.visuais.map(v=>v.id===pedido.substituir?visual:v):[...s.visuais,visual]}));
       setSubstituir(null);setEdicaoPeriodo(null);setStatus(pedido.substituir?"Visual atualizado. Salve a apresentação para manter a alteração.":"Visual adicionado ao slide.");
@@ -162,6 +165,17 @@ export function GerarApresentacao() {
   function mudarFonte(id:string) {restauracao.current=null;setItens([]);setFonte(id);setStatus("");setSubstituir(null);setEdicaoPeriodo(null);}
   function atualizarSlide(id:string,fn:(s:SlidePersonalizado)=>SlidePersonalizado) {
     setSlides(prev=>prev.map(s=>s.id===id?fn(s):s));
+  }
+  async function atualizarVisual(s:SlidePersonalizado,v:VisualSlide) {
+    if(atualizandoVisual) return;
+    if(!fontes.some(f=>f.caminho===v.caminho)) {setStatus("Origem indisponível para este usuário.");return;}
+    setAtualizandoVisual(v.id);setStatus("Consultando a origem com os filtros salvos…");
+    try {
+      const novo=await atualizarVisualSalvo(v);
+      atualizarSlide(s.id,slide=>({...slide,visuais:slide.visuais.map(x=>x.id===v.id?novo:x)}));
+      setStatus("Visual atualizado com os dados atuais do período salvo.");
+    } catch(e) {setStatus(e instanceof Error?e.message:"Não foi possível atualizar o visual.");}
+    finally {setAtualizandoVisual(null);}
   }
   function adicionarAbertura(tipo:"capa"|"subcapa") {
     const existente=slides.find(s=>s.tipo===tipo);
@@ -361,18 +375,9 @@ export function GerarApresentacao() {
             <img src={v.imagem} alt={v.titulo}/><strong>{v.titulo}</strong>
             <small>{v.filtros.join(" · ")||"Sem filtros identificados"}</small>
             <div><button className="btn" onClick={()=>editarPeriodo(s,v)}>Editar período</button>
-            <button className="btn" onClick={()=>{
-              setEdicaoPeriodo(null);
-              const f=fontes.find(x=>x.caminho===v.caminho);
-              if(!f){setStatus("Origem indisponível para este usuário.");return;}
-              if(v.controles?.length) {
-                if(atual?.id===f.id) frame.current?.contentWindow?.postMessage({tipo:"visual-picker:restaurar",controles:v.controles},location.origin);
-                else restauracao.current=v.controles;
-              }
-              if(atual?.id!==f.id) setItens([]);
-              setFonte(f.id);setSlideAtivo(s.id);setSubstituir({slide:s.id,visual:v.id});
-              setStatus("Ajuste os filtros na origem e escolha Substituir.");
-            }}>Atualizar visual</button>
+            <button className="btn" disabled={!!atualizandoVisual} onClick={()=>void atualizarVisual(s,v)}>
+              {atualizandoVisual===v.id?"Atualizando…":"Atualizar visual"}
+            </button>
             <button className="btn" onClick={()=>atualizarSlide(s.id,x=>({...x,visuais:x.visuais.filter(a=>a.id!==v.id)}))}>Remover</button></div>
           </div>):<p>Arraste um visual para este slide.</p>}
         </article>)}

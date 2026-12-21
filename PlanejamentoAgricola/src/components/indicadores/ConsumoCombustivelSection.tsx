@@ -72,6 +72,12 @@ function labelEquipamento(row: IndicadoresProducaoLinha) {
 }
 
 type GrupoKind = "colhedora" | "trator" | "caminhao";
+type ContextoConsumo={titulo:string;selecionados:number[];semana?:{inicio:string;fim:string}};
+type EventoAtualizarConsumo=CustomEvent<{contexto:string;concluir:()=>void;falhar:(erro:string)=>void}>;
+function lerContextoConsumo(evento:Event):ContextoConsumo|null {
+  try {return JSON.parse((evento as EventoAtualizarConsumo).detail.contexto) as ContextoConsumo;}
+  catch {return null;}
+}
 
 function resumoTonMaquinaDia(
   kind: GrupoKind,
@@ -192,6 +198,19 @@ function ConsumoGrupo({
 }) {
   const painelColhedorasRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
+  useEffect(()=>{
+    const restaurar=(e:Event)=>{
+      const contexto=lerContextoConsumo(e);
+      if(contexto?.titulo===title && Array.isArray(contexto.selecionados))
+        setSelected(new Set(contexto.selecionados.filter(Number.isFinite)));
+    };
+    window.addEventListener("agro:atualizar-consumo",restaurar);
+    window.addEventListener("agro:restaurar-selecao-consumo",restaurar);
+    return ()=>{
+      window.removeEventListener("agro:atualizar-consumo",restaurar);
+      window.removeEventListener("agro:restaurar-selecao-consumo",restaurar);
+    };
+  },[title]);
   const opcoes = useMemo(
     () =>
       linhas
@@ -246,6 +265,7 @@ function ConsumoGrupo({
       ],
     } : undefined;
     return <section className="consumo-grupo consumo-colhedoras" data-presentation-whole data-presentation-visual={title} data-copy-title={title}
+      data-presentation-contexto={JSON.stringify({titulo:title,selecionados:[...selected],semana:comparacao?periodoBase:undefined})}
       data-consumo-exportacao={dadosExportacao ? JSON.stringify(dadosExportacao) : undefined}>
       <header className="consumo-grupo-head">
         <div className="consumo-equip-filter no-print"><QualidadeEquipamentoFilter opcoes={opcoes} selected={selected} onChange={setSelected} /></div>
@@ -323,7 +343,8 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
     setSemana({ inicio: dataInicio, fim: dataFim });
     setComparado(null); setCarregando(false); setErro("");
   }, [dataInicio, dataFim]);
-  async function consultarComparacao() {
+  async function consultarComparacao(semanaAlvo=semana,atualizacao=false) {
+    const semana=semanaAlvo;
     if (!semana.inicio || !semana.fim || semana.inicio > semana.fim) {
       setErro("Informe um período de comparação válido."); return;
     }
@@ -337,15 +358,35 @@ export function ConsumoCombustivelSection({ data, dataInicio, dataFim }: { data:
       const consultar = (inicio: string, fim: string) => api.indicadoresColheitaProducao({ dataInicio: inicio, dataFim: fim, refDate: fim });
       const consultaMes = consultar(mesInicio, semana.fim);
       const [semanaData, mesData, safraData] = await Promise.all([
-        data && semana.inicio === dataInicio && semana.fim === dataFim ? Promise.resolve(data) : consultar(semana.inicio, semana.fim),
+        !atualizacao && data && semana.inicio === dataInicio && semana.fim === dataFim ? Promise.resolve(data) : consultar(semana.inicio, semana.fim),
         consultaMes,
         safraInicio === mesInicio ? consultaMes : consultar(safraInicio, semana.fim),
       ]);
       if (id === requisicao.current) setComparado({ semanaData, semana, mesData, mesInicio, safraData, safraInicio });
     } catch (e) {
       if (id === requisicao.current) setErro(e instanceof Error ? e.message : "Não foi possível consultar o período.");
+      if(atualizacao) throw e;
     } finally { if (id === requisicao.current) setCarregando(false); }
   }
+  useEffect(()=>{
+    const atualizar=(e:Event)=>{
+      const evento=e as EventoAtualizarConsumo, contexto=lerContextoConsumo(e);
+      if(!contexto) {evento.detail.falhar("Filtros de consumo inválidos.");return;}
+      const concluir=()=>{
+        window.setTimeout(()=>{
+          window.dispatchEvent(new CustomEvent("agro:restaurar-selecao-consumo",{detail:evento.detail}));
+          evento.detail.concluir();
+        },200);
+      };
+      if(!contexto.semana) {concluir();return;}
+      const alvo=contexto.semana;
+      setAberto(true);setSemana(alvo);
+      void consultarComparacao(alvo,true).then(concluir)
+        .catch(err=>evento.detail.falhar(err instanceof Error?err.message:"Falha na comparação."));
+    };
+    window.addEventListener("agro:atualizar-consumo",atualizar);
+    return ()=>window.removeEventListener("agro:atualizar-consumo",atualizar);
+  });
   const propsComparacao = (kind: GrupoKind) => comparado ? {
     ...comparado.mesData.tabelas[kind], inicio: comparado.mesInicio, fim: comparado.semana.fim,
     dias: Math.max(1, comparado.mesData.filtros.dias || 1),

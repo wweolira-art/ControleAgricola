@@ -70,10 +70,31 @@ async function aguardarQualidade(condicao:()=>boolean) {
   }
   throw new Error("A consulta do Dashboard não respondeu.");
 }
+const pausa=(ms:number)=>new Promise<void>(resolve=>window.setTimeout(resolve,ms));
+function acompanharConsultas() {
+  const original=window.fetch;
+  const estado={iniciadas:0,pendentes:0,falhas:0};
+  window.fetch=async (...args:Parameters<typeof fetch>)=>{
+    estado.iniciadas++;estado.pendentes++;
+    try {
+      const resposta=await original.apply(window,args);
+      if(!resposta.ok) estado.falhas++;
+      return resposta;
+    } catch(e) {estado.falhas++;throw e;}
+    finally {estado.pendentes--;}
+  };
+  return {estado,restaurar:()=>{window.fetch=original;}};
+}
+function botaoConsultar() {
+  const botoes=[...document.querySelectorAll<HTMLButtonElement>(".main button")].filter(b=>
+    b.getBoundingClientRect().width>0 && !b.disabled && /^(consultar|pesquisar|aplicar filtros)$/i.test(b.textContent?.trim()??""));
+  return botoes.find(b=>b.closest(".indicadores-periodo-filter"))??(botoes.length===1?botoes[0]:undefined);
+}
 export function VisualPickerBridge() {
   useEffect(()=>{
     if(!visualPickerAtivo) return;
     document.body.classList.add("visual-picker-mode");
+    const consultas=acompanharConsultas();
     let assinatura="";
     const publicar=()=>{
       const itens=catalogar().map(({id,titulo})=>({id,titulo}));
@@ -87,6 +108,60 @@ export function VisualPickerBridge() {
       if(ev.origin!==window.location.origin || ev.source!==window.parent) return;
       if(ev.data?.tipo==="visual-picker:restaurar" && Array.isArray(ev.data.controles)) {
         if(!await restaurarControles(ev.data.controles)) window.parent.postMessage({tipo:"visual-picker:restauracao-falhou"},window.location.origin);
+        return;
+      }
+      if(ev.data?.tipo==="visual-picker:atualizar") {
+        const {pedido,titulo,controles,contexto}=ev.data;
+        try {
+          if(!Array.isArray(controles) || !controles.length) throw new Error("O visual não possui filtros salvos. Adicione-o novamente uma vez.");
+          const antes={...consultas.estado};
+          const atuais=controlesAtuais();
+          const mudou=controles.some((c:ControleVisual)=>atuais.find(a=>a.controle.indice===c.indice)?.controle.valor!==c.valor);
+          if(!await restaurarControles(controles)) throw new Error("Não foi possível restaurar os filtros salvos.");
+          await pausa(400);
+          const aguardarDados=async ()=>{
+            for(let i=0;i<240;i++) {
+              if(consultas.estado.iniciadas>antes.iniciadas && !consultas.estado.pendentes) {
+                await pausa(700);
+                if(!consultas.estado.pendentes) {
+                  if(consultas.estado.falhas>antes.falhas) throw new Error("A consulta retornou erro. O visual salvo foi preservado.");
+                  return;
+                }
+              }
+              await pausa(500);
+            }
+            throw new Error("A consulta não terminou. O visual salvo foi preservado.");
+          };
+          const botao=botaoConsultar();
+          if(botao) {
+            botao.click();
+            await aguardarDados();
+          } else if(mudou) {
+            await aguardarDados();
+          } else {
+            throw new Error("A origem não possui uma consulta automática compatível. O visual salvo foi preservado.");
+          }
+          if(contexto) {
+            await new Promise<void>((resolve,reject)=>{
+              const timer=window.setTimeout(()=>reject(new Error("A origem não respondeu à atualização.")),120000);
+              window.dispatchEvent(new CustomEvent("agro:atualizar-consumo",{detail:{contexto,
+                concluir:()=>{clearTimeout(timer);resolve();},
+                falhar:(erro:string)=>{clearTimeout(timer);reject(new Error(erro));}}}));
+            });
+            // Aguarda a atualização do estado e a pintura dos gráficos após a consulta.
+            await pausa(700);
+          }
+          if(consultas.estado.iniciadas===antes.iniciadas || consultas.estado.pendentes) throw new Error("A consulta não terminou. O visual salvo foi preservado.");
+          if(consultas.estado.falhas>antes.falhas) throw new Error("A consulta retornou erro. O visual salvo foi preservado.");
+          const encontrados=catalogar().filter(x=>x.titulo===titulo);
+          if(encontrados.length!==1) throw new Error("Não foi possível identificar o visual atualizado na origem.");
+          const item=encontrados[0]!;
+          window.parent.postMessage({tipo:"visual-picker:atualizado",pedido,imagem:capturarVisualApresentacao(item.el),
+            contexto:item.el.dataset.presentationContexto},window.location.origin);
+        } catch(e) {
+          window.parent.postMessage({tipo:"visual-picker:atualizacao-erro",pedido,
+            erro:e instanceof Error?e.message:"Falha ao atualizar visual."},window.location.origin);
+        }
         return;
       }
       if(ev.data?.tipo==="visual-picker:atualizar-qualidade" && Array.isArray(ev.data.controles)) {
@@ -121,7 +196,7 @@ export function VisualPickerBridge() {
         let filtros=controles.map(c=>c.texto);
         if(declarados) {try {const parsed=JSON.parse(declarados);if(Array.isArray(parsed)) filtros=parsed.map(String);} catch {/* mantém filtros da tela */}}
         window.parent.postMessage({tipo:"visual-picker:imagem",pedido:ev.data.pedido,titulo:item.titulo,
-          imagem,layoutAmplo:!!item.el.dataset.consumoExportacao,filtros,filtrosDeclarados:!!declarados,controles:controles.map(c=>c.controle),caminho:window.location.pathname},window.location.origin);
+          imagem,contexto:item.el.dataset.presentationContexto,layoutAmplo:!!item.el.dataset.consumoExportacao,filtros,filtrosDeclarados:!!declarados,controles:controles.map(c=>c.controle),caminho:window.location.pathname},window.location.origin);
       } catch(e) {
         window.parent.postMessage({tipo:"visual-picker:erro",pedido:ev.data.pedido,
           erro:e instanceof Error?e.message:"Falha ao capturar visual."},window.location.origin);
@@ -130,7 +205,7 @@ export function VisualPickerBridge() {
     publicar();
     const timer=window.setInterval(publicar,1000);
     window.addEventListener("message",receber);
-    return ()=>{clearInterval(timer);window.removeEventListener("message",receber);document.body.classList.remove("visual-picker-mode");};
+    return ()=>{clearInterval(timer);consultas.restaurar();window.removeEventListener("message",receber);document.body.classList.remove("visual-picker-mode");};
   },[]);
   return visualPickerAtivo ? <div data-picker-ui className="visual-picker-hint">
     Ajuste os filtros e consulte o relatório. Os visuais disponíveis aparecem no catálogo da apresentação.
