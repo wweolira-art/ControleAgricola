@@ -10,7 +10,7 @@ import {
   exportarApresentacao,lerApresentacao,novoId,renderizarSlide,salvarApresentacao,
   lerBibliotecaApresentacoes,salvarBibliotecaApresentacoes,
   prepararImagemCapa,slideValido,secoesSubcapa,
-  type BibliotecaApresentacoes,type ConteudoAbertura,type ControleVisual,type SlidePersonalizado,type VisualSlide,
+  type BibliotecaApresentacoes,type ConteudoAbertura,type ControleVisual,type SlidePersonalizado,type VisualSlide,type ImagemSlide,
 } from "../../lib/apresentacaoPersonalizada";
 import "./apresentacao.css";
 
@@ -285,7 +285,7 @@ export function GerarApresentacao() {
       }
       const destino=acao==="abrir"?biblioteca.find(a=>a.id===id):undefined;
       if(acao==="abrir" && (!destino||destino.id===apId)) return;
-      if(slides.some(s=>s.visuais.length || s.tipo) || biblioteca.some(a=>a.id===apId)) await guardar(false);
+      if(slides.some(s=>s.visuais.length || s.tipo || s.imagens?.length) || biblioteca.some(a=>a.id===apId)) await guardar(false);
       if(destino) {
         setSlides(destino.slides);setApId(destino.id);setNome(destino.nome);
         setSlideAtivo(destino.slides[0]?.id??"");setStatus("Apresentação aberta.");
@@ -388,12 +388,40 @@ export function GerarApresentacao() {
               {atualizandoVisual===v.id?"Atualizando…":"Atualizar visual"}
             </button>
             <button className="btn" onClick={()=>atualizarSlide(s.id,x=>({...x,visuais:x.visuais.filter(a=>a.id!==v.id)}))}>Remover</button></div>
-          </div>):<p>Arraste um visual para este slide.</p>}
+          </div>):<p>Arraste um visual ou adicione uma imagem a este slide.</p>}
+          <EditorImagensSlide slide={s} erro={setStatus} atualizar={fn=>atualizarSlide(s.id,x=>({...x,imagens:fn(x.imagens??[])}))}/>
         </article>)}
       </section>
     </div>
     {apresentando && <ApresentacaoTela slides={slides} pos={pos} setPos={setPos} fechar={()=>setApresentando(false)}/>}
   </div>;
+}
+
+function EditorImagensSlide({slide,atualizar,erro}:{slide:SlidePersonalizado;atualizar:(fn:(itens:ImagemSlide[])=>ImagemSlide[])=>void;erro:(s:string)=>void}) {
+  const mudar=(id:string,valor:Partial<ImagemSlide>)=>atualizar(itens=>itens.map(i=>i.id===id?{...i,...valor}:i));
+  return <details className="apresentacao-config-subcapa apresentacao-imagens-slide">
+    <summary>Imagens do slide ({slide.imagens?.length??0})</summary>
+    <label>Adicionar imagem
+      <input type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={e=>{
+        const arquivos=[...(e.target.files??[])];e.target.value="";if(!arquivos.length) return;
+        void Promise.all(arquivos.map(prepararImagemCapa)).then(fontes=>atualizar(itens=>[
+          ...itens,...fontes.map((src,j)=>{
+            const grande=!slide.tipo&&!slide.visuais.length&&!itens.length&&fontes.length===1;
+            const n=itens.length+j;
+            return {id:novoId(),src,x:grande?20:Math.max(0,62-(n%3)*18),y:grande?15:Math.min(70,18+Math.floor(n/3)*18),largura:grande?60:32};
+          }),
+        ])).catch(err=>erro(err instanceof Error?err.message:"Falha ao carregar a imagem."));
+      }}/>
+    </label>
+    {(slide.imagens??[]).map((img,i)=><div className="apresentacao-imagem-item" key={img.id}>
+      <img src={img.src} alt={"Imagem "+(i+1)}/>
+      <div>{([['x','Posição horizontal'],['y','Posição vertical'],['largura','Largura']] as const).map(([campo,rotulo])=><label key={campo}>
+        {rotulo} (%) <input type="number" min={campo==="largura"?1:0} max={campo==="largura"?100:99} value={img[campo]}
+          onChange={e=>{const n=Number(e.target.value);if(Number.isFinite(n)) mudar(img.id,{[campo]:Math.max(campo==="largura"?1:0,Math.min(campo==="largura"?100:99,n))});}}/>
+      </label>)}</div>
+      <button className="btn" onClick={()=>atualizar(itens=>itens.filter(x=>x.id!==img.id))}>Remover imagem</button>
+    </div>)}
+  </details>;
 }
 
 function EditorAbertura({slide,atualizar,erro}:{

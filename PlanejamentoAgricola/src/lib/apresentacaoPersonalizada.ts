@@ -3,6 +3,7 @@ import {createImageOnlyPptx,downloadPptx} from "./pptx-lite";
 export type ControleVisual={tipo:"date"|"select";nome:string;valor:string;indice:number};
 export type VisualSlide={id:string;titulo:string;imagem:string;filtros:string[];caminho:string;fonteId:string;controles?:ControleVisual[];versaoCaptura?:number;layoutAmplo?:boolean;contexto?:string};
 export type TextoCapa={id:string;texto:string;x:number;y:number;tamanho:number;cor:string};
+export type ImagemSlide={id:string;src:string;x:number;y:number;largura:number};
 export type SecaoSubcapa={titulo:string;itens:string[]};
 export type ConteudoAbertura={imagem?:string;subtitulo:string;descricao:string;campos:Array<{rotulo:string;valor:string}>;mostrarTexto?:boolean;textos?:TextoCapa[];secoes?:SecaoSubcapa[]};
 export function secoesSubcapa(a:ConteudoAbertura):SecaoSubcapa[] {
@@ -10,7 +11,7 @@ export function secoesSubcapa(a:ConteudoAbertura):SecaoSubcapa[] {
   const itens=[a.descricao,...a.campos.map(c=>[c.rotulo,c.valor].filter(Boolean).join(": "))].filter(Boolean);
   return [{titulo:a.subtitulo||"Informações",itens:itens.length?itens:[""]}];
 }
-export type SlidePersonalizado={id:string;titulo:string;visuais:VisualSlide[];tipo?:"capa"|"subcapa";abertura?:ConteudoAbertura};
+export type SlidePersonalizado={id:string;titulo:string;visuais:VisualSlide[];tipo?:"capa"|"subcapa";abertura?:ConteudoAbertura;imagens?:ImagemSlide[]};
 export type ApresentacaoSalva={slides:SlidePersonalizado[];id?:string;nome?:string};
 export type ApresentacaoBiblioteca=ApresentacaoSalva & {id:string;nome:string;atualizadoEm:string};
 export type BibliotecaApresentacoes=ApresentacaoBiblioteca[];
@@ -171,6 +172,7 @@ async function renderizarAbertura(ctx:CanvasRenderingContext2D,slide:SlidePerson
   }
 }
 export const slideValido=(s:SlidePersonalizado)=>{
+  if(s.imagens?.length) return true;
   if(s.tipo==="capa") {
     const a=s.abertura;
     return !!(a?.imagem || a?.textos?.some(t=>t.texto.trim()) ||
@@ -184,7 +186,14 @@ export async function renderizarSlide(slide:SlidePersonalizado):Promise<HTMLCanv
   canvas.width=1600;canvas.height=900;
   const ctx=canvas.getContext("2d");
   if(!ctx) throw new Error("Canvas indisponível.");
-  if(slide.tipo) {await renderizarAbertura(ctx,slide);return canvas;}
+  const desenharImagens=async()=>{
+    for(const item of slide.imagens??[]) {
+      const img=await imagem(item.src),x=item.x*16,y=item.y*9;
+      const escala=Math.min(Math.max(1,item.largura*16)/img.width,(1600-x)/img.width,(900-y)/img.height);
+      if(escala>0) ctx.drawImage(img,x,y,img.width*escala,img.height*escala);
+    }
+  };
+  if(slide.tipo) {await renderizarAbertura(ctx,slide);await desenharImagens();return canvas;}
   ctx.fillStyle="#fff";ctx.fillRect(0,0,1600,900);
   ctx.fillStyle="#12385a";ctx.fillRect(0,0,1600,82);
   ctx.fillStyle="#fff";ctx.font="bold 34px Arial";ctx.textBaseline="middle";
@@ -205,6 +214,7 @@ export async function renderizarSlide(slide:SlidePersonalizado):Promise<HTMLCanv
     ctx.fillStyle="#476072";ctx.font=`${Math.min(19,Math.max(10,largura/48))}px Arial`;
     if(!v.layoutAmplo) ctx.fillText(v.filtros.join(" · "),x+8,y+altura-rodape/2,largura-16);
   });
+  await desenharImagens();
   return canvas;
 }
 export async function exportarApresentacao(slides:SlidePersonalizado[]) {
