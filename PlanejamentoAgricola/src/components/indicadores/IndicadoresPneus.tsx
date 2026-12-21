@@ -256,7 +256,7 @@ function DescarteSemanalChart({ items, dataRef }: { items: PneuItem[]; dataRef: 
     const instance = new ChartJS(canvas, {
       type: "bar",
       data: {
-        labels: semanasVisiveis.map((semana) => `S${semana}`),
+        labels: semanasVisiveis.map((semana) => String(semana)),
         datasets: series.map((safra, index) => ({
           label: safra.label,
           data: indicesSemanas.map((semanaIndex) => safra.valores[semanaIndex] ?? 0),
