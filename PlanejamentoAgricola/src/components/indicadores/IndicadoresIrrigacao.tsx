@@ -255,10 +255,24 @@ export function IndicadoresIrrigacao({
   const [somenteHorariosPendentes, setSomenteHorariosPendentes] = useState(false);
   const [imagemHorariosLoading, setImagemHorariosLoading] = useState(false);
   const [imagemHorariosError, setImagemHorariosError] = useState<string | null>(null);
+  const [tabelaAmpliada, setTabelaAmpliada] = useState(false);
   const detalhesRequest = useRef(0);
   const relatorioRequest = useRef(0);
   const busy = useRef(false);
   const autoConsultaPorAba = useRef(new Set<string>());
+
+  useEffect(() => {
+    if (!tabelaAmpliada) return;
+    const overflowAnterior = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const fechar = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !detalheEquipamento && !relatorioHorarios) setTabelaAmpliada(false);
+    };
+    document.addEventListener("keydown", fechar);
+    return () => { document.body.style.overflow = overflowAnterior; document.removeEventListener("keydown", fechar); };
+  }, [tabelaAmpliada, detalheEquipamento, relatorioHorarios]);
+
+  useEffect(() => { if (aba !== "controle" || !data) setTabelaAmpliada(false); }, [aba, data]);
 
   useEffect(() => {
     if (!initialAba) return;
@@ -657,10 +671,13 @@ export function IndicadoresIrrigacao({
           </div>
 
           <div className="irrig-main-grid">
-            <section className="panel irrig-table-panel">
+            <section className={`panel irrig-table-panel${tabelaAmpliada ? " irrig-table-panel--expanded" : ""}`}>
               <div className="irrig-panel-heading">
                 <h3 className="irrig-panel-title">Programado x realizado/ Equipamento</h3>
-                <button type="button" className="irrig-detail-button no-print" onClick={() => void abrirRelatorio()} disabled={!data.programadoRealizado.length}>Relatório de horários (00:00–23:59)</button>
+                <div className="irrig-panel-actions no-print">
+                  <button type="button" className="irrig-detail-button" onClick={() => void abrirRelatorio()} disabled={!data.programadoRealizado.length}>Relatório de horários (00:00–23:59)</button>
+                  <button type="button" className="irrig-detail-button" aria-pressed={tabelaAmpliada} onClick={() => setTabelaAmpliada(atual => !atual)}>{tabelaAmpliada ? "Fechar ampliação" : "Ampliar"}</button>
+                </div>
               </div>
               <div className="table-wrap">
                 <table className="data irrig-table">
