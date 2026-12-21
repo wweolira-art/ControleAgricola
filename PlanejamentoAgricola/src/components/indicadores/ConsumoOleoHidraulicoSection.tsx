@@ -199,11 +199,13 @@ function MotivoCharts({ data }: { data: ConsumoOleoHidraulicoData }) {
   return (
     <div className="oleo-hid-charts">
       <OleoCopyable className="oleo-hid-chart" title="Litros e remontas por motivo">
+        <h4>Litros e remontas por motivo</h4>
         <div className="oleo-hid-chart-body">
           <canvas ref={barRef} />
         </div>
       </OleoCopyable>
       <OleoCopyable className="oleo-hid-chart oleo-hid-chart-donut" title="Distribuição de litros por motivo">
+        <h4>Distribuição de litros por motivo</h4>
         <div className="oleo-hid-chart-body">
           <canvas ref={donutRef} />
         </div>
@@ -520,7 +522,7 @@ export function ConsumoOleoHidraulicoSection({
       {loading && !data ? <p className="lead">Consultando consumo de óleo hidráulico…</p> : null}
 
       {data && view === "dashboard" ? (
-        <>
+        <section data-presentation-whole data-presentation-visual="Dashboard — Consumo de óleo hidráulico">
           <div className="oleo-hid-kpis">
             <OleoKpi title="LITROS REMONTA HID." value={fmt1(data.resumo.litrosTotal)} />
             <OleoKpi title="QTDE. REMONTAS" value={fmt0(data.resumo.qtdRemontas)} />
@@ -528,7 +530,7 @@ export function ConsumoOleoHidraulicoSection({
             <OleoKpi title="TONELADAS" value={fmt2(data.resumo.toneladas)} />
           </div>
           <MotivoCharts data={data} />
-        </>
+        </section>
       ) : null}
 
       {data && view === "comparativo" ? <ComparativoChart data={data} /> : null}
