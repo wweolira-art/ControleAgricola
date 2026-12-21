@@ -2,6 +2,7 @@ import { Chart } from "chart.js";
 import { renderizarConsumoComparativo } from "./consumo-slide-comparativo";
 import { renderizarDisponibilidadeManutencao,type DadosVisualDisponibilidade } from "./disponibilidade-manutencao-visual";
 import { renderizarDescartePneus, type DadosDescartePneus } from "./descarte-pneus-visual";
+import { renderizarEconomiaPneus, type DadosEconomiaPneus } from "./economia-pneus-visual";
 
 /** Resolução da imagem copiada — acima do DPI da tela para não embaçar no PowerPoint. */
 const EXPORT_SCALE = 3;
@@ -1105,6 +1106,7 @@ function composeLubrificacaoDashboard(root: HTMLElement) {
 
 /** Captura a versão renderizada com os filtros atuais para um slide. */
 export function capturarVisualApresentacao(root:HTMLElement) {
+  if(root.dataset.pneusEconomia) return renderizarEconomiaPneus(JSON.parse(root.dataset.pneusEconomia) as DadosEconomiaPneus).toDataURL("image/png");
   if(root.dataset.pneusExportacao) return renderizarDescartePneus(JSON.parse(root.dataset.pneusExportacao) as DadosDescartePneus).toDataURL("image/png");
   if(root.hasAttribute("data-pneus-semanal")) {
     const restaurar=boostChartResolution(visibleCanvases(root));
