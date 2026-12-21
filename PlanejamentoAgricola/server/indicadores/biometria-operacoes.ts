@@ -23,7 +23,7 @@ export const consultasBiometria = {
     GROUP BY cod_fazenda,cod_talhao,TRUNC(data),cod_grupoempresa,cod_empresa,cod_filial,chavearea`,
   "irrigacao-status": `SELECT DISTINCT cod_fazenda fazenda,cod_talhao talhao
     FROM agricola.vw_apontamentoirrigacao
-    WHERE ${periodo("data")} AND cod_safra=:safra AND cod_equipamento IS NOT NULL
+    WHERE ${periodo("data")} AND cod_equipamento IS NOT NULL
       AND cod_fazenda IS NOT NULL AND cod_talhao IS NOT NULL
       AND NVL(apenas_parada,'N') <> 'S' AND area > 0 AND mt_cubicos > 0`,
   irrigacao: `WITH sequencias AS (
@@ -76,7 +76,10 @@ export async function operacoesBiometria(fonte: string, inicio: string, fim: str
     return ultimaCompactacao(pontos,geojson,fim);
   }
   if (!Object.hasOwn(consultasBiometria,fonte)) throw Object.assign(new Error("Fonte inválida."),{status:400});
-  if (fonte === "irrigacao" || fonte === "irrigacao-status" || fonte === "irrigacao-balanco") {
+  if (fonte === "irrigacao-status") {
+    return withOracle(async conn => (await conn.execute(consultasBiometria[fonte], {inicio, fim})).rows ?? []);
+  }
+  if (fonte === "irrigacao" || fonte === "irrigacao-balanco") {
     return withOracle(async conn => {
       const ano = Number(inicio.slice(0,4)) - (inicio.slice(5) < "09-01" ? 1 : 0);
       const codigo = await resolveOracleCodSafra(conn, safra || ano + "/" + (ano + 1));

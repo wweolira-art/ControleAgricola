@@ -14,11 +14,13 @@ export function ColheitaEntradaMaquina() {
   const [resumo, setResumo] = useState<{ totalLinhas?: number; pesoTotal?: number; truncado?: boolean } | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
 
   const load = async () => {
     try {
       setLoading(true);
       setErr(null);
+      setAviso(null);
       const data = await api.colheitaEntradaMaquina({
         dataInicio: periodoSafra.from,
         dataFim: periodoSafra.to,
@@ -26,6 +28,7 @@ export function ColheitaEntradaMaquina() {
       });
       setRows(data.dados);
       setResumo(data.resumo);
+      setAviso(data.aviso ?? null);
     } catch (e) {
       setRows([]);
       setResumo(null);
@@ -37,7 +40,7 @@ export function ColheitaEntradaMaquina() {
 
   return (
     <>
-      <p className="lead">Consulta entradas de cana por máquina gravadas na ORDS (ENTRADACANAMAQUINA).</p>
+      <p className="lead">Consulta entradas de cana por máquina armazenadas localmente.</p>
       <section className="panel no-print">
         <h3>Filtros</h3>
         <div className="form-grid">
@@ -66,6 +69,7 @@ export function ColheitaEntradaMaquina() {
         <ConsultaProgressBar active={loading} className="consulta-progress--compact" />
       </section>
       {err ? <p className="lead" style={{ color: "var(--danger)" }}>{err}</p> : null}
+      {aviso ? <p className="lead" role="status">{aviso}</p> : null}
       {resumo ? (
         <div className="kpis">
           <div className="kpi"><span>Registros</span><strong>{resumo.totalLinhas ?? rows.length}</strong></div>

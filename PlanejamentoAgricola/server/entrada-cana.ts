@@ -1,6 +1,8 @@
 import { substituirLoteEntradaCanaMaquina } from "./colheita/entrada-cana-maquina-list.js";
 import { prepararEntradaMaquina } from "./colheita/entrada-cana-maquina-import-store.js";
 import { salvarEntradaCanaCaminhaoImportada } from "./colheita/entrada-cana-caminhao-list.js";
+import { salvarTempoPatio } from "./colheita/tempo-patio-store.js";
+import { db } from "./db.js";
 
 export type EntradaCanaImportType = "maquina" | "caminhao" | "tempo_patio";
 export type EntradaCanaOperationMode = "insert" | "update";
@@ -650,7 +652,6 @@ export async function runEntradaCanaImport(
     throw new Error("Para atualizar Entrada Cana Máquina, remova o limite de linhas e importe todas as linhas de cada máquina/dia.");
   }
   const apiUrl = (options.apiUrl?.trim() || DEFAULT_API_URLS[importType]).trim();
-  if (importType === "tempo_patio" && !apiUrl) throw new Error("Informe a URL da API.");
 
   const logLines: string[] = [];
   const okLog: string[] = [];
@@ -674,9 +675,7 @@ export async function runEntradaCanaImport(
           : "ENTRADA CANA MAQUINA"
     }`,
   );
-  pushLog(importType === "maquina" || importType === "caminhao"
-    ? "Destino: SQLite local"
-    : `Operacao: ${options.operationMode === "update" ? "UPDATE (PUT)" : "INSERCAO (POST)"}`);
+  pushLog("Destino: SQLite local");
   if (importType !== "tempo_patio") {
     pushLog(`Tipo colheita: ${options.tipoColheitaMode === "planilha" ? "COLUNA DA PLANILHA" : options.tipoColheitaMode}`);
   }
@@ -687,7 +686,7 @@ export async function runEntradaCanaImport(
     else if (ss) pushLog(`Safra (lista): ${ss}`);
     else pushLog("Safra: coluna da planilha (se existir)");
   }
-  pushLog(`Modo: ${options.dryRun ? "DRY RUN" : importType === "maquina" || importType === "caminhao" ? "GRAVAÇÃO LOCAL" : "ENVIO REAL"}`);
+  pushLog(`Modo: ${options.dryRun ? "DRY RUN" : "GRAVAÇÃO LOCAL"}`);
   if (options.maxRows != null) pushLog(`Max linhas por arquivo: ${options.maxRows}`);
 
   for (let fi = 0; fi < files.length; fi++) {
@@ -800,6 +799,20 @@ export async function runEntradaCanaImport(
             payload: salvo,
             operation: "sqlite-upsert",
           }));
+          continue;
+        }
+
+        if (importType === "tempo_patio") {
+          try {
+            salvarTempoPatio(db, payload);
+            st.ok++;
+            okLog.push(JSON.stringify({ sourceFile, sheet: sheetName, lineNumber: r + 1, payload, operation: "sqlite-upsert" }));
+          } catch (error) {
+            st.err++;
+            const mensagem = error instanceof Error ? error.message : String(error);
+            errLog.push(JSON.stringify({ sourceFile, sheet: sheetName, lineNumber: r + 1, responseMessage: mensagem }));
+            pushLog(`[${sourceFile}] [ERRO] linha ${r + 1}: ${mensagem}`);
+          }
           continue;
         }
 

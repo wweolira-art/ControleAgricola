@@ -1,13 +1,6 @@
-import { diaUtcFromIso, parsePeriodoOpcional, scanOrdsCollection } from "./ords-common.js";
-import { matchPeriodoDia } from "./periodo-colheita.js";
-
-const DEFAULT_ORDS_URL =
-  "https://g58645a2c384a96-bd1.adb.sa-saopaulo-1.oraclecloudapps.com/ords/admin/tempo_patio/";
-
-function baseUrl() {
-  const fromEnv = process.env.ORDS_TEMPO_PATIO_URL?.trim();
-  return (fromEnv || DEFAULT_ORDS_URL).replace(/\/?$/, "/");
-}
+import { diaUtcFromIso, parsePeriodoOpcional } from "./ords-common.js";
+import { db } from "../db.js";
+import { consultarTempoPatio } from "./tempo-patio-store.js";
 
 export type TempoPatioRow = {
   data: string | null;
@@ -54,30 +47,19 @@ function mapItem(item: Record<string, unknown>): TempoPatioRow | null {
 
 export async function listarTempoPatio(filtros: { dataInicio?: string | null; dataFim?: string | null } = {}) {
   const { dataInicio, dataFim } = parsePeriodoOpcional(filtros);
-  const collected = await scanOrdsCollection(baseUrl(), {
-    match: (item) => {
-      const row = mapItem(item);
-      if (!row?.data) return false;
-      return matchPeriodoDia(row.data, dataInicio, dataFim);
-    },
-    map: (item) => mapItem(item) as Record<string, unknown>,
-  });
+  const dados = consultarTempoPatio(db, dataInicio, dataFim).map(mapItem).filter((row): row is TempoPatioRow => row !== null);
   return {
     filtros: { dataInicio, dataFim },
-    resumo: { totalLinhas: collected.dados.length, truncado: collected.hasMore },
-    dados: collected.dados as unknown as TempoPatioRow[],
+    resumo: { totalLinhas: dados.length, truncado: false },
+    dados,
   };
 }
 
-/** Consulta os campos importados sem expor links ou metadados internos da ORDS. */
+/** Consulta os campos importados armazenados no SQLite local. */
 export async function listarTempoPatioDetalhado(filtros: { dataInicio: string; dataFim: string }) {
   const { dataInicio, dataFim } = parsePeriodoOpcional(filtros);
   if (!dataInicio || !dataFim) throw Object.assign(new Error("Informe as datas inicial e final."), {status:400});
   const campos = ["pesagem", "fazenda", "talhao", "data_movimento", "hora_chegada", "hora_saida", "hora_saida_campo", "tempo_percurso", "tempo_patio", "tempo_descarga", "tempo_total", "peso_ton"];
-  const collected = await scanOrdsCollection(baseUrl(), {
-    match: item => { const dia = diaUtcFromIso(item.data_movimento ?? item.data ?? item.dataMovimento); return Boolean(dia && matchPeriodoDia(dia, dataInicio, dataFim)); },
-    map: item => Object.fromEntries(campos.map(campo => [campo, item[campo] ?? null])),
-    pageConcurrency: 3,
-  });
-  return {dados: collected.dados, resumo: {totalLinhas: collected.dados.length, truncado: collected.hasMore}};
+  const dados = consultarTempoPatio(db, dataInicio, dataFim).map(item => Object.fromEntries(campos.map(campo => [campo, item[campo] ?? null])));
+  return {dados, resumo: {totalLinhas: dados.length, truncado: false}};
 }

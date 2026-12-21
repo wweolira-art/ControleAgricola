@@ -260,8 +260,17 @@ export async function listarEntradaCanaMaquinaList(filtros: EntradaCanaMaquinaFi
   const tags = [...new Set(dados.filter(row => !row.equipamentoManual)
     .map(row => normalizarTagEquipamento(row.maquina)).filter((tag): tag is string => Boolean(tag)))];
   const vinculos = new Map<string, VinculoTagOracle[]>();
-  for (let i = 0; i < tags.length; i += 400) {
-    for (const [tag, entries] of await vinculosOraclePorTag(tags.slice(i, i + 400))) vinculos.set(tag, entries);
+  let aviso: string | null = null;
+  try {
+    for (let i = 0; i < tags.length; i += 400) {
+      for (const [tag, entries] of await vinculosOraclePorTag(tags.slice(i, i + 400), { propagarErro: true })) vinculos.set(tag, entries);
+    }
+  } catch (error) {
+    // Preserve os códigos gravados no SQLite; uma atualização parcial de tags
+    // não deve fazer algumas linhas parecerem mais recentes que as outras.
+    vinculos.clear();
+    aviso = "Oracle indisponível para consultar os vínculos de equipamento. Exibindo os dados armazenados localmente; os códigos podem estar desatualizados.";
+    console.error("[entrada-cana-maquina] vínculos Oracle indisponíveis", error);
   }
   dados = dados.map(row => {
     if (row.equipamentoManual) return row;
@@ -279,7 +288,7 @@ export async function listarEntradaCanaMaquinaList(filtros: EntradaCanaMaquinaFi
   const pesoTotal = dados.reduce((acc, r) => acc + (r.peso ?? 0), 0);
   return {
     fonte: "local" as const,
-    aviso: null,
+    aviso,
     filtros: { ...collected.filtros, somenteColhedeiras },
     resumo: { totalLinhas: dados.length, paginasOrds: collected.pages, pesoTotal, truncado: collected.hasMore },
     dados,
@@ -336,7 +345,12 @@ export async function listarMaquinasDistinct(filtros: Parameters<typeof coletarL
     acumularVinculoEquipPeriodo(prev.porEquip, row.codEquipamento, diaUtcFromIso(row.dataColheita));
     mapa.set(key, prev);
   }
-  const vinculosOracle = await vinculosOraclePorTag([...mapa.values()].map((item) => item.maquina));
+  let aviso = payload.aviso;
+  const vinculosOracle = aviso ? new Map<string, VinculoTagOracle[]>() : await vinculosOraclePorTag([...mapa.values()].map((item) => item.maquina), { propagarErro: true }).catch((error) => {
+    console.error("[entrada-cana-maquina] vínculos Oracle indisponíveis", error);
+    aviso = "Oracle indisponível para consultar os vínculos de equipamento. Exibindo os dados armazenados localmente; os códigos podem estar desatualizados.";
+    return new Map<string, VinculoTagOracle[]>();
+  });
   const dados = [...mapa.values()]
     .map((item) => ({
       maquina: item.maquina,
@@ -354,6 +368,7 @@ export async function listarMaquinasDistinct(filtros: Parameters<typeof coletarL
     });
   return {
     filtros: payload.filtros,
+    aviso,
     resumo: { totalMaquinas: dados.length, totalLinhasBase: payload.resumo.totalLinhas, truncado: payload.resumo.truncado },
     dados,
   };

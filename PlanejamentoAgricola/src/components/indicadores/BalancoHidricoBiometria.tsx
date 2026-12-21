@@ -5,7 +5,6 @@ import {fases,type ConfigKc} from "../../lib/balancoHidrico";
 import {kcReferencia,type CicloCana,type MeteoDia,type ModoMeteo} from "../../lib/balancoDiario";
 import {calcularBalancoTalhoes,consolidarBalancoTalhoes,type IrrigacaoDia,type TalhaoBalanco} from "../../lib/balancoTalhoes";
 import type {DiaCampo,HistoricoCampo} from "../../lib/chuvaCampo";
-import {AuditoriaBalanco} from "./AuditoriaBalanco";
 
 const n=(v:number|null)=>v==null?"—":v.toLocaleString("pt-BR",{maximumFractionDigits:2});
 const mm=(v:number|null)=>v==null?"—":n(v)+" mm";
@@ -120,7 +119,6 @@ export function BalancoHidricoBiometria(p:Props) {
         {r.percentualAreaNegativa==null && <small>Área negativa indisponível enquanto houver talhões sem saldo calculado.</small>}
       </section>
       <Individual talhoes={selecionados}/>
-      <AuditoriaBalanco talhoes={selecionados}/>
       <details><summary>Disponibilidade e metodologia</summary>
         {[p.aviso,p.avisoEto,p.avisoCampos,p.avisoCiclo].filter(Boolean).map((a,i)=><p key={i}>{a}</p>)}
         <p>Chuva observada por Campo, com complemento Open-Meteo quando falta leitura. ETo representa a localização da fazenda. A fase é estimada por dias desde o plantio ou último corte disponível.</p>

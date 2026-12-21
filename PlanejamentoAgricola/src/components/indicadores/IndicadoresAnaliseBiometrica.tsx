@@ -350,19 +350,19 @@ export function IndicadoresAnaliseBiometrica() {
   const [periodoInicial] = useState(() => periodoBiometria());
   const [inicio, setInicio] = useState(() => filtrosSalvos.inicio || periodoInicial.inicio);
   const [fim, setFim] = useState(() => filtrosSalvos.fim || periodoInicial.fim);
-  const chaveIrrigacao = [safra?.code ?? "",inicio,fim,data?.atualizadoEm ?? ""].join("|");
+  const chaveIrrigacao = [inicio,fim,data?.atualizadoEm ?? ""].join("|");
   useEffect(() => {
-    if (!irrigacaoFiltro || !safra?.code || !inicio || !fim || inicio>fim) return;
+    if (!irrigacaoFiltro || !inicio || !fim || inicio>fim) return;
     let ativo=true;
     const chave=chaveIrrigacao;
-    api.operacoesBiometria<{FAZENDA:number;TALHAO:number}>("irrigacao-status",inicio,fim,safra.code)
+    api.operacoesBiometria<{FAZENDA:number;TALHAO:number}>("irrigacao-status",inicio,fim)
       .then(rows => {
         if (ativo) setStatusIrrigacao({chave,erro:false,talhoes:new Set(rows.map(r=>chaveBiometria(r.FAZENDA,r.TALHAO)))});
       }).catch(() => {
         if (ativo) setStatusIrrigacao({chave,erro:true,talhoes:null});
       });
     return () => { ativo=false; };
-  }, [irrigacaoFiltro,safra?.code,inicio,fim,chaveIrrigacao]);
+  }, [irrigacaoFiltro,inicio,fim,chaveIrrigacao]);
   const statusAtual=statusIrrigacao.chave===chaveIrrigacao ? statusIrrigacao : null;
   const atendeIrrigacao=useCallback((row:{fazenda:string;talhao:string})=>{
     if (!irrigacaoFiltro) return true;
@@ -887,7 +887,7 @@ export function IndicadoresAnaliseBiometrica() {
         <label>Campo<select value={campo} onChange={(e) => setCampo(e.target.value)} disabled={!camposCarregados}><option value="">{camposError ? "Campos indisponíveis" : camposCarregados ? "Todos" : "Carregando…"}</option>{camposDisponiveis.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
         <label>Condição de irrigação
           <select value={irrigacaoFiltro} onChange={e=>setIrrigacaoFiltro(e.target.value as FiltroIrrigacao)}
-            title="Classificação pelos apontamentos de irrigação no período e na safra selecionados">
+            title="Classificação pelos apontamentos de irrigação no período selecionado">
             <option value="">Todas as áreas</option>
             <option value="irrigada">Áreas irrigadas</option>
             <option value="sem-registro">Áreas sem irrigação registrada</option>
@@ -905,8 +905,8 @@ export function IndicadoresAnaliseBiometrica() {
       </form>
       <ConsultaProgressBar active={loading} label="Consultando análise biométrica..." className="consulta-progress--compact" />
       {err ? <p className="lead bio-error">{err}</p> : null}
-      {irrigacaoFiltro && (!safra?.code || !inicio || !fim || inicio>fim)
-        ? <p role="status">Selecione uma safra e um período válido para filtrar a irrigação.</p>
+      {irrigacaoFiltro && (!inicio || !fim || inicio>fim)
+        ? <p role="status">Selecione um período válido para filtrar a irrigação.</p>
         : irrigacaoFiltro && statusAtual?.erro
           ? <p role="alert" className="lead bio-error">Não foi possível consultar os apontamentos de irrigação.</p>
           : irrigacaoFiltro && !statusAtual?.talhoes ? <p role="status">Consultando irrigação…</p> : null}

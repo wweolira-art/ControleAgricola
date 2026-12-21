@@ -39,7 +39,7 @@ export function EntradaCanaImport() {
   const [importType, setImportType] = useState<EntradaCanaImportType>("maquina");
   const [apiUrl, setApiUrl] = useState("");
   const [tipoColheitaMode, setTipoColheitaMode] = useState<EntradaCanaTipoColheitaMode>("planilha");
-  const [operationMode, setOperationMode] = useState<EntradaCanaOperationMode>("insert");
+  const [operationMode] = useState<EntradaCanaOperationMode>("insert");
   const [safraSelect, setSafraSelect] = useState("");
   const [safraCustom, setSafraCustom] = useState("");
   const [sheetName, setSheetName] = useState("");
@@ -138,8 +138,8 @@ export function EntradaCanaImport() {
   return (
     <>
       <p className="lead">
-        Importe planilhas XLS/XLSX de entrada de cana. As importações de máquina e caminhão são armazenadas no SQLite local;
-        apenas tempo pátio é enviado à API configurada. A leitura da planilha é feita no navegador.
+        Importe planilhas XLS/XLSX de entrada de cana e tempo de pátio. Os registros são armazenados no SQLite local.
+        A leitura da planilha é feita no navegador.
       </p>
       {importType === "maquina" ? (
         <p className="lead">
@@ -164,12 +164,6 @@ export function EntradaCanaImport() {
             Planilhas (.xls/.xlsx)
             <input type="file" accept=".xls,.xlsx" multiple onChange={(e) => setFiles(e.target.files)} />
           </label>
-          {importType === "tempo_patio" ? (
-            <label className="span-2">
-              URL da API
-              <input value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} />
-            </label>
-          ) : null}
           {importType !== "tempo_patio" ? (
             <label>
               Tipo colheita (todos os itens)
@@ -183,20 +177,10 @@ export function EntradaCanaImport() {
               </select>
             </label>
           ) : null}
-          {importType === "tempo_patio" ? (
-            <label>
-              Operação
-              <select value={operationMode} onChange={(e) => setOperationMode(e.target.value as EntradaCanaOperationMode)}>
-                <option value="insert">Inserção (POST)</option>
-                <option value="update">Update (PUT)</option>
-              </select>
-            </label>
-          ) : (
             <label>
               Destino
               <input value="SQLite local" readOnly />
             </label>
-          )}
           {importType === "caminhao" ? (
             <>
               <label>
@@ -242,7 +226,7 @@ export function EntradaCanaImport() {
           <label className="check-label">
             <span className="check-row">
               <input type="checkbox" checked={dryRun} onChange={(e) => setDryRun(e.target.checked)} />
-              {importType === "tempo_patio" ? "Dry run (não envia para API)" : "Dry run (não grava no SQLite)"}
+              Dry run (não grava no SQLite)
             </span>
           </label>
           <label className="check-label">

@@ -14,7 +14,7 @@ export function normalizarTagEquipamento(value: string | number | null | undefin
 }
 
 /** Histórico de associação TAG → equipamento registrado no Oracle. */
-export async function vinculosOraclePorTag(tags: Array<string | number | null | undefined>) {
+export async function vinculosOraclePorTag(tags: Array<string | number | null | undefined>, options: { propagarErro?: boolean } = {}) {
   const chaves = [...new Set(tags.map(normalizarTagEquipamento).filter((tag): tag is string => Boolean(tag)))];
   const resultado = new Map<string, VinculoTagOracle[]>();
   if (!chaves.length) return resultado;
@@ -48,7 +48,8 @@ export async function vinculosOraclePorTag(tags: Array<string | number | null | 
         resultado.set(tag, itens);
       }
     });
-  } catch {
+  } catch (error) {
+    if (options.propagarErro) throw error;
     // A listagem de entradas continua disponível se o Oracle estiver indisponível.
   }
   return resultado;

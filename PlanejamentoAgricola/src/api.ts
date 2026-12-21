@@ -3600,7 +3600,7 @@ export const api = {
     if (params.busca) q.set("busca", params.busca);
     if (params.maquina) q.set("maquina", params.maquina);
     if (params.somenteColhedeiras) q.set("somenteColhedeiras", "1");
-    return get<{ resumo: ColheitaListResumo; dados: ColheitaMaquinaRow[] }>(`/api/entrada-cana-maquina?${q}`);
+    return get<{ resumo: ColheitaListResumo; dados: ColheitaMaquinaRow[]; aviso?: string | null }>(`/api/entrada-cana-maquina?${q}`);
   },
   corrigirEquipamentoEntradaMaquina: (body: { chaves: string[]; codEquipamento: number }) =>
     send<{ atualizados: number }>("/api/entrada-cana-maquina/corrigir-equipamento", "POST", body),

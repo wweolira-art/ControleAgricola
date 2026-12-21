@@ -32,6 +32,7 @@ export function ConsultaImportacoes({ tipo }: { tipo: EntradaCanaImportType }) {
     try {
       const resultado = tipo === "maquina" ? await api.colheitaEntradaMaquina({dataInicio,dataFim}) : tipo === "caminhao" ? await api.colheitaEntradaCaminhao({dataInicio,dataFim}) : await api.colheitaTempoPatio({dataInicio,dataFim});
       setLinhas(resultado.dados.map(item => ({...item})));
+      if ("aviso" in resultado && resultado.aviso) setAviso(resultado.aviso);
       setTruncado(Boolean(resultado.resumo.truncado)); setConsultado(true);
     } catch (e) { setErro(e instanceof Error ? e.message : "Não foi possível consultar os registros."); }
     finally { setLoading(false); }
@@ -53,7 +54,7 @@ export function ConsultaImportacoes({ tipo }: { tipo: EntradaCanaImportType }) {
   };
   return <section className="panel">
     <h3>Consultar registros — {titulos[tipo]}</h3>
-    <p className="lead" style={{padding:"0 16px"}}>{tipo === "tempo_patio" ? "Consulta os registros da API padrão configurada para tempo de pátio." : "Consulta os registros armazenados localmente."} Os dados exibidos são os registros atuais, não um histórico de arquivos importados.</p>
+    <p className="lead" style={{padding:"0 16px"}}>Consulta os registros armazenados localmente. Os dados exibidos são os registros atuais, não um histórico de arquivos importados.</p>
     <ColheitaFiltros dataInicio={dataInicio} dataFim={dataFim} onChange={setPeriod} loading={loading} onConsultar={() => void consultar()} />
     {erro && <p role="alert" className="lead" style={{padding:"0 16px",color:"var(--danger)"}}>{erro}</p>}
     {aviso && <p role="status" className="lead" style={{padding:"0 16px"}}>{aviso}</p>}
