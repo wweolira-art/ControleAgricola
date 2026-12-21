@@ -259,7 +259,7 @@ function diasParadaChuva(data: IndicadoresColheitaProducaoData | null) {
   return dias;
 }
 
-function LineChart({
+export function LineChart({
   labels,
   series,
   ySuggestedMax,

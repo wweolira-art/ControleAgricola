@@ -7,6 +7,7 @@ import {
   type IndicadoresColheitaQualidadeData,
   type RelatorioDiarioProducaoData,
   type ColheitaMaquinaRow,
+  type ColheitaCaminhaoRow,
 } from "../../api";
 import { useApp } from "../../store";
 import { safraDefaultRange } from "../colheita/colheita-utils";
@@ -127,7 +128,7 @@ export function IndicadoresColheitaProducao({
   const [revisaoQualidade,setRevisaoQualidade]=useState(0);
   const [relatorioDiarioData, setRelatorioDiarioData] = useState<RelatorioDiarioProducaoData | null>(null);
   const [producaoData, setProducaoData] = useState<IndicadoresColheitaProducaoData | null>(null);
-  const [entradaLocal, setEntradaLocal] = useState<{ rows: ColheitaMaquinaRow[]; inicio: string; fim: string } | null>(null);
+  const [entradaLocal, setEntradaLocal] = useState<{ rows: ColheitaMaquinaRow[]; caminhoes: ColheitaCaminhaoRow[] | null | "erro"; inicio: string; fim: string } | null>(null);
   const [completandoEntrada, setCompletandoEntrada] = useState(false);
   const desempenhoReqRef = useRef(0);
   const [horasData, setHorasData] = useState<IndicadoresColheitaProducaoData | null>(null);
@@ -338,7 +339,12 @@ export function IndicadoresColheitaProducao({
         setCompletandoEntrada(false);
         const local = await api.colheitaEntradaMaquina({ dataInicio, dataFim, somenteLocal: true });
         if (req !== desempenhoReqRef.current) return;
-        setEntradaLocal({ rows: local.dados, inicio: dataInicio, fim: dataFim });
+        setEntradaLocal({ rows: local.dados, caminhoes: null, inicio: dataInicio, fim: dataFim });
+        void api.colheitaEntradaCaminhao({ dataInicio, dataFim, somenteLocal: true }).then(result => {
+          if (req === desempenhoReqRef.current) setEntradaLocal(atual => atual ? { ...atual, caminhoes: result.dados } : atual);
+        }).catch(() => {
+          if (req === desempenhoReqRef.current) setEntradaLocal(atual => atual ? { ...atual, caminhoes: "erro" } : atual);
+        });
         exibiuLocal = true;
         setLoadingDesempenho(false);
         setCompletandoEntrada(true);

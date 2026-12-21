@@ -3564,7 +3564,7 @@ export const api = {
     send<PenetrometroImportResult>("/api/colheita/penetrometro/import", "POST", { csv }),
   colheitaPenetrometroUpdate: (idUnico: string | number, body: { campo?: string; fazenda?: string; lote?: string }) =>
     send<{ ok: boolean }>(`/api/colheita/penetrometro/${encodeURIComponent(String(idUnico))}`, "PATCH", body),
-  colheitaEntradaCaminhao: (params: { dataInicio?: string; dataFim?: string; busca?: string; pesagem?: string; guia?: string; caminhao?: string }) => {
+  colheitaEntradaCaminhao: (params: { dataInicio?: string; dataFim?: string; busca?: string; pesagem?: string; guia?: string; caminhao?: string; somenteLocal?: boolean }) => {
     const q = new URLSearchParams();
     if (params.dataInicio) q.set("dataInicio", params.dataInicio);
     if (params.dataFim) q.set("dataFim", params.dataFim);
@@ -3572,6 +3572,7 @@ export const api = {
     if (params.pesagem) q.set("pesagem", params.pesagem);
     if (params.guia) q.set("guia", params.guia);
     if (params.caminhao) q.set("caminhao", params.caminhao);
+    if (params.somenteLocal) q.set("somenteLocal", "1");
     return get<{ resumo: ColheitaListResumo; funcionarios?: Record<string, string>; dados: ColheitaCaminhaoRow[]; aviso?: string | null }>(`/api/entrada-cana-caminhao?${q}`);
   },
   salvarColheitaEntradaCaminhaoOps: (body: {

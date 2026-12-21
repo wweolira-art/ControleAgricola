@@ -179,6 +179,7 @@ export function registerColheitaRoutes(app: Express) {
           pesagem: queryStr(req, "pesagem"),
           guia: queryStr(req, "guia"),
           caminhao: queryStr(req, "caminhao"),
+          somenteLocal: queryStr(req, "somenteLocal") === "1",
         }),
       );
     } catch (e) {

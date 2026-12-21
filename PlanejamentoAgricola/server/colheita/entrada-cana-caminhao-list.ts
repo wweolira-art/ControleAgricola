@@ -384,7 +384,7 @@ export async function sincronizarEntradaCanaCaminhaoLocal() {
   return { importados: rows.length, paginasOrds: collected.pages, truncado: collected.hasMore };
 }
 
-export async function listarEntradaCanaCaminhao(filtros: Parameters<typeof coletarLinhasOrds>[0] = {}) {
+export async function listarEntradaCanaCaminhao(filtros: Parameters<typeof coletarLinhasOrds>[0] & { somenteLocal?: boolean } = {}) {
   // A aplicação usa exclusivamente a cópia local. A atualização da fonte
   // ORDS é executada explicitamente pelo comando sync:entrada-cana-caminhao.
   const collected = coletarLinhasLocais(filtros);
@@ -392,7 +392,7 @@ export async function listarEntradaCanaCaminhao(filtros: Parameters<typeof colet
   const codigosFuncionario = dados.flatMap((row) =>
     OP_KEYS.map((key) => codigoFuncionarioFromOp(row[key])).filter((codigo): codigo is string => Boolean(codigo)),
   );
-  const funcionarios = await buscarDescricoesFuncionarios(codigosFuncionario);
+  const funcionarios = filtros.somenteLocal ? {} : await buscarDescricoesFuncionarios(codigosFuncionario);
   const pesoLiquidoTotal = dados.reduce((acc, r) => acc + (r.pesoLiquido ?? 0), 0);
   return {
     fonte: "local" as const,
