@@ -40,6 +40,8 @@ export function GerarApresentacao() {
         section:"agricola",tabKey:"colheita-producao",subPath:["qualidade-colheita"]});
       add("Gestão de colheita-CTT · Consumo de combustível",{kind:"siteGroup",groupId:grupo.id,
         section:"agricola",tabKey:"colheita-producao",subPath:["consumo-de-combustivel"]});
+      add("Gestão de manutenção · Disponibilidade Mecânica",{kind:"siteGroup",groupId:grupo.id,
+        section:"automotivo",tabKey:"gestao-manutencao"});
       for(const sec of INDICADORES_GROUPS) for(const rel of sec.reports)
         if(rel.native && !grupo.hiddenNativeTabs?.includes(rel.id))
           add(sec.title+" · "+rel.label,{kind:"siteGroup",groupId:grupo.id,section:sec.id,tabKey:rel.id});

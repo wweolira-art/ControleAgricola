@@ -33,6 +33,7 @@ import { pctConfiabilidade } from "../../lib/confiabilidade-equipamento";
 import { ConsultaProgressBar } from "../ConsultaProgressBar";
 import { useCanEditItems } from "../../lib/editAccess";
 import { CopyGroupBar, CopyGroupCheckbox, CopyVisualButton } from "../CopyVisualButton";
+import { DisponibilidadeManutencaoVisual } from "./DisponibilidadeManutencaoVisual";
 
 ChartJS.register(
   CategoryScale,
@@ -1549,6 +1550,9 @@ export function IndicadoresGestaoManutencao() {
           </nav>
 
           {subAba !== "custo" ? <CopyGroupBar scopeRef={copyScopeRef} /> : null}
+
+          {subAba === "indicadores" && <DisponibilidadeManutencaoVisual dataFim={dataFim}
+            filtros={{categoria,codTipoEquipamento,codEquipamento,codEquipamentos}} />}
 
           {subAba === "indicadores" && !loadedTabs.has("indicadores") && !loading ? (
             <p className="lead">Defina os filtros e clique em Consultar para exibir os indicadores.</p>

@@ -21,7 +21,9 @@ export function prepararVisualConsumo(v:VisualSlide):VisualSlide {
 /** Consulta novamente a origem em uma janela isolada, usando os filtros da captura. */
 export function atualizarVisualSalvo(v:VisualSlide):Promise<VisualSlide> {
   v=prepararVisualConsumo(v);
-  if(!v.controles?.length) return Promise.reject(new Error("Este visual não tem filtros salvos. Adicione-o novamente uma vez."));
+  let manutencao=false;
+  try {manutencao=JSON.parse(v.contexto??"{}").tipo==="manutencao";} catch {/* contexto antigo */}
+  if(!v.controles?.length && !manutencao) return Promise.reject(new Error("Este visual não tem filtros salvos. Adicione-o novamente uma vez."));
   if(v.layoutAmplo && !v.contexto) return Promise.reject(new Error("Esta comparação foi salva sem os períodos de origem. Adicione-a novamente uma vez."));
   const url=new URL(v.caminho,window.location.origin);
   if(url.origin!==window.location.origin) return Promise.reject(new Error("Origem do visual inválida."));
