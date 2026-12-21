@@ -3924,6 +3924,12 @@ app.post("/api/reset", (_req, res) => {
 
 loadEnvFile();
 
+// Uma rota de API inexistente deve responder em JSON, inclusive quando a
+// interface está sendo servida junto com o backend.
+app.use("/api", (_req, res) => {
+  res.status(404).json({ error: "Rota da API não encontrada. Verifique a versão do servidor e reinicie o Planejamento Agrícola." });
+});
+
 const distDir = join(process.cwd(), "dist");
 if (existsSync(join(distDir, "index.html"))) {
   app.use(express.static(distDir));

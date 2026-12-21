@@ -22,9 +22,23 @@ function range(code: string) {
 }
 async function request<T>(url: string, signal?: AbortSignal): Promise<T> {
   const token=authStorage.getToken();
-  const r=await fetch(url,{signal,headers:token?{Authorization:"Bearer "+token}:{},cache:"no-store"});
-  const data=await r.json();
-  if(!r.ok) throw new Error(data.error || "Falha ao consultar custos.");
+  let r: Response;
+  try {
+    r=await fetch(url,{signal,headers:{Accept:"application/json",...(token?{Authorization:"Bearer "+token}:{})},cache:"no-store",redirect:"manual"});
+  } catch (e) {
+    if(signal?.aborted) throw e;
+    throw new Error("Não foi possível conectar ao servidor de custos. Verifique se a API está em execução e tente novamente.");
+  }
+  if(r.type==="opaqueredirect" || (r.status>=300 && r.status<400)) {
+    throw new Error("A consulta foi redirecionada. Entre novamente no sistema e tente consultar.");
+  }
+  const body=await r.text();
+  let data: {error?: string};
+  try { data=JSON.parse(body); }
+  catch {
+    throw new Error("O servidor retornou uma página em vez dos dados de custos ("+r.status+"). Reinicie a API do Planejamento Agrícola e recarregue a página. Se persistir, verifique o endereço da API.");
+  }
+  if(!r.ok) throw new Error(data?.error || "Falha ao consultar custos ("+r.status+").");
   return data as T;
 }
 const sum = (r: Linha[]) => r.reduce((a,x)=>a+(x.valor ?? 0),0);
