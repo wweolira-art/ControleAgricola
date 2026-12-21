@@ -20,6 +20,7 @@ import {
   lubrificacaoSituacaoLabel,
   montarMensalLubrificacao,
   periodoAnteriorLubrificacao,
+  resumoVencimentosLubrificacao,
   variacaoPercentualLubrificacao,
   realizadoComponenteNoMes,
   type LubrificacaoDashboardData,
@@ -533,6 +534,7 @@ export function IndicadoresLubrificacao() {
   const [inicioEdicao, setInicioEdicao] = useState(inicioMesAtual);
   const [fimEdicao, setFimEdicao] = useState(hoje);
   const [view, setView] = useState<LubView>("acompanhamento");
+  const [equipamentoFiltro, setEquipamentoFiltro] = useState("");
   const [data, setData] = useState<LubrificacaoDashboardData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -559,11 +561,20 @@ export function IndicadoresLubrificacao() {
 
   useReportAutoRefresh(load);
 
-  const frota = data?.frota ?? [];
-  const eventos = data?.eventos ?? [];
-  const pontos = data?.pontos ?? [];
-  const horas = data?.horas ?? [];
-  const programacoes = data?.programacoes ?? [];
+  const filtrada = useMemo(() => {
+    if (!data || !equipamentoFiltro) return data;
+    const corresponde = (row: {codEquipamento: number}) => String(row.codEquipamento) === equipamentoFiltro;
+    const vencimentos = data.vencimentos.filter(corresponde);
+    return {...data, frota:data.frota.filter(corresponde), eventos:data.eventos.filter(corresponde),
+      pontos:data.pontos.filter(corresponde), horas:data.horas.filter(corresponde),
+      programacoes:data.programacoes.filter(corresponde), realizados:data.realizados.filter(corresponde),
+      vencimentos, status:resumoVencimentosLubrificacao(vencimentos)};
+  }, [data, equipamentoFiltro]);
+  const frota = filtrada?.frota ?? [];
+  const eventos = filtrada?.eventos ?? [];
+  const pontos = filtrada?.pontos ?? [];
+  const horas = filtrada?.horas ?? [];
+  const programacoes = filtrada?.programacoes ?? [];
   const fimComparavel = periodoEficienciaFim < hoje ? periodoEficienciaFim : hoje;
   const kpis = useMemo(
     () => kpisLubrificacaoPorPeriodo(eventos, programacoes, periodoEficienciaInicio, fimComparavel),
@@ -639,7 +650,7 @@ export function IndicadoresLubrificacao() {
     return map;
   }, [ano, horas, mes]);
   const pontosPorEquipamentoMes = useMemo(() => {
-    const realizadoIndex = indexarRealizadosMes(data?.realizados ?? []);
+    const realizadoIndex = indexarRealizadosMes(filtrada?.realizados ?? []);
     const map = new Map<
       number,
       Array<{
@@ -650,7 +661,7 @@ export function IndicadoresLubrificacao() {
         realizado: number;
       }>
     >();
-    for (const row of data?.vencimentos ?? []) {
+    for (const row of filtrada?.vencimentos ?? []) {
       const arr = map.get(row.codEquipamento) ?? [];
       const horasMes = horasPorEquipamentoMes.get(row.codEquipamento) ?? 0;
       const meta = row.limiteHs && row.limiteHs > 0 ? Math.round((horasMes / row.limiteHs) * 10) / 10 : null;
@@ -674,7 +685,7 @@ export function IndicadoresLubrificacao() {
       arr.sort((a, b) => a.codComponente - b.codComponente);
     }
     return map;
-  }, [ano, data?.realizados, data?.vencimentos, horasPorEquipamentoMes, mes]);
+  }, [ano, filtrada, horasPorEquipamentoMes, mes]);
   const [pontoTip, setPontoTip] = useState<{
     x: number;
     y: number;
@@ -696,8 +707,8 @@ export function IndicadoresLubrificacao() {
 
   const abrirConfiguracao = () => {
     const prox: Record<number, number[]> = {};
-    for (const item of programacoes) prox[item.codEquipamento] = [...item.diasSemana];
-    for (const item of frota) prox[item.codEquipamento] ??= [1, 3, 5];
+    for (const item of data?.programacoes ?? []) prox[item.codEquipamento] = [...item.diasSemana];
+    for (const item of data?.frota ?? []) prox[item.codEquipamento] ??= [1, 3, 5];
     setProgramacaoEdicao(prox);
     setErroProgramacao(null);
     setConfigAberta(true);
@@ -718,7 +729,7 @@ export function IndicadoresLubrificacao() {
     setErroProgramacao(null);
     try {
       const result = await api.salvarProgramacaoLubrificacao({
-        programacoes: frota.map((item) => ({
+        programacoes: (data?.frota ?? []).map((item) => ({
           codEquipamento: item.codEquipamento,
           diasSemana: programacaoEdicao[item.codEquipamento] ?? [1, 3, 5],
         })),
@@ -766,7 +777,7 @@ export function IndicadoresLubrificacao() {
             </header>
             <div className="lub-config-list">
               {erroProgramacao ? <p className="lub-config-error" role="alert">{erroProgramacao}</p> : null}
-              {frota.map((equipamento) => (
+              {(data?.frota ?? []).map((equipamento) => (
                 <div className="lub-config-row" key={equipamento.codEquipamento}>
                   <strong>{equipamento.codEquipamento}<small>{equipamento.descricao || "Colhedeira"}</small></strong>
                   <div aria-label={`Dias de lubrificação do equipamento ${equipamento.codEquipamento}`}>
@@ -808,7 +819,23 @@ export function IndicadoresLubrificacao() {
         </button>
       </nav>
 
-      <div className="lub-dashboard">
+      <label className="lub-equip-filter no-print">
+        Equipamento
+        <select value={equipamentoFiltro} onChange={event => {
+          setEquipamentoFiltro(event.target.value); setPontoTip(null); setEquipTip(null);
+        }}>
+          <option value="">Todos os equipamentos</option>
+          {(data?.frota ?? []).slice().sort((a,b) => a.codEquipamento-b.codEquipamento).map(eq => (
+            <option key={eq.codEquipamento} value={eq.codEquipamento}>
+              {eq.codEquipamento}{eq.descricao ? ` — ${eq.descricao}` : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <div className="lub-dashboard" data-presentation-whole
+        data-presentation-visual={view === "vencimentos" ? "Controle de lubrificação — Vencimentos" : "Controle de lubrificação — Acompanhamento"}
+        data-lubrificacao-dashboard>
         <header className="lub-head">
           <div className="lub-head-brand">
             <img src="/elejota-agro-logo.png" alt="Elejota Agro" className="lub-logo" />
@@ -881,9 +908,9 @@ export function IndicadoresLubrificacao() {
         </header>
         {view === "vencimentos" ? (
           <VencimentosTable
-            itens={data?.vencimentos ?? []}
-            realizados={data?.realizados ?? []}
-            status={data?.status ?? { ok: 0, aVencer: 0, vencido: 0, semPlano: 0 }}
+            itens={filtrada?.vencimentos ?? []}
+            realizados={filtrada?.realizados ?? []}
+            status={filtrada?.status ?? { ok: 0, aVencer: 0, vencido: 0, semPlano: 0 }}
             ano={ano}
             mes={mes}
             onAno={setAno}
@@ -1089,9 +1116,9 @@ export function IndicadoresLubrificacao() {
 
         <div className="lub-bottom">
           <StatusDonut
-            ok={data?.status.ok ?? 0}
-            aVencer={data?.status.aVencer ?? 0}
-            vencido={data?.status.vencido ?? 0}
+            ok={filtrada?.status.ok ?? 0}
+            aVencer={filtrada?.status.aVencer ?? 0}
+            vencido={filtrada?.status.vencido ?? 0}
           />
           <AcompanhamentoChart
             labels={mensal.map((row) => row.label)}

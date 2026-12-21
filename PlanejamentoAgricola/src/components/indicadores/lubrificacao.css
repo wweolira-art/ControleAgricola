@@ -25,6 +25,26 @@
   color: #fff;
 }
 
+.lub-equip-filter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+  color: #0c1d4a;
+  font-weight: 700;
+}
+
+.lub-equip-filter select {
+  min-width: 220px;
+  max-width: 100%;
+  padding: 7px 10px;
+  color: #0c1d4a;
+  background: #fff;
+  border: 1px solid #a8b9ce;
+  border-radius: 6px;
+}
+
 .lub-toolbar {
   display: flex;
   justify-content: flex-end;

@@ -960,8 +960,71 @@ function composeConsumoCompleto(root: HTMLElement) {
   } finally { restore(); collapse(); }
 }
 
+function composeLubrificacaoDashboard(root: HTMLElement) {
+  const larguraAnterior = root.style.width;
+  const scrolls = [...root.querySelectorAll<HTMLElement>(".lub-grid-scroll, .lub-venc-scroll")].map(el => ({
+    el, style: el.getAttribute("style"), left: el.scrollLeft, top: el.scrollTop,
+  }));
+  try {
+    const largura = Math.max(root.getBoundingClientRect().width, ...scrolls.map(s => s.el.scrollWidth + 32));
+    root.style.width = `${largura}px`;
+    for (const {el} of scrolls) {
+      el.style.maxHeight = "none"; el.style.overflow = "visible";
+      el.scrollLeft = 0; el.scrollTop = 0;
+    }
+    const base = root.getBoundingClientRect();
+    const scale = Math.min(EXPORT_SCALE, MAX_CANVAS_EDGE / Math.max(base.width, 1), MAX_CANVAS_EDGE / Math.max(base.height, 1));
+    const {out, ctx} = makeCanvas(base.width * scale, base.height * scale);
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, out.width, out.height);
+    const box = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return {x:(r.left-base.left)*scale,y:(r.top-base.top)*scale,w:r.width*scale,h:r.height*scale};
+    };
+    for (const el of root.querySelectorAll(".lub-head, .lub-kpi, .lub-panel, .lub-chip, .lub-status")) {
+      const b=box(el); if (!b.w || !b.h) continue;
+      ctx.fillStyle=cssColor(getComputedStyle(el).backgroundColor,"#fff"); ctx.fillRect(b.x,b.y,b.w,b.h);
+      ctx.strokeStyle="#d6e0ec"; ctx.strokeRect(b.x,b.y,b.w,b.h);
+    }
+    for (const cell of root.querySelectorAll<HTMLTableCellElement>("table th, table td")) {
+      const b=box(cell); if (!b.w || !b.h) continue;
+      const s=getComputedStyle(cell);
+      ctx.fillStyle=cssColor(s.backgroundColor,cell.tagName==="TH"?"#d6e6f7":"#fff");
+      ctx.fillRect(b.x,b.y,b.w,b.h); ctx.strokeStyle="#d6e0ec"; ctx.strokeRect(b.x,b.y,b.w,b.h);
+      const dot=cell.querySelector<HTMLElement>(".lub-dot");
+      if (dot) {
+        ctx.fillStyle=cssColor(getComputedStyle(dot).backgroundColor,"#22c55e");
+        ctx.beginPath(); ctx.arc(b.x+b.w/2,b.y+b.h/2,Math.min(5*scale,b.w/3,b.h/3),0,Math.PI*2);ctx.fill();
+      }
+      const value=cellCopyText(cell);
+      if (value) {
+        ctx.fillStyle=cssColor(s.color,"#12355c");ctx.font=`${s.fontWeight} ${(parseFloat(s.fontSize)||12)*scale}px ${s.fontFamily}`;
+        ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(value,b.x+b.w/2,b.y+b.h/2,Math.max(1,b.w-4*scale));
+      }
+    }
+    for (const canvas of visibleCanvases(root)) {
+      const b=box(canvas);if(b.w&&b.h) ctx.drawImage(canvas,b.x,b.y,b.w,b.h);
+    }
+    for (const el of root.querySelectorAll(".lub-head h2, .lub-head p, .lub-kpi span, .lub-kpi strong, .lub-kpi small, .lub-panel h4, .lub-grid-legend span, .lub-donut-center small, .lub-donut-center strong, .lub-venc-head h4, .lub-venc-period, .lub-chip")) {
+      const b=box(el), value=compactText(el.textContent||"");if(!b.w||!b.h||!value) continue;
+      const s=getComputedStyle(el);ctx.fillStyle=cssColor(s.color,"#12355c");
+      ctx.font=`${s.fontWeight} ${(parseFloat(s.fontSize)||13)*scale}px ${s.fontFamily}`;
+      const center=s.textAlign==="center" || !!el.closest(".lub-donut-center");
+      ctx.textAlign=center?"center":"left";ctx.textBaseline="middle";
+      ctx.fillText(value,center?b.x+b.w/2:b.x,b.y+b.h/2,b.w);
+    }
+    return out.toDataURL("image/png");
+  } finally {
+    root.style.width=larguraAnterior;
+    for (const {el,style,left,top} of scrolls) {
+      if(style===null) el.removeAttribute("style"); else el.setAttribute("style",style);
+      el.scrollLeft=left;el.scrollTop=top;
+    }
+  }
+}
+
 /** Captura a versão renderizada com os filtros atuais para um slide. */
 export function capturarVisualApresentacao(root:HTMLElement) {
+  if(root.hasAttribute("data-lubrificacao-dashboard")) return composeLubrificacaoDashboard(root);
   if(root.dataset.manutencaoExportacao) return renderizarDisponibilidadeManutencao(
     JSON.parse(root.dataset.manutencaoExportacao) as DadosVisualDisponibilidade).toDataURL("image/png");
   if (root.dataset.consumoExportacao) return renderizarConsumoComparativo(root.dataset.consumoExportacao).toDataURL("image/png");
