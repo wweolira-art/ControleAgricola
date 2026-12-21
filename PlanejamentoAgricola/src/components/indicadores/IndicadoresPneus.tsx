@@ -547,7 +547,7 @@ export function IndicadoresPneus() {
   const filterActions=<div className="tp-filter-actions"><button type="button" className={`tp-apply${pending?" is-pending":""}`} onClick={applyFilters} disabled={draft.from>draft.to}>Filtrar</button><button type="button" className="tp-clear" onClick={clear}>Limpar filtros</button></div>;
   const discardTheme = view === "descarte" || view === "detalhes";
   const logoTheme = discardTheme || view === "precos";
-  return <div className={`tp-root${discardTheme ? " tp-root--descarte" : ""}`}>
+  return <div className={`tp-root${discardTheme ? " tp-root--descarte" : ""}`} data-presentation-pneus-scope>
     <nav className="tp-tabs" aria-label="Relatórios de pneus">{views.map(([id,label])=><button type="button" key={id} aria-pressed={view===id} className={`${view===id?"active":""}${id==="descarte"||id==="detalhes"?" tp-tab-logo":""}`} onClick={()=>setView(id)}>{label}</button>)}</nav>
     <ConsultaProgressBar active={loading} label="Consultando controle de pneus…" className="consulta-progress--compact" />
     {error && <div role="alert" className="tp-alert">Não foi possível atualizar: {error}{data&&". Os dados anteriores continuam exibidos."}</div>}
@@ -563,6 +563,19 @@ export function IndicadoresPneus() {
       {view === "precos" && <PneuPrecosView onChanged={invalidatePrices} />}
       {view !== "precos" && !consulted && !loading && <p className="tp-wait">Defina os filtros e clique em Filtrar. Só esta aba é consultada.</p>}
       {consulted && view==="descarte"&&<>
+        <div data-presentation-whole data-presentation-visual="Controle de pneus — Descartes" data-pneus-exportacao={JSON.stringify({
+          kpis:[
+            {label:"Custo total estimado",value:money(pneusCost(discarded))},
+            {label:"Vida média",value:fmt(pneusAverage(discarded.map(p=>p.vida)))},
+            {label:"Sulco médio (mm)",value:fmt(pneusAverage(discarded.map(p=>p.sulco)))},
+            {label:"Quantidade",value:fmt(discarded.length,0)},
+            {label:"R$/KM-HRS",value:money(pneusCostPerDistance(discarded))},
+          ],
+          medidas:groups(discarded,p=>p.medida).map(([label,ps])=>({label,value:pneusCost(ps),count:ps.length})).sort((a,b)=>(b.value??0)-(a.value??0)),
+          motivos:groups(discarded,p=>p.motivo).map(([label,ps])=>({label,value:ps.length})).sort((a,b)=>b.value-a.value),
+          sulcos:[{label:"≤ 2 mm",value:discarded.filter(p=>p.sulco!=null&&p.sulco<=2).length},{label:"> 2 e < 7 mm",value:discarded.filter(p=>p.sulco!=null&&p.sulco>2&&p.sulco<7).length},{label:"≥ 7 mm",value:discarded.filter(p=>p.sulco!=null&&p.sulco>=7).length},{label:"Sem medição",value:discarded.filter(p=>p.sulco==null).length}],
+          vidas:groups(discarded,p=>`${p.vida}ª vida`).map(([label,ps])=>({label,value:ps.length})).sort((a,b)=>a.label.localeCompare(b.label,"pt-BR",{numeric:true})),
+        })}>
         <Panel title="Descarte por medida e custo estimado"><div className="tp-kpis"><Kpi value={money(pneusCost(discarded))} label="Custo total estimado" hint="Usa o preço cadastrado para a medida na data do sucateamento. Sem preço vigente, usa o custo médio do Oracle."/><Kpi value={fmt(pneusAverage(discarded.map((p)=>p.vida)))} label="Vida média"/><Kpi value={fmt(pneusAverage(discarded.map((p)=>p.sulco)))} label="Sulco médio (mm)"/><Kpi value={fmt(discarded.length,0)} label="Quantidade"/><Kpi value={money(pneusCostPerDistance(discarded))} label="R$/KM-HRS"/></div>
           <TpChart className="tp-chart" title="Descarte por medida">
             <Bars data={groups(discarded,(p)=>p.medida).map(([label,ps])=>({label,value:pneusCost(ps),count:ps.length})).sort((a,b)=>(b.value??0)-(a.value??0))} format={money}/>
@@ -579,6 +592,7 @@ export function IndicadoresPneus() {
             <LifePie items={discarded}/>
           </TpChart>
         </div></Panel>
+        </div>
         <Panel title="Comparativo Semanal de Descartes de pneus">
           <TpChart className="tp-chart" title="Comparativo Semanal de Descartes de pneus">
             <DescarteSemanalChart items={discardedComparativo} dataRef={to} />

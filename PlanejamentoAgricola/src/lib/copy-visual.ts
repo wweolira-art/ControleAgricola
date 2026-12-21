@@ -1,6 +1,7 @@
 import { Chart } from "chart.js";
 import { renderizarConsumoComparativo } from "./consumo-slide-comparativo";
 import { renderizarDisponibilidadeManutencao,type DadosVisualDisponibilidade } from "./disponibilidade-manutencao-visual";
+import { renderizarDescartePneus, type DadosDescartePneus } from "./descarte-pneus-visual";
 
 /** Resolução da imagem copiada — acima do DPI da tela para não embaçar no PowerPoint. */
 const EXPORT_SCALE = 3;
@@ -1104,6 +1105,7 @@ function composeLubrificacaoDashboard(root: HTMLElement) {
 
 /** Captura a versão renderizada com os filtros atuais para um slide. */
 export function capturarVisualApresentacao(root:HTMLElement) {
+  if(root.dataset.pneusExportacao) return renderizarDescartePneus(JSON.parse(root.dataset.pneusExportacao) as DadosDescartePneus).toDataURL("image/png");
   const lubrificacao=root.closest<HTMLElement>("[data-lubrificacao-dashboard]");
   if(lubrificacao) return composeLubrificacaoDashboard(lubrificacao);
   if(root.dataset.manutencaoExportacao) return renderizarDisponibilidadeManutencao(
