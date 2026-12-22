@@ -239,7 +239,6 @@ export async function relatorioMaterialEntradaSaida(filtros: {
                  AND TRUNC(r.dataretirada)
                      BETWEEN TRUNC(hx.data_inicio)
                      AND TRUNC(NVL(hx.data_final, SYSDATE))
-                 AND hx.cod_objetocusto IN (${objetosSql})
                ORDER BY NVL(hx.data_final, DATE '9999-12-31') DESC, hx.data_inicio DESC
                FETCH FIRST 1 ROW ONLY
             ) h ON 1 = 1
@@ -249,7 +248,6 @@ export async function relatorioMaterialEntradaSaida(filtros: {
              AND EXTRACT(YEAR FROM r.dataretirada) >= EXTRACT(YEAR FROM SYSDATE) - 4
              AND (:dataInicio IS NULL OR TRUNC(r.dataretirada) >= TO_DATE(:dataInicio, 'YYYY-MM-DD'))
              AND (:dataFim IS NULL OR TRUNC(r.dataretirada) <= TO_DATE(:dataFim, 'YYYY-MM-DD'))
-             AND NVL(r.cod_objetocusto, h.cod_objetocusto) IN (${objetosSql})
            GROUP BY NVL(m.cod_familia, 0), NVL(m.cod_grupomaterial, 0), NVL(r.cod_material, 0), NVL(r.cod_objetocusto, h.cod_objetocusto)
         )
         SELECT NVL(t.tipo, 'Peças e Acessórios') AS tipo,
