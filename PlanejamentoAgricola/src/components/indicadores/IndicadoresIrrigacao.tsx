@@ -44,6 +44,27 @@ function irrigAbaFromPath(parts?: string[]): IrrigAba | null {
   return null;
 }
 
+function FiltroMultiplo({ titulo, opcoes, selecionados, onChange }: {
+  titulo: string; opcoes: Array<{ valor: string; texto: string }>; selecionados: string[]; onChange: (valores: string[]) => void;
+}) {
+  return <div className="irrig-multifiltro">
+    <span>{titulo}</span>
+    <details>
+      <summary>{selecionados.length ? `${selecionados.length} selecionado(s)` : "Todos"}</summary>
+      <div className="irrig-multifiltro-menu">
+        <div className="irrig-multifiltro-actions">
+          <button type="button" onClick={() => onChange(opcoes.map((opcao) => opcao.valor))}>Selecionar todos</button>
+          <button type="button" onClick={() => onChange([])}>Limpar</button>
+        </div>
+        <div className="irrig-multifiltro-lista">
+          {opcoes.map((opcao) => <label key={opcao.valor}><input type="checkbox" checked={selecionados.includes(opcao.valor)} onChange={() => onChange(selecionados.includes(opcao.valor) ? selecionados.filter((valor) => valor !== opcao.valor) : [...selecionados, opcao.valor])} /><span>{opcao.texto}</span></label>)}
+          {!opcoes.length ? <span>Nenhuma opção disponível.</span> : null}
+        </div>
+      </div>
+    </details>
+  </div>;
+}
+
 function localToday() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -232,8 +253,8 @@ export function IndicadoresIrrigacao({
   const [dataInicio, setDataInicio] = useState((initialAba === "controle" || initialAba === "relatorio-talhao") ? controleRange.from : safraRange.from);
   const [dataFim, setDataFim] = useState((initialAba === "controle" || initialAba === "relatorio-talhao") ? controleRange.to : safraRange.to);
   const [codEquipamentos, setCodEquipamentos] = useState<string[]>([]);
-  const [codFazenda, setCodFazenda] = useState("");
-  const [codTalhao, setCodTalhao] = useState("");
+  const [codFazendas, setCodFazendas] = useState<string[]>([]);
+  const [codTalhoes, setCodTalhoes] = useState<string[]>([]);
   const [campo, setCampo] = useState("");
   const [tipoEquipamento, setTipoEquipamento] = useState("");
   const [data, setData] = useState<IndicadoresIrrigacaoData | null>(null);
@@ -333,8 +354,8 @@ export function IndicadoresIrrigacao({
           dataInicio,
           dataFim,
           codEquipamentos: codEquipamentos.length ? codEquipamentos : undefined,
-          codFazenda: codFazenda || undefined,
-          codTalhao: codTalhao || undefined,
+          codFazendas,
+          codTalhoes,
           campo: campo || undefined,
           tipoEquipamento: tipoEquipamento || undefined,
         });
@@ -348,7 +369,7 @@ export function IndicadoresIrrigacao({
       busy.current = false;
       setLoading(false);
     }
-  }, [aba, dataInicio, dataFim, codEquipamentos, codFazenda, codTalhao, campo, tipoEquipamento, safra?.code]);
+  }, [aba, dataInicio, dataFim, codEquipamentos, codFazendas, codTalhoes, campo, tipoEquipamento, safra?.code]);
 
   useReportAutoRefresh(() => {
     if (!loading) return load();
@@ -482,6 +503,8 @@ export function IndicadoresIrrigacao({
         codEquipamento: row.codEquipamento,
         codFazenda: data.filtros.codFazenda,
         codTalhao: data.filtros.codTalhao,
+        codFazendas: data.filtros.codFazendas,
+        codTalhoes: data.filtros.codTalhoes,
         campo: data.filtros.campo,
       });
       if (request === detalhesRequest.current) setApontamentos(result);
@@ -553,28 +576,11 @@ export function IndicadoresIrrigacao({
                   ))}
                 </select>
               </label>
-              <label>
-                Fazenda
-                <select value={codFazenda} onChange={(e) => { setCodFazenda(e.target.value); setCodTalhao(""); }}>
-                  <option value="">Todos</option>
-                  {opcoes.fazendas.map((f) => (
-                    <option key={f.codFazenda} value={String(f.codFazenda)}>
-                      {f.descricao}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Talhão
-                <select value={codTalhao} onChange={(e) => setCodTalhao(e.target.value)}>
-                  <option value="">Todos</option>
-                  {[...new Set((opcoes.talhoes ?? [])
-                    .filter((item) => !codFazenda || String(item.codFazenda) === codFazenda)
-                    .map((item) => item.codTalhao))]
-                    .sort((a, b) => a - b)
-                    .map((talhao) => <option key={talhao} value={String(talhao)}>{talhao}</option>)}
-                </select>
-              </label>
+              <FiltroMultiplo titulo="Fazendas" opcoes={opcoes.fazendas.map((f) => ({ valor: String(f.codFazenda), texto: `${f.descricao} (${f.codFazenda})` }))} selecionados={codFazendas} onChange={(valores) => {
+                setCodFazendas(valores);
+                setCodTalhoes((atuais) => atuais.filter((talhao) => (opcoes.talhoes ?? []).some((item) => (!valores.length || valores.includes(String(item.codFazenda))) && String(item.codTalhao) === talhao)));
+              }} />
+              <FiltroMultiplo titulo="Talhões" opcoes={[...new Set((opcoes.talhoes ?? []).filter((item) => !codFazendas.length || codFazendas.includes(String(item.codFazenda))).map((item) => item.codTalhao))].sort((a, b) => a - b).map((talhao) => ({ valor: String(talhao), texto: String(talhao) }))} selecionados={codTalhoes} onChange={setCodTalhoes} />
               <div className="irrig-equipment-filter">
                 <span>Equipamentos</span>
                 <div className="irrig-equipment-head">
@@ -648,7 +654,7 @@ export function IndicadoresIrrigacao({
         >
           Controle
         </button>
-        <button type="button" className={`btn${aba === "relatorio-talhao" ? " primary" : ""}`} onClick={() => navigateAba("relatorio-talhao")}>Relatório por talhão</button>
+        <button type="button" className={`btn${aba === "relatorio-talhao" ? " primary" : ""}`} onClick={() => navigateAba("relatorio-talhao")}>Relatório</button>
         <button
           type="button"
           className={`btn${aba === "acompanhamento-autorgas" ? " primary" : ""}`}

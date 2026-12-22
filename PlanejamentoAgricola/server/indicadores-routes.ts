@@ -744,6 +744,12 @@ export function registerIndicadoresRoutes(app: Express) {
     }
   });
 
+  const listaIrrigacao = (valor: string | null | undefined, minimo: number): number[] | null => {
+    if (!valor) return [];
+    const itens = valor.split(",");
+    if (itens.some((item) => !/^\d+$/.test(item) || !Number.isSafeInteger(Number(item)) || Number(item) < minimo)) return null;
+    return [...new Set(itens.map(Number))];
+  };
   app.get("/api/indicadores/irrigacao/apontamentos", async (req, res) => {
     try {
       const codEquipamento = Number(queryStr(req, "codEquipamento"));
@@ -757,12 +763,17 @@ export function registerIndicadoresRoutes(app: Express) {
       if (codTalhaoRaw && (!Number.isSafeInteger(codTalhao) || (codTalhao ?? -1) < 0)) {
         return res.status(400).json({ error: "Talhão inválido." });
       }
+      const codFazendas = listaIrrigacao(queryStr(req, "codFazendas"), 1);
+      const codTalhoes = listaIrrigacao(queryStr(req, "codTalhoes"), 0);
+      if (!codFazendas || !codTalhoes) return res.status(400).json({ error: "Seleção de fazendas ou talhões inválida." });
       res.json(await listarApontamentosIrrigacao({
         dataInicio: queryStr(req, "dataInicio") || "",
         dataFim: queryStr(req, "dataFim") || "",
         codEquipamento,
         codFazenda,
         codTalhao,
+        codFazendas,
+        codTalhoes,
         campo: queryStr(req, "campo"),
       }));
     } catch (e) { sendError(res, e); }
@@ -783,6 +794,9 @@ export function registerIndicadoresRoutes(app: Express) {
       if (codTalhao && (!Number.isSafeInteger(Number(codTalhao)) || Number(codTalhao) < 0)) {
         return res.status(400).json({ error: "Talhão inválido." });
       }
+      const codFazendas = listaIrrigacao(queryStr(req, "codFazendas"), 1);
+      const codTalhoes = listaIrrigacao(queryStr(req, "codTalhoes"), 0);
+      if (!codFazendas || !codTalhoes) return res.status(400).json({ error: "Seleção de fazendas ou talhões inválida." });
       const rawEquips = queryStr(req, "codEquipamentos") || queryStr(req, "equipamentos");
       const codEquipamentos = rawEquips
         ? rawEquips
@@ -798,6 +812,8 @@ export function registerIndicadoresRoutes(app: Express) {
           codEquipamentos,
           codFazenda: queryStr(req, "codFazenda") || queryStr(req, "fazenda"),
           codTalhao,
+          codFazendas,
+          codTalhoes,
           campo: queryStr(req, "campo"),
           tipoEquipamento: queryStr(req, "tipoEquipamento") || queryStr(req, "tipo"),
         }),

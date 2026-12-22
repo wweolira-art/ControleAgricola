@@ -71,6 +71,8 @@ export type IndicadoresIrrigacaoData = {
     codEquipamentos: number[];
     codFazenda: number | null;
     codTalhao: number | null;
+    codFazendas: number[];
+    codTalhoes: number[];
     campo: string | null;
     tipoEquipamento: string | null;
   };
@@ -239,6 +241,8 @@ export async function listarApontamentosIrrigacao(filtros: {
   codEquipamento: number;
   codFazenda?: number | null;
   codTalhao?: number | null;
+  codFazendas?: number[];
+  codTalhoes?: number[];
   campo?: string | null;
 }): Promise<IrrigacaoApontamentoDetalhe[]> {
   const { dataInicio, dataFim, codEquipamento, codFazenda, codTalhao, campo } = filtros;
@@ -276,6 +280,7 @@ export async function listarApontamentosIrrigacao(filtros: {
       { dataInicio, dataFim, codEquipamento, codFazenda: codFazenda ?? null, codTalhao: codTalhao ?? null },
     );
     return ((result.rows ?? []) as Record<string, unknown>[])
+      .filter((raw) => pertenceASelecao(filtros.codFazendas ?? [], oracleNumber(raw, "cod_fazenda", "COD_FAZENDA")) && pertenceASelecao(filtros.codTalhoes ?? [], oracleNumber(raw, "cod_talhao", "COD_TALHAO")))
       .filter((raw) => !campo || resolveCampo(
         oracleNumber(raw, "cod_fazenda", "COD_FAZENDA"),
         oracleNumber(raw, "cod_talhao", "COD_TALHAO"),
@@ -320,6 +325,10 @@ function resolveCampo(
   if (fromZona) return fromZona;
   if (zona != null) return `Zona ${zona}`;
   return "Sem campo";
+}
+
+export function pertenceASelecao(selecao: number[], codigo: number | null) {
+  return selecao.length === 0 || (codigo != null && selecao.includes(codigo));
 }
 
 export function paradaPertenceAoLocal(campoFiltro: string | null, fazendaFiltro: number | null, campo: string, fazenda: number | null, talhaoFiltro: number | null = null, talhao: number | null = null) {
@@ -394,6 +403,8 @@ export async function gerarIndicadoresIrrigacao(filtros: {
   codEquipamentos?: number[] | null;
   codFazenda?: string | null;
   codTalhao?: string | null;
+  codFazendas?: number[];
+  codTalhoes?: number[];
   campo?: string | null;
   tipoEquipamento?: string | null;
 }): Promise<IndicadoresIrrigacaoData> {
@@ -412,6 +423,8 @@ export async function gerarIndicadoresIrrigacao(filtros: {
   const codEquipamentosSet = codEquipamentos.length ? new Set(codEquipamentos) : null;
   const codFazenda = parseOptionalNumber(filtros.codFazenda);
   const codTalhao = parseOptionalNumber(filtros.codTalhao);
+  const codFazendas = [...new Set(filtros.codFazendas ?? [])];
+  const codTalhoes = [...new Set(filtros.codTalhoes ?? [])];
   const campoFiltro = filtros.campo?.trim() || null;
   const tipoFiltro = filtros.tipoEquipamento?.trim() || null;
   const campoMap = loadCampoPorTalhao();
@@ -532,6 +545,7 @@ export async function gerarIndicadoresIrrigacao(filtros: {
         if (!equipMatchesFiltro(codEq)) continue;
         if (!equipMatchesTipo(codEq)) continue;
         if (campoFiltro && campo !== campoFiltro) continue;
+        if (!pertenceASelecao(codFazendas, codFaz) || !pertenceASelecao(codTalhoes, codTal)) continue;
 
         const linhaTalhao = obterTalhao(codFaz, codTal);
         linhaTalhao.areaAplicada += area;
@@ -718,6 +732,7 @@ export async function gerarIndicadoresIrrigacao(filtros: {
         if (!equipMatchesFiltro(codEq)) continue;
         if (!equipMatchesTipo(codEq)) continue;
         if (campoFiltro && campo !== campoFiltro) continue;
+        if (!pertenceASelecao(codFazendas, codFaz) || !pertenceASelecao(codTalhoes, codTal)) continue;
 
         // Para Turbomaq, a consulta calcula a faixa irrigada pelo comprimento
         // e espaçamento. it.area representa a área do talhão, não essa faixa.
@@ -923,6 +938,7 @@ export async function gerarIndicadoresIrrigacao(filtros: {
         if (!equipMatchesFiltro(codEq)) continue;
         if (!equipMatchesTipo(codEq)) continue;
         if (!paradaPertenceAoLocal(campoFiltro, codFazenda, campo, codFaz, codTalhao, codTal)) continue;
+        if (!pertenceASelecao(codFazendas, codFaz) || !pertenceASelecao(codTalhoes, codTal)) continue;
         obterTalhao(codFaz, codTal).horasParadas += horas;
         motivoHoras.set(motivo, (motivoHoras.get(motivo) ?? 0) + horas);
         if (codEq != null) {
@@ -1030,7 +1046,7 @@ export async function gerarIndicadoresIrrigacao(filtros: {
     }));
 
   return {
-    filtros: { dataInicio, dataFim, codEquipamento, codEquipamentos, codFazenda, codTalhao, campo: campoFiltro, tipoEquipamento: tipoFiltro },
+    filtros: { dataInicio, dataFim, codEquipamento, codEquipamentos, codFazenda, codTalhao, codFazendas, codTalhoes, campo: campoFiltro, tipoEquipamento: tipoFiltro },
     kpis: {
       areaProgramada: payload.totalAreaProg,
       areaAplicada: payload.totalAreaAplic,

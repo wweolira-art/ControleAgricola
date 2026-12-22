@@ -732,6 +732,8 @@ export interface IndicadoresIrrigacaoData {
     codEquipamentos?: number[];
     codFazenda: number | null;
     codTalhao: number | null;
+    codFazendas: number[];
+    codTalhoes: number[];
     campo: string | null;
     tipoEquipamento: string | null;
   };
@@ -4112,6 +4114,8 @@ export const api = {
     codEquipamento: number;
     codFazenda?: number | null;
     codTalhao?: number | null;
+    codFazendas?: number[];
+    codTalhoes?: number[];
     campo?: string | null;
   }) => {
     const q = new URLSearchParams({
@@ -4121,6 +4125,8 @@ export const api = {
     });
     if (params.codFazenda != null) q.set("codFazenda", String(params.codFazenda));
     if (params.codTalhao != null) q.set("codTalhao", String(params.codTalhao));
+    if (params.codFazendas?.length) q.set("codFazendas", params.codFazendas.join(","));
+    if (params.codTalhoes?.length) q.set("codTalhoes", params.codTalhoes.join(","));
     if (params.campo) q.set("campo", params.campo);
     return get<IrrigacaoApontamentoDetalhe[]>(`/api/indicadores/irrigacao/apontamentos?${q}`);
   },
@@ -4131,6 +4137,8 @@ export const api = {
     codEquipamentos?: Array<string | number>;
     codFazenda?: string;
     codTalhao?: string;
+    codFazendas?: string[];
+    codTalhoes?: string[];
     campo?: string;
     tipoEquipamento?: string;
   }) => {
@@ -4141,6 +4149,8 @@ export const api = {
     if (params?.codEquipamentos?.length) q.set("codEquipamentos", params.codEquipamentos.join(","));
     if (params?.codFazenda) q.set("codFazenda", params.codFazenda);
     if (params?.codTalhao) q.set("codTalhao", params.codTalhao);
+    if (params?.codFazendas?.length) q.set("codFazendas", params.codFazendas.join(","));
+    if (params?.codTalhoes?.length) q.set("codTalhoes", params.codTalhoes.join(","));
     if (params?.campo) q.set("campo", params.campo);
     if (params?.tipoEquipamento) q.set("tipoEquipamento", params.tipoEquipamento);
     const suffix = q.toString() ? `?${q}` : "";

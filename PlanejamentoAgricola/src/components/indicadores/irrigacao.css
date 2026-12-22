@@ -164,6 +164,15 @@
   border-radius: 2px;
 }
 
+.irrig-multifiltro { position: relative; display: grid; gap: 3px; min-width: 150px; color: #fff; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; }
+.irrig-multifiltro summary { cursor: pointer; min-height: 30px; padding: 7px 8px; background: #fff; color: #1a241c; border: 1px solid #7fa8cc; border-radius: 2px; font-size: 0.82rem; text-transform: none; }
+.irrig-multifiltro-menu { position: absolute; z-index: 25; left: 0; top: 100%; min-width: 240px; padding: 8px; background: #fff; color: #1a241c; border: 1px solid #7fa8cc; box-shadow: 0 4px 12px #0004; text-transform: none; }
+.irrig-multifiltro-actions { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.irrig-multifiltro-actions button { cursor: pointer; border: 0; padding: 4px; background: transparent; color: #143e68; }
+.irrig-multifiltro-lista { max-height: 220px; overflow: auto; }
+.irrig-multifiltro-lista label { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 4px; color: #1a241c; font-size: 0.78rem; text-transform: none; }
+.irrig-multifiltro-lista input { min-width: 0; min-height: 0; margin: 0; }
+
 .irrig-equipment-filter {
   display: grid;
   gap: 3px;
