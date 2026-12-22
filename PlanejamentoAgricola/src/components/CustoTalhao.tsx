@@ -134,6 +134,12 @@ export function CustoTalhao() {
   const area=plots.length && plots.every(p=>p.area!=null && p.area>0) ? plots.reduce((a,p)=>a+(p.area ?? 0),0) : null;
   const byActivity=useMemo(()=>[...groupRows(visible,r=>String(r.atividade ?? "")+"|"+(r.atividadeNome ?? "Sem atividade"))]
     .map(([name,items])=>({name,items,value:sum(items)})).sort((a,b)=>b.value-a.value),[visible]);
+  // A impressão reúne os lançamentos repetidos em uma linha por item e categoria.
+  const printItems=useMemo(()=>[...groupRows(visible.filter(r=>r.categoria==="Insumos" || r.categoria==="Serviços de terceiros"),r=>JSON.stringify([r.categoria,r.item ?? r.itemNome]))]
+    .map(([,items])=>({categoria:items[0].categoria,item:items[0].item,nome:items[0].itemNome,valor:sum(items)}))
+    .sort((a,b)=>Math.abs(b.valor)-Math.abs(a.valor)),[visible]);
+  const printCategories=useMemo(()=>[...groupRows(visible,r=>r.categoria)]
+    .map(([name,items])=>({name,value:sum(items)})).sort((a,b)=>b.value-a.value),[visible]);
   const months=useMemo(()=>[...groupRows(rows,r=>r.mes)].sort(([a],[b])=>a.localeCompare(b)).map(([mes,items])=>({
     mes,values:[...groupRows(items,r=>r.categoria)].map(([name,rs])=>({name,value:sum(rs)})),value:sum(items)
   })),[rows]);
@@ -229,20 +235,33 @@ export function CustoTalhao() {
       </>}
       {!data && !loading && <section className="ct-panel"><p>Selecione os filtros e consulte os custos da safra.</p></section>}
     </div>
-    {data && <div className="ct-print"><h1>Custo por Talhão</h1><p>{loadedPeriod} · Total {brl(total)}</p>
+    {data && <div className="ct-print"><h1>Custo por Talhão</h1>
+      <p>{loadedPeriod} · {faz ? farmName(Number(faz)) : "Todas as fazendas"}{zona ? " · Zona "+zona : ""}{tal ? " · Talhão "+tal : ""}</p>
+      {(atividade || category) && <p>{atividade ? "Atividade: "+atividade.split("|")[1] : ""} {category ? " · Categoria: "+category : ""}</p>}
+      <p><b>Total {brl(sum(visible))}</b></p>
       <h2>Resumo por categoria</h2>
       <table><thead><tr><th>Categoria</th><th>Valor</th></tr></thead><tbody>
-        {byCategory.map(c=><tr key={c.name}><td>{c.name}</td><td>{brl(c.value)}</td></tr>)}
+        {printCategories.map(c=><tr key={c.name}><td>{c.name}</td><td>{brl(c.value)}</td></tr>)}
       </tbody></table>
       <h2>Custos por atividade</h2>
       <table><thead><tr><th>Atividade</th><th>Valor</th></tr></thead><tbody>
-        {byActivity.map(a=><tr key={a.name}><td>{a.name.split("|")[1]}</td><td>{brl(a.value)}</td></tr>)}
+        {byActivity.slice(0,20).map(a=><tr key={a.name}><td>{a.name.split("|")[1]}</td><td>{brl(a.value)}</td></tr>)}
+        {byActivity.length>20 && <tr><td>Demais atividades</td><td>{brl(byActivity.slice(20).reduce((s,a)=>s+a.value,0))}</td></tr>}
       </tbody></table>
-      <h2>Detalhamento</h2>
-      <table><thead><tr><th>Fazenda / talhão</th><th>Atividade</th><th>Categoria</th><th>Item</th><th>Origem</th><th>Valor</th></tr></thead>
-      <tbody>{visible.map((r,i)=><tr key={i}><td>{farmName(r.faz)} / {r.tal}</td><td>{r.atividadeNome}</td>
-        <td>{r.categoria}</td><td>{r.itemNome}</td><td>{r.origem}</td><td>{brl(r.valor ?? 0)}</td></tr>)}</tbody></table>
-      <p>Valores rateados e estimados sujeitos a conciliação contábil.</p>
+      {["Insumos","Serviços de terceiros"].map(categoria=>{
+        const items=printItems.filter(r=>r.categoria===categoria);
+        if(!items.length) return null;
+        return <section key={categoria}><h2>Detalhamento · {categoria}</h2>
+          <table><thead><tr><th>Item</th><th>Valor</th></tr></thead>
+          <tbody>{items.slice(0,20).map((r,i)=><tr key={i}>
+            <td>{[r.item,r.nome].filter(Boolean).join(" · ") || "Sem descrição"}</td><td>{brl(r.valor)}</td></tr>)}
+            {items.length>20 && <tr><td>Demais itens ({items.length-20})</td>
+              <td>{brl(items.slice(20).reduce((s,r)=>s+r.valor,0))}</td></tr>}
+            <tr><td><b>Total {categoria}</b></td><td><b>{brl(items.reduce((s,r)=>s+r.valor,0))}</b></td></tr>
+          </tbody></table>
+        </section>;
+      })}
+      <p>Detalhamento completo disponível na exportação Excel. Valores rateados e estimados sujeitos a conciliação contábil.</p>
     </div>}
   </div>;
 }
