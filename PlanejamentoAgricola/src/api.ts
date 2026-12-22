@@ -731,6 +731,7 @@ export interface IndicadoresIrrigacaoData {
     codEquipamento: number | null;
     codEquipamentos?: number[];
     codFazenda: number | null;
+    codTalhao: number | null;
     campo: string | null;
     tipoEquipamento: string | null;
   };
@@ -755,6 +756,7 @@ export interface IndicadoresIrrigacaoData {
   opcoes: {
     equipamentos: Array<{ codEquipamento: number; descricao: string; tipo: string }>;
     fazendas: Array<{ codFazenda: number; descricao: string }>;
+    talhoes: Array<{ codFazenda: number; codTalhao: number }>;
     campos: string[];
     tipos: string[];
   };
@@ -4108,6 +4110,7 @@ export const api = {
     dataFim: string;
     codEquipamento: number;
     codFazenda?: number | null;
+    codTalhao?: number | null;
     campo?: string | null;
   }) => {
     const q = new URLSearchParams({
@@ -4116,6 +4119,7 @@ export const api = {
       codEquipamento: String(params.codEquipamento),
     });
     if (params.codFazenda != null) q.set("codFazenda", String(params.codFazenda));
+    if (params.codTalhao != null) q.set("codTalhao", String(params.codTalhao));
     if (params.campo) q.set("campo", params.campo);
     return get<IrrigacaoApontamentoDetalhe[]>(`/api/indicadores/irrigacao/apontamentos?${q}`);
   },
@@ -4125,6 +4129,7 @@ export const api = {
     codEquipamento?: string;
     codEquipamentos?: Array<string | number>;
     codFazenda?: string;
+    codTalhao?: string;
     campo?: string;
     tipoEquipamento?: string;
   }) => {
@@ -4134,6 +4139,7 @@ export const api = {
     if (params?.codEquipamento) q.set("codEquipamento", params.codEquipamento);
     if (params?.codEquipamentos?.length) q.set("codEquipamentos", params.codEquipamentos.join(","));
     if (params?.codFazenda) q.set("codFazenda", params.codFazenda);
+    if (params?.codTalhao) q.set("codTalhao", params.codTalhao);
     if (params?.campo) q.set("campo", params.campo);
     if (params?.tipoEquipamento) q.set("tipoEquipamento", params.tipoEquipamento);
     const suffix = q.toString() ? `?${q}` : "";

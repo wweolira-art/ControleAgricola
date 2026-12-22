@@ -752,11 +752,17 @@ export function registerIndicadoresRoutes(app: Express) {
       if (codFazendaRaw && (!Number.isSafeInteger(codFazenda) || (codFazenda ?? 0) <= 0)) {
         return res.status(400).json({ error: "Fazenda inválida." });
       }
+      const codTalhaoRaw = queryStr(req, "codTalhao");
+      const codTalhao = codTalhaoRaw ? Number(codTalhaoRaw) : null;
+      if (codTalhaoRaw && (!Number.isSafeInteger(codTalhao) || (codTalhao ?? -1) < 0)) {
+        return res.status(400).json({ error: "Talhão inválido." });
+      }
       res.json(await listarApontamentosIrrigacao({
         dataInicio: queryStr(req, "dataInicio") || "",
         dataFim: queryStr(req, "dataFim") || "",
         codEquipamento,
         codFazenda,
+        codTalhao,
         campo: queryStr(req, "campo"),
       }));
     } catch (e) { sendError(res, e); }
@@ -773,6 +779,10 @@ export function registerIndicadoresRoutes(app: Express) {
 
   app.get("/api/indicadores/irrigacao", async (req, res) => {
     try {
+      const codTalhao = queryStr(req, "codTalhao") || queryStr(req, "talhao");
+      if (codTalhao && (!Number.isSafeInteger(Number(codTalhao)) || Number(codTalhao) < 0)) {
+        return res.status(400).json({ error: "Talhão inválido." });
+      }
       const rawEquips = queryStr(req, "codEquipamentos") || queryStr(req, "equipamentos");
       const codEquipamentos = rawEquips
         ? rawEquips
@@ -787,6 +797,7 @@ export function registerIndicadoresRoutes(app: Express) {
           codEquipamento: queryStr(req, "codEquipamento") || queryStr(req, "equipamento"),
           codEquipamentos,
           codFazenda: queryStr(req, "codFazenda") || queryStr(req, "fazenda"),
+          codTalhao,
           campo: queryStr(req, "campo"),
           tipoEquipamento: queryStr(req, "tipoEquipamento") || queryStr(req, "tipo"),
         }),

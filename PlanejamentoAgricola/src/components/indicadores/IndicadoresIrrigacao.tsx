@@ -231,6 +231,7 @@ export function IndicadoresIrrigacao({
   const [dataFim, setDataFim] = useState(initialAba === "controle" ? controleRange.to : safraRange.to);
   const [codEquipamentos, setCodEquipamentos] = useState<string[]>([]);
   const [codFazenda, setCodFazenda] = useState("");
+  const [codTalhao, setCodTalhao] = useState("");
   const [campo, setCampo] = useState("");
   const [tipoEquipamento, setTipoEquipamento] = useState("");
   const [data, setData] = useState<IndicadoresIrrigacaoData | null>(null);
@@ -238,6 +239,7 @@ export function IndicadoresIrrigacao({
   const [opcoes, setOpcoes] = useState<IndicadoresIrrigacaoData["opcoes"]>({
     equipamentos: [],
     fazendas: [],
+    talhoes: [],
     campos: [],
     tipos: [],
   });
@@ -330,6 +332,7 @@ export function IndicadoresIrrigacao({
           dataFim,
           codEquipamentos: codEquipamentos.length ? codEquipamentos : undefined,
           codFazenda: codFazenda || undefined,
+          codTalhao: codTalhao || undefined,
           campo: campo || undefined,
           tipoEquipamento: tipoEquipamento || undefined,
         });
@@ -343,7 +346,7 @@ export function IndicadoresIrrigacao({
       busy.current = false;
       setLoading(false);
     }
-  }, [aba, dataInicio, dataFim, codEquipamentos, codFazenda, campo, tipoEquipamento, safra?.code]);
+  }, [aba, dataInicio, dataFim, codEquipamentos, codFazenda, codTalhao, campo, tipoEquipamento, safra?.code]);
 
   useReportAutoRefresh(() => {
     if (!loading) return load();
@@ -456,6 +459,7 @@ export function IndicadoresIrrigacao({
         dataFim: data.filtros.dataFim,
         codEquipamento: row.codEquipamento,
         codFazenda: data.filtros.codFazenda,
+        codTalhao: data.filtros.codTalhao,
         campo: data.filtros.campo,
       });
       if (request === detalhesRequest.current) setApontamentos(result);
@@ -529,13 +533,24 @@ export function IndicadoresIrrigacao({
               </label>
               <label>
                 Fazenda
-                <select value={codFazenda} onChange={(e) => setCodFazenda(e.target.value)}>
+                <select value={codFazenda} onChange={(e) => { setCodFazenda(e.target.value); setCodTalhao(""); }}>
                   <option value="">Todos</option>
                   {opcoes.fazendas.map((f) => (
                     <option key={f.codFazenda} value={String(f.codFazenda)}>
                       {f.descricao}
                     </option>
                   ))}
+                </select>
+              </label>
+              <label>
+                Talhão
+                <select value={codTalhao} onChange={(e) => setCodTalhao(e.target.value)}>
+                  <option value="">Todos</option>
+                  {[...new Set((opcoes.talhoes ?? [])
+                    .filter((item) => !codFazenda || String(item.codFazenda) === codFazenda)
+                    .map((item) => item.codTalhao))]
+                    .sort((a, b) => a - b)
+                    .map((talhao) => <option key={talhao} value={String(talhao)}>{talhao}</option>)}
                 </select>
               </label>
               <div className="irrig-equipment-filter">

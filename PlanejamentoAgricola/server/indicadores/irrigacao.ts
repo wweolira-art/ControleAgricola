@@ -70,6 +70,7 @@ export type IndicadoresIrrigacaoData = {
     codEquipamento: number | null;
     codEquipamentos: number[];
     codFazenda: number | null;
+    codTalhao: number | null;
     campo: string | null;
     tipoEquipamento: string | null;
   };
@@ -88,6 +89,7 @@ export type IndicadoresIrrigacaoData = {
   opcoes: {
     equipamentos: Array<{ codEquipamento: number; descricao: string; tipo: string }>;
     fazendas: Array<{ codFazenda: number; descricao: string }>;
+    talhoes: Array<{ codFazenda: number; codTalhao: number }>;
     campos: string[];
     tipos: string[];
   };
@@ -235,9 +237,10 @@ export async function listarApontamentosIrrigacao(filtros: {
   dataFim: string;
   codEquipamento: number;
   codFazenda?: number | null;
+  codTalhao?: number | null;
   campo?: string | null;
 }): Promise<IrrigacaoApontamentoDetalhe[]> {
-  const { dataInicio, dataFim, codEquipamento, codFazenda, campo } = filtros;
+  const { dataInicio, dataFim, codEquipamento, codFazenda, codTalhao, campo } = filtros;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dataInicio) || !/^\d{4}-\d{2}-\d{2}$/.test(dataFim)
       || dataInicio > dataFim || !Number.isSafeInteger(codEquipamento) || codEquipamento <= 0) {
     throw new Error("Período ou equipamento inválido para consultar os apontamentos.");
@@ -267,8 +270,9 @@ export async function listarApontamentosIrrigacao(filtros: {
           AND v.data < TO_DATE(:dataFim, 'YYYY-MM-DD') + 1
           AND v.cod_equipamento = :codEquipamento
           AND (:codFazenda IS NULL OR v.cod_fazenda = :codFazenda)
+          AND (:codTalhao IS NULL OR v.cod_talhao = :codTalhao)
         ORDER BY v.data DESC, v.ano DESC, v.numero DESC, v.item, v.sequencia, v.cod_fazenda, v.cod_talhao`,
-      { dataInicio, dataFim, codEquipamento, codFazenda: codFazenda ?? null },
+      { dataInicio, dataFim, codEquipamento, codFazenda: codFazenda ?? null, codTalhao: codTalhao ?? null },
     );
     return ((result.rows ?? []) as Record<string, unknown>[])
       .filter((raw) => !campo || resolveCampo(
@@ -317,8 +321,9 @@ function resolveCampo(
   return "Sem campo";
 }
 
-export function paradaPertenceAoLocal(campoFiltro: string | null, fazendaFiltro: number | null, campo: string, fazenda: number | null) {
-  return (!campoFiltro || campo === campoFiltro) && (fazendaFiltro == null || fazenda === fazendaFiltro);
+export function paradaPertenceAoLocal(campoFiltro: string | null, fazendaFiltro: number | null, campo: string, fazenda: number | null, talhaoFiltro: number | null = null, talhao: number | null = null) {
+  return (!campoFiltro || campo === campoFiltro) && (fazendaFiltro == null || fazenda === fazendaFiltro)
+    && (talhaoFiltro == null || talhao === talhaoFiltro);
 }
 
 export async function carregarOpcoesIrrigacao(): Promise<IrrigacaoOpcoes> {
@@ -335,6 +340,15 @@ export async function carregarOpcoesIrrigacao(): Promise<IrrigacaoOpcoes> {
       codFazenda: oracleNumber(raw, "cod_fazenda", "COD_FAZENDA") ?? 0,
       descricao: oracleText(raw, "descricao", "DESCRICAO") || String(oracleNumber(raw, "cod_fazenda", "COD_FAZENDA") ?? ""),
     }));
+
+    const talhoesResult = await conn.execute(
+      `SELECT DISTINCT cod_fazenda, cod_talhao FROM agricola.talhao
+        WHERE cod_fazenda IS NOT NULL AND cod_talhao IS NOT NULL
+        ORDER BY cod_fazenda, cod_talhao`,
+    );
+    const talhoes = ((talhoesResult.rows ?? []) as Record<string, unknown>[])
+      .map((raw) => ({ codFazenda: oracleNumber(raw, "cod_fazenda", "COD_FAZENDA"), codTalhao: oracleNumber(raw, "cod_talhao", "COD_TALHAO") }))
+      .filter((item): item is { codFazenda: number; codTalhao: number } => item.codFazenda != null && item.codTalhao != null);
 
     const camposResult = await conn.execute(
       `SELECT DISTINCT TRIM(r.descricao) AS campo
@@ -368,7 +382,7 @@ export async function carregarOpcoesIrrigacao(): Promise<IrrigacaoOpcoes> {
       a.localeCompare(b, "pt-BR"),
     );
 
-    return { fazendas, campos, equipamentos, tipos };
+    return { fazendas, talhoes, campos, equipamentos, tipos };
   });
 }
 
@@ -378,6 +392,7 @@ export async function gerarIndicadoresIrrigacao(filtros: {
   codEquipamento?: string | null;
   codEquipamentos?: number[] | null;
   codFazenda?: string | null;
+  codTalhao?: string | null;
   campo?: string | null;
   tipoEquipamento?: string | null;
 }): Promise<IndicadoresIrrigacaoData> {
@@ -395,10 +410,11 @@ export async function gerarIndicadoresIrrigacao(filtros: {
   ];
   const codEquipamentosSet = codEquipamentos.length ? new Set(codEquipamentos) : null;
   const codFazenda = parseOptionalNumber(filtros.codFazenda);
+  const codTalhao = parseOptionalNumber(filtros.codTalhao);
   const campoFiltro = filtros.campo?.trim() || null;
   const tipoFiltro = filtros.tipoEquipamento?.trim() || null;
   const campoMap = loadCampoPorTalhao();
-  const binds = { dataInicio, dataFim, codEquipamento, codFazenda };
+  const binds = { dataInicio, dataFim, codEquipamento, codFazenda, codTalhao };
   const bindsParadas = { dataInicio, dataFim, codEquipamento };
 
   const [opcoesBase, payload, dispCompleta] = await Promise.all([
@@ -464,6 +480,7 @@ export async function gerarIndicadoresIrrigacao(filtros: {
           WHERE ${DATE_RANGE_APONT}
             AND (:codEquipamento IS NULL OR v.cod_equipamento = :codEquipamento)
             AND (:codFazenda IS NULL OR v.cod_fazenda = :codFazenda)
+            AND (:codTalhao IS NULL OR v.cod_talhao = :codTalhao)
           GROUP BY v.cod_equipamento,
                    v.cod_fazenda,
                    v.cod_talhao,
@@ -592,6 +609,7 @@ export async function gerarIndicadoresIrrigacao(filtros: {
                     AND ${OS_PERIOD_FILTER}
                     AND (:codEquipamento IS NULL OR ins.cod_insumo = :codEquipamento)
                     AND (:codFazenda IS NULL OR it.cod_fazenda = :codFazenda)
+                    AND (:codTalhao IS NULL OR it.cod_talhao = :codTalhao)
                   GROUP BY ins.cod_insumo,
                            o.ano_ordemservico,
                            o.nr_ordemservico,
@@ -889,7 +907,7 @@ export async function gerarIndicadoresIrrigacao(filtros: {
         if (isMotivoHorarioPico(motivo)) continue;
         if (!equipMatchesFiltro(codEq)) continue;
         if (!equipMatchesTipo(codEq)) continue;
-        if (!paradaPertenceAoLocal(campoFiltro, codFazenda, campo, codFaz)) continue;
+        if (!paradaPertenceAoLocal(campoFiltro, codFazenda, campo, codFaz, codTalhao, codTal)) continue;
         motivoHoras.set(motivo, (motivoHoras.get(motivo) ?? 0) + horas);
         if (codEq != null) {
           equipHoras.set(codEq, (equipHoras.get(codEq) ?? 0) + horas);
@@ -995,7 +1013,7 @@ export async function gerarIndicadoresIrrigacao(filtros: {
     }));
 
   return {
-    filtros: { dataInicio, dataFim, codEquipamento, codEquipamentos, codFazenda, campo: campoFiltro, tipoEquipamento: tipoFiltro },
+    filtros: { dataInicio, dataFim, codEquipamento, codEquipamentos, codFazenda, codTalhao, campo: campoFiltro, tipoEquipamento: tipoFiltro },
     kpis: {
       areaProgramada: payload.totalAreaProg,
       areaAplicada: payload.totalAreaAplic,
@@ -1011,6 +1029,7 @@ export async function gerarIndicadoresIrrigacao(filtros: {
     opcoes: {
       equipamentos: extraEquips.length ? [...opcoesBase.equipamentos, ...extraEquips] : opcoesBase.equipamentos,
       fazendas: opcoesBase.fazendas,
+      talhoes: opcoesBase.talhoes,
       campos: [...new Set([...opcoesBase.campos, ...payload.campos])].sort(),
       tipos: [...new Set([...opcoesBase.tipos, ...payload.programadoRealizado.map((row) => row.tipo)])]
         .filter(Boolean)
