@@ -743,6 +743,7 @@ export interface IndicadoresIrrigacaoData {
     volumeM3: number;
   };
   programadoRealizado: IrrigacaoEquipLinha[];
+  relatorioTalhoes: Array<{ codFazenda: number | null; codTalhao: number | null; areaAplicada: number; horasTrabalhadas: number; horasParadas: number }>;
   paradasPorMotivo: Array<{ motivo: string; horas: number }>;
   paradasPorEquipamento: Array<{ codEquipamento: number; horas: number }>;
   eficienciaPorCampo: Array<{ campo: string; efiArea: number | null; efiHoras: number | null }>;

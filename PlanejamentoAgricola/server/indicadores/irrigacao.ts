@@ -82,6 +82,7 @@ export type IndicadoresIrrigacaoData = {
     volumeM3: number;
   };
   programadoRealizado: IrrigacaoEquipLinha[];
+  relatorioTalhoes: Array<{ codFazenda: number | null; codTalhao: number | null; areaAplicada: number; horasTrabalhadas: number; horasParadas: number }>;
   paradasPorMotivo: IrrigacaoParadaMotivo[];
   paradasPorEquipamento: IrrigacaoParadaEquip[];
   eficienciaPorCampo: IrrigacaoEficienciaCampo[];
@@ -497,6 +498,16 @@ export async function gerarIndicadoresIrrigacao(filtros: {
       // total fixo sem duplicá-lo quando um equipamento atende mais de um campo.
       const horasApontPorCampoEquip = new Map<string, Map<number, number>>();
       const areaPorDia = new Map<string, number>();
+      const relatorioTalhoes = new Map<string, { codFazenda: number | null; codTalhao: number | null; areaAplicada: number; horasTrabalhadas: number; horasParadas: number }>();
+      const obterTalhao = (codFazenda: number | null, codTalhao: number | null) => {
+        const chave = `${codFazenda ?? "sem"}|${codTalhao ?? "sem"}`;
+        let linha = relatorioTalhoes.get(chave);
+        if (!linha) {
+          linha = { codFazenda, codTalhao, areaAplicada: 0, horasTrabalhadas: 0, horasParadas: 0 };
+          relatorioTalhoes.set(chave, linha);
+        }
+        return linha;
+      };
 
       for (const raw of (apontResult.rows ?? []) as Record<string, unknown>[]) {
         const codEq = oracleNumber(raw, "cod_equipamento", "COD_EQUIPAMENTO");
@@ -521,6 +532,10 @@ export async function gerarIndicadoresIrrigacao(filtros: {
         if (!equipMatchesFiltro(codEq)) continue;
         if (!equipMatchesTipo(codEq)) continue;
         if (campoFiltro && campo !== campoFiltro) continue;
+
+        const linhaTalhao = obterTalhao(codFaz, codTal);
+        linhaTalhao.areaAplicada += area;
+        linhaTalhao.horasTrabalhadas += horas;
 
         if (codEq != null) {
           const bucket = apontPorEquip.get(codEq) ?? { area: 0, volume: 0, horas: 0, areaMm: 0, laminaArea: 0 };
@@ -908,6 +923,7 @@ export async function gerarIndicadoresIrrigacao(filtros: {
         if (!equipMatchesFiltro(codEq)) continue;
         if (!equipMatchesTipo(codEq)) continue;
         if (!paradaPertenceAoLocal(campoFiltro, codFazenda, campo, codFaz, codTalhao, codTal)) continue;
+        obterTalhao(codFaz, codTal).horasParadas += horas;
         motivoHoras.set(motivo, (motivoHoras.get(motivo) ?? 0) + horas);
         if (codEq != null) {
           equipHoras.set(codEq, (equipHoras.get(codEq) ?? 0) + horas);
@@ -974,6 +990,7 @@ export async function gerarIndicadoresIrrigacao(filtros: {
 
       return {
         equipMeta,
+        relatorioTalhoes: [...relatorioTalhoes.values()],
         programadoRealizado,
         totalAreaProg,
         totalAreaAplic,
@@ -1022,6 +1039,7 @@ export async function gerarIndicadoresIrrigacao(filtros: {
       volumeM3: payload.totalVolume,
     },
     programadoRealizado: payload.programadoRealizado,
+    relatorioTalhoes: payload.relatorioTalhoes,
     paradasPorMotivo: payload.paradasPorMotivo,
     paradasPorEquipamento: payload.paradasPorEquipamento,
     eficienciaPorCampo: payload.eficienciaPorCampo,

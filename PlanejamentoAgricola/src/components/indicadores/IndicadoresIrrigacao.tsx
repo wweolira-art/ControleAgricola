@@ -18,12 +18,13 @@ import { useReportAutoRefresh } from "./useReportAutoRefresh";
 import { baixarImagemHorariosIrrigacao } from "../../lib/irrigacao-horarios-imagem";
 import "./irrigacao.css";
 
-type IrrigAba = "equipamentos" | "dashboard" | "controle" | "acompanhamento-autorgas";
+type IrrigAba = "equipamentos" | "dashboard" | "controle" | "relatorio-talhao" | "acompanhamento-autorgas";
 
 const IRRIGACAO_ABA_PATH: Record<IrrigAba, string> = {
   equipamentos: "equipamentos",
   dashboard: "dashboard",
   controle: "controle",
+  "relatorio-talhao": "relatorio-talhao",
   "acompanhamento-autorgas": "acompanhamento-autorgas",
 };
 
@@ -35,6 +36,7 @@ function irrigAbaFromPath(parts?: string[]): IrrigAba | null {
     .toLowerCase();
   if (key === "equipamentos") return "equipamentos";
   if (key === "controle") return "controle";
+  if (key === "relatorio-talhao") return "relatorio-talhao";
   // Mantém links antigos funcionando sem reabrir a aba descontinuada.
   if (key === "comparativo-programado-realizado" || key === "comparativo") return "dashboard";
   if (key === "acompanhamento-autorgas" || key === "autorgas") return "acompanhamento-autorgas";
@@ -227,8 +229,8 @@ export function IndicadoresIrrigacao({
   const controleRange = useMemo(() => defaultRange(), []);
   const initialAba = useMemo(() => irrigAbaFromPath(initialSubPath), [initialSubPath]);
   const [aba, setAba] = useState<IrrigAba>(initialAba ?? "dashboard");
-  const [dataInicio, setDataInicio] = useState(initialAba === "controle" ? controleRange.from : safraRange.from);
-  const [dataFim, setDataFim] = useState(initialAba === "controle" ? controleRange.to : safraRange.to);
+  const [dataInicio, setDataInicio] = useState((initialAba === "controle" || initialAba === "relatorio-talhao") ? controleRange.from : safraRange.from);
+  const [dataFim, setDataFim] = useState((initialAba === "controle" || initialAba === "relatorio-talhao") ? controleRange.to : safraRange.to);
   const [codEquipamentos, setCodEquipamentos] = useState<string[]>([]);
   const [codFazenda, setCodFazenda] = useState("");
   const [codTalhao, setCodTalhao] = useState("");
@@ -279,7 +281,7 @@ export function IndicadoresIrrigacao({
   useEffect(() => {
     if (!initialAba) return;
     setAba(initialAba);
-    if (initialAba === "controle") {
+    if (initialAba === "controle" || initialAba === "relatorio-talhao") {
       setDataInicio(controleRange.from);
       setDataFim(controleRange.to);
     } else if (initialAba === "dashboard") {
@@ -380,6 +382,26 @@ export function IndicadoresIrrigacao({
     () => opcoes.equipamentos.filter((eq) => !tipoEquipamento || eq.tipo === tipoEquipamento),
     [opcoes.equipamentos, tipoEquipamento],
   );
+  const gruposTalhao = useMemo(() => {
+    type Linha = IndicadoresIrrigacaoData["relatorioTalhoes"][number];
+    const grupos = new Map<string, { chave: string; nome: string; linhas: Linha[]; area: number; trabalhadas: number; paradas: number }>();
+    const nomes = new Map((data?.opcoes.fazendas ?? []).map((f) => [f.codFazenda, f.descricao]));
+    for (const linha of data?.relatorioTalhoes ?? []) {
+      const chave = linha.codFazenda == null ? "sem" : String(linha.codFazenda);
+      const nome = linha.codFazenda == null ? "Fazenda não informada" : `${nomes.get(linha.codFazenda) ?? "Fazenda"} (${linha.codFazenda})`;
+      const grupo = grupos.get(chave) ?? { chave, nome, linhas: [], area: 0, trabalhadas: 0, paradas: 0 };
+      grupo.linhas.push(linha);
+      grupo.area += linha.areaAplicada;
+      grupo.trabalhadas += linha.horasTrabalhadas;
+      grupo.paradas += linha.horasParadas;
+      grupos.set(chave, grupo);
+    }
+    return [...grupos.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+      .map((grupo) => ({ ...grupo, linhas: grupo.linhas.sort((a, b) => (a.codTalhao ?? Infinity) - (b.codTalhao ?? Infinity)) }));
+  }, [data]);
+  const totalTalhoes = useMemo(() => gruposTalhao.reduce((total, grupo) => ({
+    area: total.area + grupo.area, trabalhadas: total.trabalhadas + grupo.trabalhadas, paradas: total.paradas + grupo.paradas,
+  }), { area: 0, trabalhadas: 0, paradas: 0 }), [gruposTalhao]);
   const equipamentosSet = useMemo(() => new Set(codEquipamentos), [codEquipamentos]);
   const usuarioPodeInserirAutorgas = canInsertAutorgas(authUser?.permissions);
   const navigateAba = (next: IrrigAba) => {
@@ -391,7 +413,7 @@ export function IndicadoresIrrigacao({
     if (next === "dashboard") {
       setDataInicio(safraRange.from);
       setDataFim(safraRange.to);
-    } else if (next === "controle") {
+    } else if (next === "controle" && aba !== "relatorio-talhao") {
       setDataInicio(controleRange.from);
       setDataFim(controleRange.to);
     }
@@ -404,7 +426,7 @@ export function IndicadoresIrrigacao({
       prev.includes(cod) ? prev.filter((item) => item !== cod) : [...prev, cod].sort((a, b) => Number(a) - Number(b)),
     );
   };
-  const abaComFiltrosDetalhados = aba === "controle";
+  const abaComFiltrosDetalhados = aba === "controle" || aba === "relatorio-talhao";
   const fecharDetalhes = () => {
     detalhesRequest.current += 1;
     setDetalheEquipamento(null);
@@ -485,7 +507,7 @@ export function IndicadoresIrrigacao({
         <div className="irrig-header-brand">
           <img src="/elejota-agro-logo.png" alt="Elejota Agro" className="irrig-header-logo" />
           <div className="irrig-header-title">
-            <h2>{aba === "dashboard" ? "Relatório de irrigação" : aba === "controle" ? "Controle de irrigação" : aba === "equipamentos" ? "Equipamentos de irrigação" : "Acompanhamento Autorgas"}</h2>
+            <h2>{aba === "dashboard" ? "Relatório de irrigação" : aba === "controle" ? "Controle de irrigação" : aba === "relatorio-talhao" ? "Relatório por fazenda e talhão" : aba === "equipamentos" ? "Equipamentos de irrigação" : "Acompanhamento Autorgas"}</h2>
             <p>
               {aba === "dashboard" && safra?.code
                 ? `Safra ${safra.code}`
@@ -626,6 +648,7 @@ export function IndicadoresIrrigacao({
         >
           Controle
         </button>
+        <button type="button" className={`btn${aba === "relatorio-talhao" ? " primary" : ""}`} onClick={() => navigateAba("relatorio-talhao")}>Relatório por talhão</button>
         <button
           type="button"
           className={`btn${aba === "acompanhamento-autorgas" ? " primary" : ""}`}
@@ -834,6 +857,31 @@ export function IndicadoresIrrigacao({
           </div>
         </>
       ) : null}
+
+      {aba === "relatorio-talhao" && data ? (
+        <section className="panel irrig-table-panel">
+          <h3 className="irrig-panel-title">Aplicação por fazenda e talhão</h3>
+          <div className="irrig-panel-body">
+            <p className="irrig-footnote">Eficiência = horas trabalhadas ÷ (horas trabalhadas + horas paradas). As áreas aplicadas incluem reaplicações. Lançamentos sem localização aparecem como não informados.</p>
+            <div className="table-wrap">
+              <table className="data irrig-table">
+                <thead><tr><th>Fazenda / Talhão</th><th>Área aplicada (ha)</th><th>Horas trabalhadas</th><th>Horas paradas</th><th>Eficiência</th></tr></thead>
+                <tbody>
+                  {gruposTalhao.map((grupo) => (
+                    <Fragment key={grupo.chave}>
+                      <tr className="irrig-group-row"><td>{grupo.nome}</td><td>{fmtNum(grupo.area)}</td><td>{fmtHoras(grupo.trabalhadas)}</td><td>{fmtHoras(grupo.paradas)}</td><td>{fmtPct(grupo.trabalhadas + grupo.paradas > 0 ? grupo.trabalhadas / (grupo.trabalhadas + grupo.paradas) : null)}</td></tr>
+                      {grupo.linhas.map((linha) => <tr key={linha.codTalhao ?? "sem"}><td>Talhão {linha.codTalhao ?? "não informado"}</td><td>{fmtNum(linha.areaAplicada)}</td><td>{fmtHoras(linha.horasTrabalhadas)}</td><td>{fmtHoras(linha.horasParadas)}</td><td>{fmtPct(linha.horasTrabalhadas + linha.horasParadas > 0 ? linha.horasTrabalhadas / (linha.horasTrabalhadas + linha.horasParadas) : null)}</td></tr>)}
+                    </Fragment>
+                  ))}
+                  {!gruposTalhao.length ? <tr><td colSpan={5}>Nenhum lançamento encontrado para os filtros selecionados.</td></tr> : null}
+                  {gruposTalhao.length ? <tr className="irrig-total-row"><td>Total geral</td><td>{fmtNum(totalTalhoes.area)}</td><td>{fmtHoras(totalTalhoes.trabalhadas)}</td><td>{fmtHoras(totalTalhoes.paradas)}</td><td>{fmtPct(totalTalhoes.trabalhadas + totalTalhoes.paradas > 0 ? totalTalhoes.trabalhadas / (totalTalhoes.trabalhadas + totalTalhoes.paradas) : null)}</td></tr> : null}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      ) : null}
+      {aba === "relatorio-talhao" && !data && !loading && !consultado ? <p className="lead irrig-empty">Defina o período e os filtros, depois clique em Consultar.</p> : null}
 
       {aba === "controle" && !data && !loading && !consultado ? (
         <p className="lead irrig-empty">Defina o período e os filtros, depois clique em Consultar.</p>
