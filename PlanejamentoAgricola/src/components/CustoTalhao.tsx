@@ -5,11 +5,12 @@ import { useApp } from "../store";
 type Local = { faz: number; zona: number | null; tal: number; nome: string | null; area: number | null };
 type Linha = { mes: string; faz: number; zona: number | null; tal: number; atividade: number | null;
   atividadeNome: string | null; categoria: string; item: string | null; itemNome: string | null; origem: string; valor: number | null };
-type Relatorio = { rows: Linha[]; locais: Local[]; inicio: string; fim: string };
+type Relatorio = { rows: Linha[]; locais: Local[]; inicio: string; fim: string; subprocessoSelecionado?: string };
+type Subprocesso = { id: string; nome: string };
 type Fazenda = { faz: number; nome: string };
 const palette = ["#167758","#287bb5","#e29a32","#7356ad","#0f8795","#ad6544","#64748b","#b24c76","#819342"];
 const categories = ["Insumos","Mão de obra","Máquinas","Serviços de terceiros","Oficina","Transporte","Administrativo e apoio","Arrendamento","Outros indiretos"];
-const color = (s: string) => palette[Math.max(0,categories.indexOf(s)) % palette.length];
+const color = (s: string) => { const i=categories.indexOf(s); return palette[(i>=0 ? i : [...s].reduce((n,c)=>n+c.charCodeAt(0),0)) % palette.length]; };
 const brl = (n: number) => n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const num = (n: number) => n.toLocaleString("pt-BR",{maximumFractionDigits:2});
 const month = (s: string) => s.slice(0,4)+"-"+s.slice(4,6);
@@ -187,6 +188,7 @@ export function CustoTalhao() {
   const [inicio,setInicio]=useState(month(initial.inicio)),[fim,setFim]=useState(month(initial.fim));
   const [faz,setFaz]=useState(""),[zona,setZona]=useState(""),[tal,setTal]=useState(""),[atividade,setAtividade]=useState("");
   const [farms,setFarms]=useState<Fazenda[]>([]),[data,setData]=useState<Relatorio|null>(null);
+  const [subprocessos,setSubprocessos]=useState<Subprocesso[]>([]),[subprocesso,setSubprocesso]=useState("");
   const [loading,setLoading]=useState(false),[error,setError]=useState(""),[category,setCategory]=useState("");
   const [audit,setAudit]=useState(false),[page,setPage]=useState(0),[sort,setSort]=useState<"total"|"ha">("total");
   const [loadedPeriod,setLoadedPeriod]=useState("");
@@ -197,6 +199,7 @@ export function CustoTalhao() {
   useEffect(()=>{
     const ctrl=new AbortController();
     request<Fazenda[]>("/api/custo-talhao/locais",ctrl.signal).then(setFarms).catch(e=>{if(e.name!=="AbortError")setError(e.message);});
+    request<Subprocesso[]>("/api/custo-talhao/subprocessos",ctrl.signal).then(setSubprocessos).catch(e=>{if(e.name!=="AbortError")setError("Não foi possível carregar os subprocessos: "+e.message);});
     return ()=>ctrl.abort();
   },[]);
   const controller=useRef<AbortController|null>(null);
@@ -204,7 +207,7 @@ export function CustoTalhao() {
     controller.current?.abort();
     setLoading(false);setData(null);setError("");setCategory("");setAtividade("");setPage(0);
     return ()=>controller.current?.abort();
-  },[safra?.id,inicio,fim,faz,zona,tal]);
+  },[safra?.id,inicio,fim,faz,zona,tal,subprocesso]);
   async function consultar(){
     if(!safra) return;
     if(!inicio || !fim || inicio>fim){setError("Informe um período válido.");return;}
@@ -213,7 +216,7 @@ export function CustoTalhao() {
     controller.current?.abort();
     const ctrl=new AbortController();controller.current=ctrl;setLoading(true);setError("");setCategory("");setAtividade("");setPage(0);
     const q=new URLSearchParams({safraId:String(safra.id),inicio:compactMonth(inicio),fim:compactMonth(fim)});
-    if(faz)q.set("faz",faz);if(zona)q.set("zona",zona);if(tal)q.set("tal",tal);
+    if(faz)q.set("faz",faz);if(zona)q.set("zona",zona);if(tal)q.set("tal",tal);if(subprocesso)q.set("subprocessoSelecionado",subprocesso);
     try{const result=await loadReport(q,ctrl.signal);
       if(!ctrl.signal.aborted){setData(result);setLoadedPeriod(inicio+" a "+fim);}
     }catch(e){if(!ctrl.signal.aborted){setError(e instanceof Error?e.message:String(e));setData(null);}}
@@ -259,6 +262,7 @@ export function CustoTalhao() {
           <label>Fazenda<select value={faz} onChange={e=>{setFaz(e.target.value);setZona("");setTal("");}}>
             <option value="">Todas as fazendas</option>{farms.map(f=><option key={f.faz} value={f.faz}>{f.nome} ({f.faz})</option>)}
           </select></label>
+          <label>Subprocesso<select value={subprocesso} onChange={e=>setSubprocesso(e.target.value)}><option value="">Todos os subprocessos</option>{subprocessos.map(s=><option key={s.id} value={s.id}>{s.nome} ({s.id})</option>)}</select></label>
           <label>Zona<input type="number" min="0" placeholder="Todas" value={zona} onChange={e=>setZona(e.target.value)} /></label>
           <label>Talhão<input type="number" min="0" placeholder="Todos" value={tal} onChange={e=>setTal(e.target.value)} /></label>
           <button className="ct-primary" disabled={loading || !safra} onClick={()=>void consultar()}>{loading?"Consultando…":"Consultar"}</button>
@@ -267,6 +271,7 @@ export function CustoTalhao() {
         {loading && <p role="status" className="ct-note">Consultando os custos no Oracle. Consultas de uma safra inteira podem levar alguns minutos.</p>}
       </section>
       {data && <>
+        {data.subprocessoSelecionado && <p className="ct-note">Subprocesso: {subprocessos.find(s=>s.id===data.subprocessoSelecionado)?.nome ?? data.subprocessoSelecionado}. Os valores contábeis são rateados aos talhões pela área apontada, com todos os grupos de empenho disponíveis na matriz. Lançamentos sem rateio ou sem área apontada não são distribuídos.</p>}
         <div className="ct-toolbar"><span>Consulta de {loadedPeriod}</span><div>
           <button onClick={exportExcel}>Exportar Excel</button><button onClick={()=>window.print()}>Imprimir / PDF</button>
         </div></div>
@@ -277,7 +282,7 @@ export function CustoTalhao() {
             <div className="ct-card" key={label}><span>{label}</span><strong>{value}</strong></div>)}
         </div>
         <div className="ct-grid">
-          <section className="ct-panel"><h3>Composição do custo</h3>
+          <section className="ct-panel"><h3>{data.subprocessoSelecionado ? "Custos por grupo de empenho" : "Composição do custo"}</h3>
             {byCategory.length ? <div className="ct-composition">
               <div className="ct-donut" style={{background:donut?"conic-gradient("+donut+")":"#dbe4e9"}}><div>{brl(total)}</div></div>
               <div className="ct-legend">{byCategory.map(c=><button key={c.name} onClick={()=>{setCategory(category===c.name?"":c.name);setPage(0);}} className={category===c.name?"selected":""}>
@@ -323,7 +328,8 @@ export function CustoTalhao() {
       {!data && !loading && <section className="ct-panel"><p>Selecione os filtros e consulte os custos da safra.</p></section>}
     </div>
     {data && <div className="ct-print"><h1>Custo por Talhão</h1>
-      <p>{loadedPeriod} · {faz ? farmName(Number(faz)) : "Todas as fazendas"}{zona ? " · Zona "+zona : ""}{tal ? " · Talhão "+tal : ""}</p>
+      <p>{loadedPeriod} · {faz ? farmName(Number(faz)) : "Todas as fazendas"}{zona ? " · Zona "+zona : ""}{tal ? " · Talhão "+tal : ""}{data.subprocessoSelecionado ? " · "+(subprocessos.find(s=>s.id===data.subprocessoSelecionado)?.nome ?? data.subprocessoSelecionado) : ""}</p>
+      {data.subprocessoSelecionado && <p>Valores contábeis rateados pela área apontada. Lançamentos sem rateio ou sem área apontada não são distribuídos.</p>}
       {(atividade || category) && <p>{atividade ? "Atividade: "+atividade.split("|")[1] : ""} {category ? " · Categoria: "+category : ""}</p>}
       <p><b>Total {brl(sum(visible))}</b></p>
       <h2>Resumo por categoria</h2>

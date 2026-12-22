@@ -31,7 +31,12 @@ export function parseCostTalhaoPeriod(query: Request["query"]) {
       inicio > fim || inicio < range.anomesInicio || fim > range.anomesFim) {
     throw new Error("Informe meses válidos dentro da safra selecionada.");
   }
-  return { inicio, fim, faz: integer(query.faz), zona: integer(query.zona), tal: integer(query.tal), safraId };
+  const subprocessoSelecionado = String(query.subprocessoSelecionado ?? "");
+  if (subprocessoSelecionado && !/^\d+\.\d+\.\d+$/.test(subprocessoSelecionado)) throw new Error("Subprocesso inválido.");
+  const partes = subprocessoSelecionado ? subprocessoSelecionado.split(".").map(Number) : [];
+  if (partes.some(n => !Number.isSafeInteger(n))) throw new Error("Subprocesso inválido.");
+  return { inicio, fim, faz: integer(query.faz), zona: integer(query.zona), tal: integer(query.tal), safraId, subprocessoSelecionado };
+
 }
 
 const scope = `(:faz IS NULL OR x.faz = :faz) AND (:zona IS NULL OR x.zona = :zona OR x.zona IS NULL)
@@ -147,12 +152,46 @@ FROM linhas x LEFT JOIN rh.operacaoagricola op ON op.cod_operacaoagricola=x.ativ
 WHERE ${scope} AND x.faz IS NOT NULL AND x.tal IS NOT NULL
 ORDER BY x.faz,x.zona,x.tal,x.mes,x.ativ,x.categoria`;
 
+// Para um subprocesso, usa exclusivamente os valores contábeis rateados ao
+// objeto de destino. Todos os grupos de empenho são preservados; não mistura
+// apontamentos diretos com os mesmos valores contábeis, evitando duplicação.
+const subprocessReportSql = `WITH ${matrix.replace(/^WITH\s+/i, "")},
+ag AS (
+ SELECT TO_CHAR(a.data_apontamento,'YYYYMM') mes,i.cod_objetocusto obj,
+ i.cod_fazenda faz,i.zona,i.cod_talhao tal,i.cod_operacao ativ,SUM(i.area) area
+ FROM agricola.apontamentoitem i JOIN agricola.apontamento a
+ ON a.cod_grupoempresa=i.cod_grupoempresa AND a.cod_empresa=i.cod_empresa AND a.cod_filial=i.cod_filial
+ AND a.ano_apontamento=i.ano_apontamento AND a.nr_apontamento=i.nr_apontamento
+ WHERE a.data_apontamento>=TO_DATE(:anomesInicio||'01','YYYYMMDD')
+ AND a.data_apontamento<ADD_MONTHS(TO_DATE(:anomesFim||'01','YYYYMMDD'),1) AND i.area>0
+ GROUP BY TO_CHAR(a.data_apontamento,'YYYYMM'),i.cod_objetocusto,i.cod_fazenda,i.zona,i.cod_talhao,i.cod_operacao
+),
+agtotal AS (SELECT mes,obj,SUM(area) area FROM ag GROUP BY mes,obj)
+SELECT p.mes,p.faz,p.zona,p.tal,p.ativ,op.descricao ativ_desc,
+ NVL(TO_CHAR(r.cod_grupoempenho),'—')||' · '||NVL(g.descricao,'Grupo não informado') categoria,
+ TO_CHAR(r.cod_empenho) item,NVL(e.descricao,'Empenho '||TO_CHAR(r.cod_empenho)) item_desc,
+ 'Estimado · rateio por área apontada' origem,SUM(r.valor_rateado*p.area/t.area) valor
+FROM rateio r JOIN ag p ON p.mes=TO_CHAR(r.anomes) AND p.obj=r.dest_obj
+JOIN agtotal t ON t.mes=p.mes AND t.obj=p.obj
+JOIN custo.objetocusto dest ON dest.cod_objetocusto=r.dest_obj
+LEFT JOIN custo.empenho e ON e.cod_empenho=r.cod_empenho
+LEFT JOIN custo.grupoempenho g ON g.cod_grupoempenho=r.cod_grupoempenho
+LEFT JOIN rh.operacaoagricola op ON op.cod_operacaoagricola=p.ativ
+WHERE dest.negocio=:selNegocio AND dest.processo=:selProcesso AND dest.subprocesso=:selSubprocesso
+ AND (:faz IS NULL OR p.faz=:faz) AND (:zona IS NULL OR p.zona=:zona OR p.zona IS NULL)
+ AND (:tal IS NULL OR p.tal=:tal) AND p.faz IS NOT NULL AND p.tal IS NOT NULL AND t.area>0
+GROUP BY p.mes,p.faz,p.zona,p.tal,p.ativ,op.descricao,r.cod_grupoempenho,g.descricao,r.cod_empenho,e.descricao
+ORDER BY p.faz,p.zona,p.tal,p.mes,p.ativ,categoria`;
+
 type CostFilters = ReturnType<typeof parseCostTalhaoPeriod>;
 async function loadCostReport(f: CostFilters) {
       const result = await withOracle(async c => {
         const binds = { anomesInicio: f.inicio, anomesFim: f.fim, negociosCsv: null, objetoCusto: null,
           processo: null, subprocesso: null, atividade: null, faz: f.faz, zona: f.zona, tal: f.tal };
-        const rows = (await c.execute<CostRow>(reportSql, binds, { maxRows: 30001 })).rows ?? [];
+        const [selNegocio, selProcesso, selSubprocesso] = f.subprocessoSelecionado ? f.subprocessoSelecionado.split(".").map(Number) : [];
+        const sql = f.subprocessoSelecionado ? subprocessReportSql : reportSql;
+        const sqlBinds = f.subprocessoSelecionado ? { ...binds, selNegocio, selProcesso, selSubprocesso } : binds;
+        const rows = (await c.execute<CostRow>(sql, sqlBinds, { maxRows: 30001 })).rows ?? [];
         if (rows.length > 30000) return { tooMany: true as const };
         const locations: any[] = [];
         const farms = [...new Set(rows.map(r => r.FAZ))];
@@ -192,7 +231,7 @@ async function loadCostReport(f: CostFilters) {
           origem: r.ORIGEM, valor: r.VALOR })),
         locais: result.locations.map((r: any) => ({ faz: r.COD_FAZENDA, zona: r.ZONA, tal: r.COD_TALHAO,
           nome: r.DESCRICAO_TALHAO, area: r.AREAPRODUCAO ?? r.AREAPLANTADA })),
-        inicio: f.inicio, fim: f.fim,
+        inicio: f.inicio, fim: f.fim, subprocessoSelecionado: f.subprocessoSelecionado,
       };
 }
 
@@ -231,6 +270,17 @@ export function registerCostTalhaoRoutes(app: Express) {
         "SELECT cod_fazenda,descricao FROM agricola.fazenda ORDER BY descricao,cod_fazenda", {}, { maxRows: 20000 }
       )).rows ?? []);
       res.json(rows.map((r: any) => ({ faz: r.COD_FAZENDA, nome: r.DESCRICAO })));
+    } catch (e) { res.status(503).json({ error: e instanceof Error ? e.message : String(e) }); }
+  });
+  app.get("/api/custo-talhao/subprocessos", async (_req, res) => {
+    try {
+      const rows = await withOracle(async c => (await c.execute(`
+        SELECT negocio, processo, subprocesso,
+          MIN(CASE WHEN NVL(atividade,0)=0 THEN descricao END) descricao
+        FROM custo.objetocusto WHERE negocio=1 AND processo IS NOT NULL AND subprocesso IS NOT NULL
+        GROUP BY negocio, processo, subprocesso ORDER BY processo, subprocesso`)).rows ?? []);
+      res.json(rows.map((r: any) => ({ id: `${r.NEGOCIO}.${r.PROCESSO}.${r.SUBPROCESSO}`,
+        nome: r.PROCESSO === 4 ? `Irrigação · ${r.DESCRICAO || `subprocesso ${r.SUBPROCESSO}`}` : (r.DESCRICAO || `Processo ${r.PROCESSO} · subprocesso ${r.SUBPROCESSO}`) })));
     } catch (e) { res.status(503).json({ error: e instanceof Error ? e.message : String(e) }); }
   });
   // A consulta Oracle pode durar mais que o limite de um proxy. A resposta
