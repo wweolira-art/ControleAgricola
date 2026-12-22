@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { authStorage } from "../api";
 import { useApp } from "../store";
 
@@ -81,6 +81,104 @@ function exportRows(rows: Linha[], farms: Fazenda[], filename: string) {
     XLSX.utils.book_append_sheet(book,XLSX.utils.json_to_sheet(activities),"Resumo por atividade");
     XLSX.writeFile(book,filename);
   });
+}
+
+type ActivityGroup = { name: string; items: Linha[]; value: number };
+function ActivityCostPanel({groups, activities, activity, onActivity, category, onClearCategory, farmName}: {
+  groups: ActivityGroup[]; activities: string[]; activity: string; onActivity: (v:string)=>void;
+  category: string; onClearCategory: ()=>void; farmName: (id:number)=>string;
+}) {
+  const [open,setOpen]=useState("");
+  const [activeCategory,setActiveCategory]=useState("");
+  const [search,setSearch]=useState("");
+  const [order,setOrder]=useState<"maior"|"menor"|"nome">("maior");
+  const [itemPage,setItemPage]=useState(0);
+  const [selectedItem,setSelectedItem]=useState("");
+  const [entryPage,setEntryPage]=useState(0);
+  const [activitySearch,setActivitySearch]=useState("");
+  const resetItems=()=>{setSearch("");setItemPage(0);setSelectedItem("");setEntryPage(0);};
+  const normalized=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+  const shown=groups.filter(g=>normalized(g.name.split("|")[1] ?? "").includes(normalized(activitySearch)));
+  const current=groups.find(g=>g.name===open);
+  const cats=current ? [...groupRows(current.items,r=>r.categoria)].map(([name,items])=>({name,items,value:sum(items)}))
+    .sort((a,b)=>Math.abs(b.value)-Math.abs(a.value)) : [];
+  const cat=cats.find(c=>c.name===activeCategory);
+  const catWeight=cats.reduce((s,c)=>s+Math.abs(c.value),0);
+  const items=cat ? [...groupRows(cat.items,r=>JSON.stringify(r.item!=null?["code",r.item]:["name",r.itemNome]))]
+    .map(([key,entries])=>({key,code:entries[0].item,name:entries[0].itemNome ?? "Sem descrição",entries,value:sum(entries)}))
+    .filter(i=>normalized((i.code ?? "")+" "+i.name).includes(normalized(search)))
+    .sort((a,b)=>order==="nome"?a.name.localeCompare(b.name,"pt-BR"):order==="menor"?a.value-b.value:b.value-a.value) : [];
+  const pages=Math.max(1,Math.ceil(items.length/10));
+  const currentPage=Math.min(itemPage,pages-1);
+  return <section className="ct-panel ct-activity-panel">
+    <div className="ct-heading"><div><h3>Custos por atividade</h3><p className="ct-note">Abra uma atividade para consultar a composição e os itens.</p></div>
+      <div className="ct-activity-filters">
+        <label>Buscar atividade<input value={activitySearch} onChange={e=>setActivitySearch(e.target.value)} placeholder="Nome da atividade" /></label>
+        <label>Atividade<select value={activity} onChange={e=>{onActivity(e.target.value);setOpen("");resetItems();}}>
+          <option value="">Todas</option>{activities.map(a=><option key={a} value={a}>{a.split("|")[1]}</option>)}
+        </select></label>
+      </div>
+    </div>
+    {category && <button onClick={onClearCategory}>Limpar filtro · {category}</button>}
+    <div className="ct-activity-list">
+      {!shown.length && <p>Nenhuma atividade encontrada.</p>}
+      {shown.map(g=>{
+        const expanded=g.name===open;
+        const overview=[...groupRows(g.items,r=>r.categoria)].map(([name,entries])=>({name,value:sum(entries)}))
+          .sort((a,b)=>Math.abs(b.value)-Math.abs(a.value));
+        return <div className={"ct-activity "+(expanded?"is-open":"")} key={g.name}>
+          <button className="ct-activity-head" aria-expanded={expanded} onClick={()=>{
+            setOpen(expanded?"":g.name);setActiveCategory("");resetItems();
+          }}><span className="ct-activity-title"><span><b aria-hidden="true">{expanded?"▾":"▸"}</b> {g.name.split("|")[1]}</span>
+            <small>{overview.slice(0,3).map(c=>c.name+" · "+brl(c.value)).join("  |  ")}{overview.length>3?"  |  +"+(overview.length-3)+" categorias":""}</small>
+          </span><strong>{brl(g.value)}</strong></button>
+          {expanded && <div className="ct-activity-body">
+            <h4>Composição da atividade</h4>
+            <div className="ct-category-bar" aria-label="Distribuição por categoria">{cats.map(c=><i key={c.name} title={c.name+": "+brl(c.value)}
+              style={{width:(catWeight?100*Math.abs(c.value)/catWeight:0)+"%",background:color(c.name)}} />)}</div>
+            <div className="ct-category-cards">{cats.map(c=><button key={c.name} className={cat?.name===c.name?"active":""}
+              aria-pressed={cat?.name===c.name} onClick={()=>{setActiveCategory(c.name);resetItems();}}>
+              <span><i style={{background:color(c.name)}}/>{c.name}</span><strong>{brl(c.value)}</strong>
+              <small>{catWeight?(100*Math.abs(c.value)/catWeight).toLocaleString("pt-BR",{maximumFractionDigits:1}):"0"}% da composição</small>
+            </button>)}</div>
+            {!cat && <p className="ct-note">Selecione uma categoria para ver os itens agrupados.</p>}
+            {cat && <>
+              <div className="ct-heading ct-item-heading"><h4>Itens · {cat.name}</h4>
+                <div className="ct-activity-filters">
+                  <label>Buscar item<input placeholder="Código ou descrição" value={search} onChange={e=>{setSearch(e.target.value);setItemPage(0);setSelectedItem("");}} /></label>
+                  <label>Ordenar<select value={order} onChange={e=>{setOrder(e.target.value as typeof order);setItemPage(0);setSelectedItem("");}}>
+                    <option value="maior">Maior valor</option><option value="menor">Menor valor</option><option value="nome">Nome</option>
+                  </select></label>
+                </div>
+              </div>
+              <div className="ct-table-wrap"><table><thead><tr><th>Item</th><th>Código</th><th>Lançamentos</th><th>Valor</th><th></th></tr></thead>
+                <tbody>{items.slice(currentPage*10,(currentPage+1)*10).map(item=><Fragment key={item.key}>
+                  <tr><td>{item.name}</td><td>{item.code ?? "—"}</td><td>{item.entries.length}</td><td><b>{brl(item.value)}</b></td>
+                    <td><button aria-expanded={selectedItem===item.key} onClick={()=>{setSelectedItem(selectedItem===item.key?"":item.key);setEntryPage(0);}}>
+                      {selectedItem===item.key?"Fechar":"Ver lançamentos"}</button></td></tr>
+                  {selectedItem===item.key && <tr><td colSpan={5}><div className="ct-entry-panel">
+                    <h4>Lançamentos · {item.name}</h4>
+                    <table><thead><tr><th>Mês</th><th>Fazenda / talhão</th><th>Origem</th><th>Valor</th></tr></thead>
+                      <tbody>{item.entries.slice(entryPage*10,(entryPage+1)*10).map((r,i)=><tr key={i}>
+                        <td>{monthLabel(r.mes)}</td><td>{farmName(r.faz)} / {r.tal}{r.zona!=null?" · Z"+r.zona:""}</td>
+                        <td>{r.origem}</td><td>{brl(r.valor ?? 0)}</td></tr>)}</tbody></table>
+                    <div className="ct-toolbar"><span>Página {entryPage+1} de {Math.max(1,Math.ceil(item.entries.length/10))}</span><div>
+                      <button disabled={!entryPage} onClick={()=>setEntryPage(entryPage-1)}>Anterior</button>
+                      <button disabled={(entryPage+1)*10>=item.entries.length} onClick={()=>setEntryPage(entryPage+1)}>Próxima</button>
+                    </div></div>
+                  </div></td></tr>}
+                </Fragment>)}
+                {!items.length && <tr><td colSpan={5}>Nenhum item encontrado.</td></tr>}</tbody></table></div>
+              <div className="ct-toolbar"><span>{items.length} itens · Página {currentPage+1} de {pages}</span><div>
+                <button disabled={!currentPage} onClick={()=>{setItemPage(currentPage-1);setSelectedItem("");}}>Anterior</button>
+                <button disabled={currentPage+1>=pages} onClick={()=>{setItemPage(currentPage+1);setSelectedItem("");}}>Próxima</button>
+              </div></div>
+            </>}
+          </div>}
+        </div>;
+      })}
+    </div>
+  </section>;
 }
 
 export function CustoTalhao() {
@@ -198,20 +296,9 @@ export function CustoTalhao() {
             <p className="ct-note">Valores negativos aparecem abaixo da linha de base.</p>
           </section>
         </div>
-        <section className="ct-panel"><div className="ct-heading"><h3>Custos por atividade</h3>
-          <label>Atividade <select value={atividade} onChange={e=>{setAtividade(e.target.value);setPage(0);}}>
-            <option value="">Todas</option>{activities.map(a=><option key={a} value={a}>{a.split("|")[1]}</option>)}
-          </select></label></div>
-          {category && <button onClick={()=>setCategory("")}>Limpar categoria · {category}</button>}
-          <div className="ct-table-wrap"><table><thead><tr><th>Atividade</th><th>Insumos</th><th>Máquinas</th><th>Mão de obra</th><th>Terceiros</th><th>Total</th></tr></thead>
-          <tbody>{byActivity.map(a=>{
-            const cat=(name:string)=>sum(a.items.filter(r=>r.categoria===name));
-            return <tr key={a.name}><td><details><summary>{a.name.split("|")[1]}</summary>
-              <div className="ct-detail">{a.items.map((r,i)=><div key={i}><span>{r.itemNome ?? r.item ?? "Sem descrição"} · {r.categoria}</span><b>{brl(r.valor ?? 0)}</b></div>)}</div>
-            </details></td><td>{brl(cat("Insumos"))}</td><td>{brl(cat("Máquinas"))}</td><td>{brl(cat("Mão de obra"))}</td><td>{brl(cat("Serviços de terceiros"))}</td><td><b>{brl(a.value)}</b></td></tr>;
-          })}</tbody></table></div>
-          <p className="ct-note">O total da atividade inclui também os custos indiretos.</p>
-        </section>
+        <ActivityCostPanel groups={byActivity} activities={activities} activity={atividade}
+          onActivity={v=>{setAtividade(v);setPage(0);}} category={category}
+          onClearCategory={()=>setCategory("")} farmName={farmName} />
         <section className="ct-panel"><div className="ct-heading"><h3>Comparativo entre talhões</h3>
           <label>Ordenar por <select value={sort} onChange={e=>setSort(e.target.value as "total"|"ha")}><option value="total">Custo total</option><option value="ha">R$/ha</option></select></label></div>
           <div className="ct-table-wrap"><table><thead><tr><th>Fazenda</th><th>Zona</th><th>Talhão</th><th>Área (ha)</th><th>Custo total</th><th>R$/ha</th></tr></thead>
