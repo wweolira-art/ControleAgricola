@@ -271,6 +271,16 @@ export function CustoTalhao() {
             ["Custo por hectare",area?brl(total/area):"Indisponível"]].map(([label,value])=>
             <div className="ct-card" key={label}><span>{label}</span><strong>{value}</strong></div>)}
         </div>
+        {data.subprocessosSelecionados?.length ? <section className="ct-panel">
+          <div className="ct-heading"><div><h3>Custos por grupo de empenho</h3><p className="ct-note">Valores dos subprocessos selecionados, distribuídos aos talhões pela área apontada. Clique em um grupo para filtrar o detalhamento.</p></div>
+            {category && <button type="button" onClick={()=>{setCategory("");setPage(0);}}>Mostrar todos os grupos</button>}
+          </div>
+          <div className="ct-table-wrap"><table><thead><tr><th>Grupo de empenho</th><th>Valor</th><th>Ação</th></tr></thead><tbody>
+            {byCategory.map(c=><tr key={c.name}><td>{c.name}</td><td><strong>{brl(c.value)}</strong></td><td><button type="button" aria-pressed={category===c.name} onClick={()=>{setCategory(category===c.name?"":c.name);setPage(0);}}>{category===c.name?"Remover filtro":"Ver detalhes"}</button></td></tr>)}
+            {!byCategory.length && <tr><td colSpan={3}>Nenhum custo rateado encontrado para os filtros selecionados.</td></tr>}
+            {byCategory.length>0 && <tr><td><strong>Total</strong></td><td><strong>{brl(total)}</strong></td><td /></tr>}
+          </tbody></table></div>
+        </section> : <section className="ct-panel"><h3>Custos por grupo de empenho</h3><p>Selecione um ou mais subprocessos e clique em Consultar para visualizar os grupos de empenho. A consulta sem seleção apresenta a composição por categoria.</p></section>}
         <div className="ct-grid">
           <section className="ct-panel"><h3>{data.subprocessosSelecionados?.length ? "Custos por grupo de empenho" : "Composição do custo"}</h3>
             {byCategory.length ? <div className="ct-composition">
