@@ -31,11 +31,11 @@ export function parseCostTalhaoPeriod(query: Request["query"]) {
       inicio > fim || inicio < range.anomesInicio || fim > range.anomesFim) {
     throw new Error("Informe meses válidos dentro da safra selecionada.");
   }
-  const subprocessoSelecionado = String(query.subprocessoSelecionado ?? "");
-  if (subprocessoSelecionado && !/^\d+\.\d+\.\d+$/.test(subprocessoSelecionado)) throw new Error("Subprocesso inválido.");
-  const partes = subprocessoSelecionado ? subprocessoSelecionado.split(".").map(Number) : [];
-  if (partes.some(n => !Number.isSafeInteger(n))) throw new Error("Subprocesso inválido.");
-  return { inicio, fim, faz: integer(query.faz), zona: integer(query.zona), tal: integer(query.tal), safraId, subprocessoSelecionado };
+  const rawSubprocessos = String(query.subprocessosSelecionados ?? query.subprocessoSelecionado ?? "");
+  const partes = rawSubprocessos ? rawSubprocessos.split(",") : [];
+  if (partes.length > 500 || partes.some(id => !/^\d+\.\d+\.\d+$/.test(id) || id.split(".").some(n => !Number.isSafeInteger(Number(n))))) throw new Error("Subprocesso inválido.");
+  const subprocessosSelecionados = [...new Set(partes.map(id => id.split(".").map(Number).join(".")))].sort();
+  return { inicio, fim, faz: integer(query.faz), zona: integer(query.zona), tal: integer(query.tal), safraId, subprocessosSelecionados };
 
 }
 
@@ -153,11 +153,12 @@ WHERE ${scope} AND x.faz IS NOT NULL AND x.tal IS NOT NULL
 ORDER BY x.faz,x.zona,x.tal,x.mes,x.ativ,x.categoria`;
 
 // Para um subprocesso, usa exclusivamente os valores contábeis rateados ao
-// objeto de destino. Todos os grupos de empenho são preservados; não mistura
+// objeto de destino, filtrando o subprocesso do objeto de origem. Todos os
+// grupos de empenho são preservados; não mistura
 // apontamentos diretos com os mesmos valores contábeis, evitando duplicação.
-const subprocessReportSql = `WITH ${matrix.replace(/^WITH\s+/i, "")},
+export const subprocessReportSql = `WITH ${matrix.replace(/^WITH\s+/i, "")},
 ag AS (
- SELECT TO_CHAR(a.data_apontamento,'YYYYMM') mes,i.cod_objetocusto obj,
+ SELECT 'A' fonte,TO_CHAR(a.data_apontamento,'YYYYMM') mes,i.cod_objetocusto obj,
  i.cod_fazenda faz,i.zona,i.cod_talhao tal,i.cod_operacao ativ,SUM(i.area) area
  FROM agricola.apontamentoitem i JOIN agricola.apontamento a
  ON a.cod_grupoempresa=i.cod_grupoempresa AND a.cod_empresa=i.cod_empresa AND a.cod_filial=i.cod_filial
@@ -165,19 +166,29 @@ ag AS (
  WHERE a.data_apontamento>=TO_DATE(:anomesInicio||'01','YYYYMMDD')
  AND a.data_apontamento<ADD_MONTHS(TO_DATE(:anomesFim||'01','YYYYMMDD'),1) AND i.area>0
  GROUP BY TO_CHAR(a.data_apontamento,'YYYYMM'),i.cod_objetocusto,i.cod_fazenda,i.zona,i.cod_talhao,i.cod_operacao
+ UNION ALL
+ SELECT 'I',TO_CHAR(a.data_apontamento,'YYYYMM'),i.cod_objetocusto,
+ i.cod_fazenda,i.zona,i.cod_talhao,i.cod_operacao,SUM(i.area)
+ FROM agricola.irrigacaoapontitem i JOIN agricola.apontamento a
+ ON a.cod_grupoempresa=i.cod_grupoempresa AND a.cod_empresa=i.cod_empresa AND a.cod_filial=i.cod_filial
+ AND a.ano_apontamento=i.ano_apontamento AND a.nr_apontamento=i.nr_apontamento
+ WHERE a.tipo_apontamento='I' AND a.data_apontamento>=TO_DATE(:anomesInicio||'01','YYYYMMDD')
+ AND a.data_apontamento<ADD_MONTHS(TO_DATE(:anomesFim||'01','YYYYMMDD'),1) AND i.area>0
+ GROUP BY TO_CHAR(a.data_apontamento,'YYYYMM'),i.cod_objetocusto,i.cod_fazenda,i.zona,i.cod_talhao,i.cod_operacao
 ),
-agtotal AS (SELECT mes,obj,SUM(area) area FROM ag GROUP BY mes,obj)
+agtotal AS (SELECT fonte,mes,obj,SUM(area) area FROM ag GROUP BY fonte,mes,obj)
 SELECT p.mes,p.faz,p.zona,p.tal,p.ativ,op.descricao ativ_desc,
  NVL(TO_CHAR(r.cod_grupoempenho),'—')||' · '||NVL(g.descricao,'Grupo não informado') categoria,
  TO_CHAR(r.cod_empenho) item,NVL(e.descricao,'Empenho '||TO_CHAR(r.cod_empenho)) item_desc,
  'Estimado · rateio por área apontada' origem,SUM(r.valor_rateado*p.area/t.area) valor
-FROM rateio r JOIN ag p ON p.mes=TO_CHAR(r.anomes) AND p.obj=r.dest_obj
-JOIN agtotal t ON t.mes=p.mes AND t.obj=p.obj
-JOIN custo.objetocusto dest ON dest.cod_objetocusto=r.dest_obj
+FROM rateio r JOIN custo.objetocusto orig ON orig.cod_objetocusto=r.origem
+JOIN ag p ON p.mes=TO_CHAR(r.anomes) AND p.obj=r.dest_obj
+ AND p.fonte=CASE WHEN orig.negocio=1 AND orig.processo=4 THEN 'I' ELSE 'A' END
+JOIN agtotal t ON t.fonte=p.fonte AND t.mes=p.mes AND t.obj=p.obj
 LEFT JOIN custo.empenho e ON e.cod_empenho=r.cod_empenho
 LEFT JOIN custo.grupoempenho g ON g.cod_grupoempenho=r.cod_grupoempenho
 LEFT JOIN rh.operacaoagricola op ON op.cod_operacaoagricola=p.ativ
-WHERE dest.negocio=:selNegocio AND dest.processo=:selProcesso AND dest.subprocesso=:selSubprocesso
+WHERE /*SELECAO_SUBPROCESSOS*/
  AND (:faz IS NULL OR p.faz=:faz) AND (:zona IS NULL OR p.zona=:zona OR p.zona IS NULL)
  AND (:tal IS NULL OR p.tal=:tal) AND p.faz IS NOT NULL AND p.tal IS NOT NULL AND t.area>0
 GROUP BY p.mes,p.faz,p.zona,p.tal,p.ativ,op.descricao,r.cod_grupoempenho,g.descricao,r.cod_empenho,e.descricao
@@ -188,9 +199,17 @@ async function loadCostReport(f: CostFilters) {
       const result = await withOracle(async c => {
         const binds = { anomesInicio: f.inicio, anomesFim: f.fim, negociosCsv: null, objetoCusto: null,
           processo: null, subprocesso: null, atividade: null, faz: f.faz, zona: f.zona, tal: f.tal };
-        const [selNegocio, selProcesso, selSubprocesso] = f.subprocessoSelecionado ? f.subprocessoSelecionado.split(".").map(Number) : [];
-        const sql = f.subprocessoSelecionado ? subprocessReportSql : reportSql;
-        const sqlBinds = f.subprocessoSelecionado ? { ...binds, selNegocio, selProcesso, selSubprocesso } : binds;
+        const selecionados = f.subprocessosSelecionados;
+        const selecaoBinds: Record<string, number> = {};
+        const condicoes = selecionados.map((id, index) => {
+          const [negocio, processo, subprocesso] = id.split(".").map(Number);
+          selecaoBinds[`neg${index}`] = negocio;
+          selecaoBinds[`proc${index}`] = processo;
+          selecaoBinds[`sub${index}`] = subprocesso;
+          return `(orig.negocio=:neg${index} AND orig.processo=:proc${index} AND orig.subprocesso=:sub${index})`;
+        });
+        const sql = selecionados.length ? subprocessReportSql.replace("/*SELECAO_SUBPROCESSOS*/", `(${condicoes.join(" OR ")})`) : reportSql;
+        const sqlBinds = { ...binds, ...selecaoBinds };
         const rows = (await c.execute<CostRow>(sql, sqlBinds, { maxRows: 30001 })).rows ?? [];
         if (rows.length > 30000) return { tooMany: true as const };
         const locations: any[] = [];
@@ -231,7 +250,7 @@ async function loadCostReport(f: CostFilters) {
           origem: r.ORIGEM, valor: r.VALOR })),
         locais: result.locations.map((r: any) => ({ faz: r.COD_FAZENDA, zona: r.ZONA, tal: r.COD_TALHAO,
           nome: r.DESCRICAO_TALHAO, area: r.AREAPRODUCAO ?? r.AREAPLANTADA })),
-        inicio: f.inicio, fim: f.fim, subprocessoSelecionado: f.subprocessoSelecionado,
+        inicio: f.inicio, fim: f.fim, subprocessosSelecionados: f.subprocessosSelecionados,
       };
 }
 
