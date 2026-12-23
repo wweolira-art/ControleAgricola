@@ -1,6 +1,27 @@
-export type EntradaParaCorte = { fazenda: unknown; talhao: unknown; data: unknown };
+export type EntradaParaCorte = { fazenda: unknown; talhao: unknown; data: unknown; maquina?: unknown };
 export type FazendaParaCorte = { codigo: number; nome: string };
 export type VinculoFazendaCorte = { descricaoUsina: string; codSistema: number | null };
+export type TagColheita = { tag: string; equipamento: number; inicio: string | null; fim: string | null; tipo: number | null; tipoInicio: string | null; tipoFim: string | null };
+
+function tagChave(value: unknown) {
+  const text=String(value ?? "").trim().toUpperCase();
+  return /^\d+$/.test(text) ? text.replace(/^0+(?=\d)/, "") : text;
+}
+
+/** Aceita somente tags com um único equipamento e tipo colhedora vigentes no dia. */
+export function filtrarEntradasColhedeira(entradas: EntradaParaCorte[], tags: TagColheita[]) {
+  const porTag=new Map<string, TagColheita[]>();
+  for (const t of tags) { const key=tagChave(t.tag); if (!key) continue; const valores=porTag.get(key) ?? []; valores.push(t); porTag.set(key,valores); }
+  return entradas.filter(r=>{
+    const dia=String(r.data ?? "").slice(0,10), key=tagChave(r.maquina);
+    if (!key || !/^\d{4}-\d{2}-\d{2}$/.test(dia)) return false;
+    const vigentes=(porTag.get(key) ?? []).filter(t=>(!t.inicio || t.inicio<=dia) && (!t.fim || t.fim>=dia));
+    const equipamentos=new Set(vigentes.map(t=>t.equipamento));
+    if (equipamentos.size!==1) return false;
+    const tipos=new Set(vigentes.filter(t=>t.tipo != null && (!t.tipoInicio || t.tipoInicio<=dia) && (!t.tipoFim || t.tipoFim>=dia)).map(t=>t.tipo));
+    return tipos.size===1 && tipos.has(81);
+  });
+}
 
 function nomeChave(value: unknown): string {
   return String(value ?? "").trim().replace(/^\d+\s*[-–—]\s*/, "")

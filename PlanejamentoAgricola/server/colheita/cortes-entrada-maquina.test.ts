@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { ultimosCortesEntrada } from "./cortes-entrada-maquina.js";
+import { filtrarEntradasColhedeira, ultimosCortesEntrada } from "./cortes-entrada-maquina.js";
 
 test("usa a última entrada até a referência para a fazenda e talhão", () => {
  const r=ultimosCortesEntrada([
@@ -11,6 +11,24 @@ test("usa a última entrada até a referência para a fazenda e talhão", () => 
  ],[{codigo:72600,nome:"CUMBE"}],[],"2026-12-10");
  assert.equal(r.get("72600:3"),"2026-12-02");
  assert.equal(r.get("72600:4"),"2026-11-05");
+});
+
+test("aceita apenas a tag de colhedora vigente na data e rejeita conflitos", () => {
+ const entries=[
+  {fazenda:"CUMBE",talhao:1,data:"2026-09-01",maquina:"00123"},
+  {fazenda:"CUMBE",talhao:1,data:"2026-10-01",maquina:123},
+  {fazenda:"CUMBE",talhao:1,data:"2026-11-01",maquina:123},
+  {fazenda:"CUMBE",talhao:1,data:"2026-10-01",maquina:456},
+  {fazenda:"CUMBE",talhao:1,data:"2026-10-01",maquina:789},
+ ];
+ const tags=[
+  {tag:"123",equipamento:5001,inicio:"2026-09-01",fim:"2026-10-31",tipo:81,tipoInicio:"2026-01-01",tipoFim:null},
+  {tag:"123",equipamento:4001,inicio:"2026-11-01",fim:null,tipo:90,tipoInicio:"2026-01-01",tipoFim:null},
+  {tag:"456",equipamento:4002,inicio:null,fim:null,tipo:90,tipoInicio:null,tipoFim:null},
+  {tag:"789",equipamento:5002,inicio:null,fim:null,tipo:81,tipoInicio:null,tipoFim:null},
+  {tag:"789",equipamento:4003,inicio:null,fim:null,tipo:90,tipoInicio:null,tipoFim:null},
+ ];
+ assert.deepEqual(filtrarEntradasColhedeira(entries,tags),entries.slice(0,2));
 });
 
 test("não associa nomes ou vínculos ambíguos e respeita mapeamento explícito", () => {

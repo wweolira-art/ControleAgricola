@@ -95,7 +95,7 @@ function Detail({plot,activity,safra,editable,close,refresh}:{plot:TalhaoCiclo;a
   }catch(e){setError(String((e as Error).message));}finally{setBusy(false);}
  };
  const items:[string,string][]=[
-  ["Último corte",date(plot.corte)],["Origem do corte",plot.corteOrigem==="entrada-maquina"?"Última entrada de cana máquina":plot.corteOrigem==="manual"?"Cadastro manual":"Não informado"],["Idade da cana",plot.dac==null?"—":fmt(plot.dac,0)+" dias"],
+  ["Último corte",date(plot.corte)],["Origem do corte",plot.corteOrigem==="entrada-maquina"?"Última entrada de colhedora identificada pela tag":plot.corteOrigem==="manual"?"Cadastro manual":"Não informado"],["Idade da cana",plot.dac==null?"—":fmt(plot.dac,0)+" dias"],
   ["Janela prevista",activity.dacInicio+"–"+activity.dacLimite+" DAC"],["Início previsto",date(v.inicioPrevisto)],
   ["Data limite",date(v.limite)],["Início efetivo",date(v.inicio)],["Conclusão",date(v.conclusao)],
   ["Última aplicação apontada",date(cell.ultimaAplicacao)],
@@ -206,7 +206,7 @@ export function CicloProdutivo() {
   {data&&<>
    <div className="cp-cards">{cards.map(([k,v])=><div key={k}><small>{k}</small><strong>{v}</strong></div>)}</div>
    <div className="cp-panel"><h3>Acompanhamento de Tratos Culturais</h3>
-    <p className="cp-muted">Referência {date(data.referencia)} · Última entrada de cana por talhão; cortes manuais têm prioridade</p>
+    <p className="cp-muted">Referência {date(data.referencia)} · Última entrada de colhedora identificada pela tag por talhão; cortes manuais têm prioridade</p>
     {modelos.length>0&&<p className="cp-muted">As colunas ainda sem configuração mostram a última aplicação identificada na safra. Configure operações e prazos para calcular o status.</p>}
     <div className="cp-table-wrap"><table className="cp-table">
      <thead><tr><th className="cp-sticky cp-farm-code">Código da fazenda</th><th className="cp-sticky cp-farm">Descrição da fazenda</th><th className="cp-sticky cp-plot">Talhão</th>

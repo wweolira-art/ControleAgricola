@@ -6,7 +6,7 @@ import { ciclosCana } from "./indicadores/ciclo-cana.js";
 import { carregarDescricoesFazendas } from "./indicadores/analise-biometrica.js";
 import { resolveOracleCodSafra } from "./colheita/oracle-safra.js";
 import { safraStartYear } from "./safras.js";
-import { ultimosCortesEntrada } from "./colheita/cortes-entrada-maquina.js";
+import { filtrarEntradasColhedeira, ultimosCortesEntrada, type TagColheita } from "./colheita/cortes-entrada-maquina.js";
 import { avaliarAtividade, correspondeAtividade, diasCiclo, modelosCiclo, modeloConfigurado, modeloDaOperacao, type AtividadeCiclo, type RegistroCiclo, type ConfirmacaoCiclo, type RelatorioCiclo, type OperacaoCiclo } from "../src/lib/cicloProdutivo.js";
 
 db.exec(
@@ -97,9 +97,24 @@ async function relatorio(safra:string,ate?:string):Promise<RelatorioCiclo> {
    for(const f of farms as Array<Record<string,unknown>>) if(f.DESCRICAO) names.set(Number(f.COD_FAZENDA),String(f.DESCRICAO));
  }
  const entradas=db.prepare("SELECT data_iso,dados_json FROM entrada_cana_maquina_local WHERE data_iso IS NOT NULL AND data_iso<=?").all(referencia) as Array<{data_iso:string;dados_json:string}>;
- const registrosEntrada=entradas.flatMap(r=>{try {const item=JSON.parse(r.dados_json);return [{fazenda:item.fazenda,talhao:item.talhao,data:r.data_iso}];} catch {return [];}});
+ const registrosEntrada=entradas.flatMap(r=>{try {const item=JSON.parse(r.dados_json);return [{fazenda:item.fazenda,talhao:item.talhao,data:r.data_iso,maquina:item.maquina}];} catch {return [];}});
+ const tagsColheita:TagColheita[]=registrosEntrada.length ? await withOracle(async conn=>{
+   const result=await conn.execute(`SELECT t.tag,t.cod_equipamento,
+      TO_CHAR(TRUNC(t.data_inicial),'YYYY-MM-DD') inicio,TO_CHAR(TRUNC(t.data_final),'YYYY-MM-DD') fim,
+      h.cod_tipoequipamento tipo,TO_CHAR(TRUNC(h.data_inicio),'YYYY-MM-DD') tipo_inicio,
+      TO_CHAR(TRUNC(h.data_fim),'YYYY-MM-DD') tipo_fim
+     FROM automotivo.equipamento_tag t
+     LEFT JOIN automotivo.historico_tipoequipamento h
+       ON h.cod_equipamento=t.cod_equipamento AND h.cod_grupoempresa=t.cod_grupoempresa
+     WHERE t.cod_grupoempresa=:grupo AND t.tag IS NOT NULL
+       AND (t.data_inicial IS NULL OR TRUNC(t.data_inicial)<=TO_DATE(:referencia,'YYYY-MM-DD'))`,
+     {grupo:Number(process.env.COD_GRUPOEMPRESA || 1),referencia},{maxRows:0});
+   return (result.rows??[]).map((r:any)=>({tag:String(r.TAG??""),equipamento:Number(r.COD_EQUIPAMENTO),
+     inicio:r.INICIO==null?null:String(r.INICIO),fim:r.FIM==null?null:String(r.FIM),
+     tipo:r.TIPO==null?null:Number(r.TIPO),tipoInicio:r.TIPO_INICIO==null?null:String(r.TIPO_INICIO),tipoFim:r.TIPO_FIM==null?null:String(r.TIPO_FIM)}));
+ }) : [];
  const vinculos=db.prepare("SELECT descricao_usina,cod_sistema FROM fazenda_usina_local WHERE cod_sistema IS NOT NULL").all() as Array<{descricao_usina:string;cod_sistema:number}>;
- const cortesEntrada=ultimosCortesEntrada(registrosEntrada,[...names].map(([codigo,nome])=>({codigo,nome})),vinculos.map(v=>({descricaoUsina:v.descricao_usina,codSistema:v.cod_sistema})),referencia);
+ const cortesEntrada=ultimosCortesEntrada(filtrarEntradasColhedeira(registrosEntrada,tagsColheita),[...names].map(([codigo,nome])=>({codigo,nome})),vinculos.map(v=>({descricaoUsina:v.descricao_usina,codSistema:v.cod_sistema})),referencia);
  const plots=raw.map(r=>{
    const fazenda=Number(r.FAZENDA),talhao=Number(r.TALHAO),area=Number(r.AREA), key=`${fazenda}:${talhao}`;
    const manual=cutMap.get(key), automatico=cortesEntrada.get(key), corte=manual??automatico??null;
