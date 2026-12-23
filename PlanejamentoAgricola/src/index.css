@@ -7133,18 +7133,24 @@ html[data-theme="dark"] .indicadores-disp-equip-table tr.disp-eq-highlight .disp
     display: block;
     overflow: auto;
   }
+  /* O dashboard fica dentro deste contêiner de apresentação. Ele precisa
+     receber a altura disponível para que as linhas em frações caibam na TV. */
+  .indicadores-report-expand.is-expanded [data-presentation-revisao-qualidade] {
+    height: 100%;
+    min-height: 0;
+  }
   .indicadores-report-expand.is-expanded .qualidade-dashboard {
     display: flex;
     flex-direction: column;
     height: 100%;
-    min-height: 520px;
+    min-height: 0;
     box-sizing: border-box;
   }
   .indicadores-report-expand.is-expanded .qualidade-dashboard-header { flex: 0 0 auto; }
   .indicadores-report-expand.is-expanded .qualidade-dashboard-grid {
     flex: 1 1 auto;
     min-height: 0;
-    grid-template-rows: minmax(180px, 42fr) minmax(0, 29fr) minmax(0, 29fr);
+    grid-template-rows: minmax(0, 42fr) minmax(0, 29fr) minmax(0, 29fr);
   }
   .indicadores-report-expand.is-expanded .qualidade-dashboard-side {
     min-height: 0;
