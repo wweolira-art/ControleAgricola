@@ -14,11 +14,12 @@ import { safraDefaultRange } from "../colheita/colheita-utils";
 import { ConsultaProgressBar } from "../ConsultaProgressBar";
 import { PrintButton } from "../PrintButton";
 import { IrrigacaoDashboardView } from "./IrrigacaoDashboardView";
+import { BalancoHidricoIrrigacao } from "./BalancoHidricoIrrigacao";
 import { useReportAutoRefresh } from "./useReportAutoRefresh";
 import { baixarImagemHorariosIrrigacao } from "../../lib/irrigacao-horarios-imagem";
 import "./irrigacao.css";
 
-type IrrigAba = "equipamentos" | "dashboard" | "controle" | "relatorio-talhao" | "acompanhamento-autorgas";
+type IrrigAba = "equipamentos" | "dashboard" | "controle" | "relatorio-talhao" | "acompanhamento-autorgas" | "balanco-hidrico";
 
 const IRRIGACAO_ABA_PATH: Record<IrrigAba, string> = {
   equipamentos: "equipamentos",
@@ -26,6 +27,7 @@ const IRRIGACAO_ABA_PATH: Record<IrrigAba, string> = {
   controle: "controle",
   "relatorio-talhao": "relatorio-talhao",
   "acompanhamento-autorgas": "acompanhamento-autorgas",
+  "balanco-hidrico": "balanco-hidrico",
 };
 
 function irrigAbaFromPath(parts?: string[]): IrrigAba | null {
@@ -36,6 +38,7 @@ function irrigAbaFromPath(parts?: string[]): IrrigAba | null {
     .toLowerCase();
   if (key === "equipamentos") return "equipamentos";
   if (key === "controle") return "controle";
+  if (key === "balanco-hidrico") return "balanco-hidrico";
   if (key === "relatorio-talhao") return "relatorio-talhao";
   // Mantém links antigos funcionando sem reabrir a aba descontinuada.
   if (key === "comparativo-programado-realizado" || key === "comparativo") return "dashboard";
@@ -331,7 +334,7 @@ export function IndicadoresIrrigacao({
   }, [aba === "equipamentos"]);
 
   const load = useCallback(async () => {
-    if ((aba === "acompanhamento-autorgas" || aba === "equipamentos")) return;
+    if ((aba === "acompanhamento-autorgas" || aba === "equipamentos" || aba === "balanco-hidrico")) return;
     if (busy.current) return;
     busy.current = true;
     detalhesRequest.current += 1;
@@ -381,7 +384,7 @@ export function IndicadoresIrrigacao({
     if (!safra?.code) return;
     // Aguarda a sincronização do período da safra antes da primeira consulta
     // do Dashboard, evitando buscar o intervalo da safra anterior.
-    if ((aba === "acompanhamento-autorgas" || aba === "equipamentos")) return;
+    if ((aba === "acompanhamento-autorgas" || aba === "equipamentos" || aba === "balanco-hidrico")) return;
     if (aba === "dashboard" && (dataInicio !== safraRange.from || dataFim !== safraRange.to)) return;
     const chave = `${safra.code}:${aba}`;
     if (autoConsultaPorAba.current.has(chave)) return;
@@ -530,7 +533,7 @@ export function IndicadoresIrrigacao({
         <div className="irrig-header-brand">
           <img src="/elejota-agro-logo.png" alt="Elejota Agro" className="irrig-header-logo" />
           <div className="irrig-header-title">
-            <h2>{aba === "dashboard" ? "Relatório de irrigação" : aba === "controle" ? "Controle de irrigação" : aba === "relatorio-talhao" ? "Relatório por fazenda e talhão" : aba === "equipamentos" ? "Equipamentos de irrigação" : "Acompanhamento Autorgas"}</h2>
+            <h2>{aba === "dashboard" ? "Relatório de irrigação" : aba === "controle" ? "Controle de irrigação" : aba === "relatorio-talhao" ? "Relatório por fazenda e talhão" : aba === "equipamentos" ? "Equipamentos de irrigação" : aba === "balanco-hidrico" ? "Balanço Hídrico Agrícola" : "Acompanhamento Autorgas"}</h2>
             <p>
               {aba === "dashboard" && safra?.code
                 ? `Safra ${safra.code}`
@@ -540,7 +543,7 @@ export function IndicadoresIrrigacao({
             </p>
           </div>
         </div>
-        {aba !== "acompanhamento-autorgas" && aba !== "equipamentos" ? <div className="irrig-filters no-print">
+        {aba !== "acompanhamento-autorgas" && aba !== "equipamentos" && aba !== "balanco-hidrico" ? <div className="irrig-filters no-print">
           <label>
             Periodo
             <span className="irrig-filter-period">
@@ -663,15 +666,20 @@ export function IndicadoresIrrigacao({
           Acompanhamento Autorgas
         </button>
         <button type="button" className={`btn${aba === "equipamentos" ? " primary" : ""}`} onClick={() => navigateAba("equipamentos")}>Equipamentos</button>
+        <button type="button" className={`btn${aba === "balanco-hidrico" ? " primary" : ""}`} onClick={() => navigateAba("balanco-hidrico")}>Balanço Hídrico Agrícola</button>
       </div>
 
       {aba === "equipamentos" ? <ParametrosEquipamentosIrrigacao podeEditar={Boolean(authUser?.permissions.includes(PERMISSION_ADMIN))} /> : null}
       {aba !== "equipamentos" && opcoesErr ? <p className="lead error">{opcoesErr}</p> : null}
       {aba !== "equipamentos" && error ? <p className="lead error">{error}</p> : null}
-      {aba !== "acompanhamento-autorgas" && aba !== "equipamentos" ? <ConsultaProgressBar
+      {aba !== "acompanhamento-autorgas" && aba !== "equipamentos" && aba !== "balanco-hidrico" ? <ConsultaProgressBar
         active={loading}
         label={aba === "dashboard" ? "Consultando dashboard de irrigação…" : "Consultando controle de irrigação…"}
       /> : null}
+
+      {aba === "balanco-hidrico" && (safra?.code
+        ? <BalancoHidricoIrrigacao safra={safra.code} fazendas={opcoes.fazendas}/>
+        : <p>Selecione uma safra para consultar o balanço.</p>)}
 
       {aba === "acompanhamento-autorgas" ? (
         <iframe

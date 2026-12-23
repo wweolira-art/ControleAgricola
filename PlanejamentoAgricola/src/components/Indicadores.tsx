@@ -23,6 +23,7 @@ import { IndicadoresPneus } from "./indicadores/IndicadoresPneus";
 import { IndicadoresMateriais } from "./indicadores/IndicadoresMateriais";
 import { IndicadoresIrrigacao } from "./indicadores/IndicadoresIrrigacao";
 import { IndicadoresAnaliseBiometrica } from "./indicadores/IndicadoresAnaliseBiometrica";
+import { CicloProdutivo } from "./indicadores/CicloProdutivo";
 import { IndicadoresControleFerramentas } from "./indicadores/IndicadoresControleFerramentas";
 import { ControleMultas } from "./indicadores/ControleMultas";
 import { IndicadoresGestaoMateriais } from "./indicadores/IndicadoresGestaoMateriais";
@@ -106,6 +107,7 @@ function reportBody(
   }
   if (isNative && active === "combustivel") return <IndicadoresCombustivel />;
   if (isNative && active === "analise-biometrica") return <IndicadoresAnaliseBiometrica />;
+  if (isNative && active === "ciclo-produtivo") return <CicloProdutivo />;
   if (isNative && active === "analise-geral-fazendas") return <IndicadoresAnaliseGeralFazendas />;
   if (isNative && active === "rendimento-agricola") return <IndicadoresRendimentoAgricola />;
   if (isNative && active === "mapa-fazendas") return <IndicadoresMapaFazendas initialSubPath={initialSubPath} />;

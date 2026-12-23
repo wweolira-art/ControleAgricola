@@ -82,6 +82,7 @@ import { invalidateOrdsPageCache } from "./colheita/ords-common.js";
 import { loadEnvFile } from "./oracle.js";
 import { registerColheitaRoutes } from "./colheita-routes.js";
 import { registerIndicadoresRoutes } from "./indicadores-routes.js";
+import { registerCicloProdutivoRoutes } from "./ciclo-produtivo.js";
 import { registerCustoRoutes } from "./custo-routes.js";
 import { registerCostTalhaoRoutes } from "./custo-talhao.js";
 import { registerRecursosHumanosRoutes } from "./recursos-humanos.js";
@@ -1181,6 +1182,7 @@ app.patch("/api/external-sites/native-tabs", (req, res) => {
 
 registerColheitaRoutes(app);
 registerIndicadoresRoutes(app);
+registerCicloProdutivoRoutes(app);
 registerAutomotivoFerramentasRoutes(app);
 registerMultasRoutes(app);
 registerCustoRoutes(app);

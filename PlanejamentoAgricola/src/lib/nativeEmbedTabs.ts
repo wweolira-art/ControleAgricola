@@ -1,5 +1,6 @@
 export type IndicadoresReportId =
   | "irrigacao"
+  | "ciclo-produtivo"
   | "meteorologico"
   | "analise-biometrica"
   | "mapa-fazendas"
@@ -34,6 +35,7 @@ export const INDICADORES_GROUPS: {
       { id: "irrigacao", label: "Irrigação", native: true },
       { id: "meteorologico", label: "Relatório meteorológico" },
       { id: "analise-biometrica", label: "Análise biométrica", native: true },
+      { id: "ciclo-produtivo", label: "Ciclo Produtivo", native: true },
       { id: "mapa-fazendas", label: "Mapa fazendas", native: true },
       { id: "compactacao-solo", label: "Compactação do solo", native: true },
       { id: "analise-geral-fazendas", label: "Análise geral das fazendas", native: true },

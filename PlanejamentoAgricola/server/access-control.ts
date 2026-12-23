@@ -122,6 +122,10 @@ function resolveEditPermission(req: Request): string | string[] | null | undefin
 
   if (PUBLIC_MUTATION_PREFIXES.some((prefix) => path.startsWith(prefix))) return null;
   if (SAFRA_NAV_PREFIXES.some((prefix) => path.startsWith(prefix))) return null;
+  if (path.startsWith("/api/ciclo-produtivo/")) {
+    const group = db.prepare("SELECT id FROM external_site_groups WHERE native_key='indicadores' LIMIT 1").get() as {id:number} | undefined;
+    return group ? ["nativeTab:indicadores:ciclo-produtivo", siteGroupPermissionKey(group.id)] : "nativeTab:indicadores:ciclo-produtivo";
+  }
   // Configuração do quadro de manutenção: só administrador (ou usuário sem restrição).
   if (path === "/api/indicadores/manutencao-programada/config") return PERMISSION_ADMIN;
   if (path.startsWith("/api/analise-solo")) return "nativeTab:indicadores:analise-solo";

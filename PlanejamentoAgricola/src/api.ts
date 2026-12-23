@@ -4372,3 +4372,15 @@ export const api = {
   ferramentasConferir: (body: Record<string, unknown>) => send<{ id: number }>("/api/indicadores/controle-ferramentas/inspections", "POST", body),
   ferramentasBaixar: (body: Record<string, unknown>) => send<{ id: number }>("/api/indicadores/controle-ferramentas/writeoffs", "POST", body),
 };
+
+export const cicloProdutivoApi = {
+  operacoes: (q:string,safra:string) => get<Array<import("./lib/cicloProdutivo").OperacaoCiclo & {ultima:string|null}>>(
+    `/api/ciclo-produtivo/operacoes?${new URLSearchParams({q,safra})}`),
+  relatorio: (safra:string,ate?:string) => get<import("./lib/cicloProdutivo").RelatorioCiclo>(
+    `/api/ciclo-produtivo/relatorio?${new URLSearchParams({safra,...(ate?{ate}:{})})}`),
+  atividades: () => get<import("./lib/cicloProdutivo").AtividadeCiclo[]>("/api/ciclo-produtivo/atividades"),
+  salvarAtividade: (a:import("./lib/cicloProdutivo").AtividadeCiclo|Omit<import("./lib/cicloProdutivo").AtividadeCiclo,"id">) =>
+    send<{ok?:boolean;id?:number}>(`/api/ciclo-produtivo/atividades${"id" in a?`/${a.id}`:""}`,"id" in a?"PUT":"POST",a),
+  salvarCorte: (body:unknown) => send<{ok:boolean}>("/api/ciclo-produtivo/corte","PUT",body),
+  salvarConfirmacao: (body:unknown) => send<{ok:boolean}>("/api/ciclo-produtivo/confirmacao","PUT",body),
+};
