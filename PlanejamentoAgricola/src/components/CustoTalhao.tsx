@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { authStorage } from "../api";
-import { useApp } from "../store";
 
 type Local = { faz: number; zona: number | null; tal: number; nome: string | null; area: number | null };
 type Linha = { mes: string; faz: number; zona: number | null; tal: number; atividade: number | null;
@@ -13,13 +12,13 @@ const categories = ["Insumos","Mão de obra","Máquinas","Serviços de terceiros
 const color = (s: string) => { const i=categories.indexOf(s); return palette[(i>=0 ? i : [...s].reduce((n,c)=>n+c.charCodeAt(0),0)) % palette.length]; };
 const brl = (n: number) => n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const num = (n: number) => n.toLocaleString("pt-BR",{maximumFractionDigits:2});
-const month = (s: string) => s.slice(0,4)+"-"+s.slice(4,6);
 const compactMonth = (s: string) => s.replace("-","");
 const monthLabel = (s: string) => s.slice(4,6)+"/"+s.slice(2,4);
-function range(code: string) {
-  const yy=Number(code.match(/^(\d{2})\//)?.[1] ?? new Date().getFullYear()%100);
-  const y=yy>=90?1900+yy:2000+yy;
-  return {inicio:y+"09",fim:(y+1)+"08"};
+function periodoInicial() {
+  const hoje = new Date();
+  const ano = hoje.getFullYear();
+  const mes = hoje.getMonth() + 1;
+  return { inicio: `${mes >= 9 ? ano : ano - 1}-09`, fim: `${ano}-${String(mes).padStart(2, "0")}` };
 }
 async function request<T>(url: string, signal?: AbortSignal): Promise<T> {
   const token=authStorage.getToken();
@@ -183,19 +182,14 @@ function ActivityCostPanel({groups, activities, activity, onActivity, category, 
 }
 
 export function CustoTalhao() {
-  const {safra}=useApp();
-  const initial=range(safra?.code ?? "");
-  const [inicio,setInicio]=useState(month(initial.inicio)),[fim,setFim]=useState(month(initial.fim));
+  const initial=periodoInicial();
+  const [inicio,setInicio]=useState(initial.inicio),[fim,setFim]=useState(initial.fim);
   const [faz,setFaz]=useState(""),[zona,setZona]=useState(""),[tal,setTal]=useState(""),[atividade,setAtividade]=useState("");
   const [farms,setFarms]=useState<Fazenda[]>([]),[data,setData]=useState<Relatorio|null>(null);
   const [subprocessos,setSubprocessos]=useState<Subprocesso[]>([]),[selecionados,setSelecionados]=useState<string[]>([]);
   const [loading,setLoading]=useState(false),[error,setError]=useState(""),[category,setCategory]=useState("");
   const [audit,setAudit]=useState(false),[page,setPage]=useState(0),[sort,setSort]=useState<"total"|"ha">("total");
   const [loadedPeriod,setLoadedPeriod]=useState("");
-  useEffect(()=>{
-    const r=range(safra?.code ?? "");setInicio(month(r.inicio));setFim(month(r.fim));
-    setData(null);setCategory("");setError("");setZona("");setTal("");setAtividade("");
-  },[safra?.id,safra?.code]);
   useEffect(()=>{
     const ctrl=new AbortController();
     request<Fazenda[]>("/api/custo-talhao/locais",ctrl.signal).then(setFarms).catch(e=>{if(e.name!=="AbortError")setError(e.message);});
@@ -207,15 +201,12 @@ export function CustoTalhao() {
     controller.current?.abort();
     setLoading(false);setData(null);setError("");setCategory("");setAtividade("");setPage(0);
     return ()=>controller.current?.abort();
-  },[safra?.id,inicio,fim,faz,zona,tal,selecionados]);
+  },[inicio,fim,faz,zona,tal,selecionados]);
   async function consultar(){
-    if(!safra) return;
     if(!inicio || !fim || inicio>fim){setError("Informe um período válido.");return;}
-    const bounds=range(safra.code);
-    if(compactMonth(inicio)<bounds.inicio || compactMonth(fim)>bounds.fim){setError("Selecione meses dentro da safra.");return;}
     controller.current?.abort();
     const ctrl=new AbortController();controller.current=ctrl;setLoading(true);setError("");setCategory("");setAtividade("");setPage(0);
-    const q=new URLSearchParams({safraId:String(safra.id),inicio:compactMonth(inicio),fim:compactMonth(fim)});
+    const q=new URLSearchParams({inicio:compactMonth(inicio),fim:compactMonth(fim)});
     if(faz)q.set("faz",faz);if(zona)q.set("zona",zona);if(tal)q.set("tal",tal);if(selecionados.length)q.set("subprocessosSelecionados",selecionados.join(","));
     try{const result=await loadReport(q,ctrl.signal);
       if(!ctrl.signal.aborted){setData(result);setLoadedPeriod(inicio+" a "+fim);}
@@ -256,7 +247,6 @@ export function CustoTalhao() {
       <section className="ct-panel">
         <div className="ct-heading"><div><h2>Custo por Talhão</h2><p>Custos por atividade, origem e critério de distribuição. Consulta em segundo plano.</p></div></div>
         <div className="ct-filters">
-          <label>Safra<input value={safra?.label ?? safra?.code ?? ""} readOnly /></label>
           <label>Mês inicial<input type="month" value={inicio} onChange={e=>setInicio(e.target.value)} /></label>
           <label>Mês final<input type="month" value={fim} onChange={e=>setFim(e.target.value)} /></label>
           <label>Fazenda<select value={faz} onChange={e=>{setFaz(e.target.value);setZona("");setTal("");}}>
@@ -265,10 +255,10 @@ export function CustoTalhao() {
           <div className="ct-subprocess-filter"><span>Subprocessos</span><details><summary>{selecionados.length ? `${selecionados.length} selecionado(s)` : "Todos os subprocessos"}</summary><div className="ct-subprocess-menu"><div className="ct-subprocess-actions"><button type="button" onClick={()=>setSelecionados(subprocessos.map(s=>s.id))}>Selecionar todos</button><button type="button" onClick={()=>setSelecionados([])}>Limpar</button></div><div className="ct-subprocess-options">{subprocessos.map(s=><label key={s.id}><input type="checkbox" checked={selecionados.includes(s.id)} onChange={()=>setSelecionados(atual=>atual.includes(s.id)?atual.filter(id=>id!==s.id):[...atual,s.id])}/><span>{s.nome} ({s.id})</span></label>)}{!subprocessos.length && <span>Nenhum subprocesso disponível.</span>}</div></div></details></div>
           <label>Zona<input type="number" min="0" placeholder="Todas" value={zona} onChange={e=>setZona(e.target.value)} /></label>
           <label>Talhão<input type="number" min="0" placeholder="Todos" value={tal} onChange={e=>setTal(e.target.value)} /></label>
-          <button className="ct-primary" disabled={loading || !safra} onClick={()=>void consultar()}>{loading?"Consultando…":"Consultar"}</button>
+          <button className="ct-primary" disabled={loading} onClick={()=>void consultar()}>{loading?"Consultando…":"Consultar"}</button>
         </div>
         {error && <p role="alert" className="ct-error">{error}</p>}
-        {loading && <p role="status" className="ct-note">Consultando os custos no Oracle. Consultas de uma safra inteira podem levar alguns minutos.</p>}
+        {loading && <p role="status" className="ct-note">Consultando os custos no Oracle. Consultas de períodos longos podem levar alguns minutos.</p>}
       </section>
       {data && <>
         {Boolean(data.subprocessosSelecionados?.length) && <p className="ct-note">Subprocessos: {data.subprocessosSelecionados?.map(id=>subprocessos.find(s=>s.id===id)?.nome ?? id).join(", ")}. Os valores contábeis são rateados aos talhões pela área apontada, com todos os grupos de empenho disponíveis na matriz. Lançamentos sem rateio ou sem área apontada não são distribuídos.</p>}
@@ -325,7 +315,7 @@ export function CustoTalhao() {
         </section>
         <p className="ct-note">Rateio de máquinas por horas e histórico do equipamento. Apontamentos de RH vinculados ao subprocesso de máquinas são excluídos para reduzir dupla contagem. Despesas contábeis e indiretas são estimadas por área apontada no mês e objeto de custo. A conciliação pode exigir revisão de sobreposições. Serviços sem zona só recebem atribuição quando o cadastro identifica uma única zona.</p>
       </>}
-      {!data && !loading && <section className="ct-panel"><p>Selecione os filtros e consulte os custos da safra.</p></section>}
+      {!data && !loading && <section className="ct-panel"><p>Selecione os filtros e consulte os custos do período.</p></section>}
     </div>
     {data && <div className="ct-print"><h1>Custo por Talhão</h1>
       <p>{loadedPeriod} · {faz ? farmName(Number(faz)) : "Todas as fazendas"}{zona ? " · Zona "+zona : ""}{tal ? " · Talhão "+tal : ""}{data.subprocessosSelecionados?.length ? " · "+data.subprocessosSelecionados.map(id=>subprocessos.find(s=>s.id===id)?.nome ?? id).join(", ") : ""}</p>

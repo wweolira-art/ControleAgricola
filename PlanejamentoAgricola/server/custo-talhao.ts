@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { withOracle } from "./oracle.js";
-import { anomesRangeForSafra } from "./externo-orcamento.js";
 
 const matrix = readFileSync(fileURLToPath(new URL("./custo/sql/rateioMatrizLinhas.sql", import.meta.url)), "utf8")
   .split("-- O lançamento")[0].replace(/^--.*$/gm, "").trim().replace(/,$/, "");
@@ -22,20 +21,16 @@ function integer(value: unknown): number | null {
 }
 
 export function parseCostTalhaoPeriod(query: Request["query"]) {
-  const safraId = integer(query.safraId);
-  if (!safraId) throw new Error("Selecione uma safra.");
-  const range = anomesRangeForSafra(safraId);
-  const inicio = String(query.inicio || range.anomesInicio);
-  const fim = String(query.fim || range.anomesFim);
-  if (!/^\d{4}(0[1-9]|1[0-2])$/.test(inicio) || !/^\d{4}(0[1-9]|1[0-2])$/.test(fim) ||
-      inicio > fim || inicio < range.anomesInicio || fim > range.anomesFim) {
-    throw new Error("Informe meses válidos dentro da safra selecionada.");
+  const inicio = String(query.inicio ?? "");
+  const fim = String(query.fim ?? "");
+  if (!/^\d{4}(0[1-9]|1[0-2])$/.test(inicio) || !/^\d{4}(0[1-9]|1[0-2])$/.test(fim) || inicio > fim) {
+    throw new Error("Informe um período de meses válido.");
   }
   const rawSubprocessos = String(query.subprocessosSelecionados ?? query.subprocessoSelecionado ?? "");
   const partes = rawSubprocessos ? rawSubprocessos.split(",") : [];
   if (partes.length > 500 || partes.some(id => !/^\d+\.\d+\.\d+$/.test(id) || id.split(".").some(n => !Number.isSafeInteger(Number(n))))) throw new Error("Subprocesso inválido.");
   const subprocessosSelecionados = [...new Set(partes.map(id => id.split(".").map(Number).join(".")))].sort();
-  return { inicio, fim, faz: integer(query.faz), zona: integer(query.zona), tal: integer(query.tal), safraId, subprocessosSelecionados };
+  return { inicio, fim, faz: integer(query.faz), zona: integer(query.zona), tal: integer(query.tal), subprocessosSelecionados };
 
 }
 
