@@ -6,6 +6,7 @@ import { ciclosCana } from "./indicadores/ciclo-cana.js";
 import { carregarDescricoesFazendas } from "./indicadores/analise-biometrica.js";
 import { resolveOracleCodSafra } from "./colheita/oracle-safra.js";
 import { safraStartYear } from "./safras.js";
+import { ultimosCortesEntrada } from "./colheita/cortes-entrada-maquina.js";
 import { avaliarAtividade, correspondeAtividade, diasCiclo, modelosCiclo, modeloConfigurado, modeloDaOperacao, type AtividadeCiclo, type RegistroCiclo, type ConfirmacaoCiclo, type RelatorioCiclo, type OperacaoCiclo } from "../src/lib/cicloProdutivo.js";
 
 db.exec(
@@ -95,14 +96,20 @@ async function relatorio(safra:string,ate?:string):Promise<RelatorioCiclo> {
    )).rows??[]);
    for(const f of farms as Array<Record<string,unknown>>) if(f.DESCRICAO) names.set(Number(f.COD_FAZENDA),String(f.DESCRICAO));
  }
+ const entradas=db.prepare("SELECT data_iso,dados_json FROM entrada_cana_maquina_local WHERE data_iso IS NOT NULL AND data_iso<=?").all(referencia) as Array<{data_iso:string;dados_json:string}>;
+ const registrosEntrada=entradas.flatMap(r=>{try {const item=JSON.parse(r.dados_json);return [{fazenda:item.fazenda,talhao:item.talhao,data:r.data_iso}];} catch {return [];}});
+ const vinculos=db.prepare("SELECT descricao_usina,cod_sistema FROM fazenda_usina_local WHERE cod_sistema IS NOT NULL").all() as Array<{descricao_usina:string;cod_sistema:number}>;
+ const cortesEntrada=ultimosCortesEntrada(registrosEntrada,[...names].map(([codigo,nome])=>({codigo,nome})),vinculos.map(v=>({descricaoUsina:v.descricao_usina,codSistema:v.cod_sistema})),referencia);
  const plots=raw.map(r=>{
-   const fazenda=Number(r.FAZENDA),talhao=Number(r.TALHAO),area=Number(r.AREA);
-   const corte=cutMap.get(`${fazenda}:${talhao}`)??null;
+   const fazenda=Number(r.FAZENDA),talhao=Number(r.TALHAO),area=Number(r.AREA), key=`${fazenda}:${talhao}`;
+   const manual=cutMap.get(key), automatico=cortesEntrada.get(key), corte=manual??automatico??null;
+   if (corte) cutMap.set(key,corte);
    return {fazenda,nome:names.get(fazenda)??String(fazenda),talhao,area:area>0?area:null,corte,
+    corteOrigem:manual?"manual" as const:automatico?"entrada-maquina" as const:null,
     cortes:cortes.filter(c=>c.fazenda===fazenda && c.talhao===talhao).map(c=>c.corte).sort().reverse(),
     dac:corte && corte<=referencia?diasCiclo(corte,referencia):null};
  }).filter(p=>positiveInt(p.fazenda)&&positiveInt(p.talhao));
- const minCut=cortes.map(c=>c.corte).filter(c=>c<=referencia).sort()[0];
+ const minCut=plots.map(p=>p.corte).filter((c):c is string=>Boolean(c)).sort()[0];
  const inicioSafra=`${year}-09-01`;
  const inicioConsulta=minCut && minCut>inicioSafra?minCut:inicioSafra;
  const records:RegistroCiclo[]=[];
@@ -289,7 +296,13 @@ export function registerCicloProdutivoRoutes(app:Express) {
    if(!safraValid(safra)||!positiveInt(fazenda)||!positiveInt(talhao)||!positiveInt(atividade)||!dateValid(corte))
      return res.status(400).json({error:"Identificação inválida."});
    const exists=db.prepare("SELECT 1 FROM ciclo_produtivo_cortes WHERE safra=? AND fazenda=? AND talhao=? AND corte=?").get(safra,fazenda,talhao,corte);
-   if(!exists) return res.status(400).json({error:"Cadastre primeiro a data do corte."});
+   if(!exists) {
+     try {
+       const atual=await relatorio(safra);
+       const plot=atual.talhoes.find(p=>p.fazenda===Number(fazenda)&&p.talhao===Number(talhao));
+       if (!plot || plot.corteOrigem!=="entrada-maquina" || plot.corte!==corte) return res.status(400).json({error:"A data de corte não está cadastrada ou mudou na entrada de cana. Atualize o relatório."});
+     } catch(e) { fail(res,e); return; }
+   }
    if(remover===true) {
      db.prepare("DELETE FROM ciclo_produtivo_confirmacoes WHERE safra=? AND fazenda=? AND talhao=? AND corte=? AND atividade=?").run(safra,fazenda,talhao,corte,atividade);
      return res.json({ok:true});

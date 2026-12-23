@@ -95,7 +95,7 @@ function Detail({plot,activity,safra,editable,close,refresh}:{plot:TalhaoCiclo;a
   }catch(e){setError(String((e as Error).message));}finally{setBusy(false);}
  };
  const items:[string,string][]=[
-  ["Último corte",date(plot.corte)],["Idade da cana",plot.dac==null?"—":fmt(plot.dac,0)+" dias"],
+  ["Último corte",date(plot.corte)],["Origem do corte",plot.corteOrigem==="entrada-maquina"?"Última entrada de cana máquina":plot.corteOrigem==="manual"?"Cadastro manual":"Não informado"],["Idade da cana",plot.dac==null?"—":fmt(plot.dac,0)+" dias"],
   ["Janela prevista",activity.dacInicio+"–"+activity.dacLimite+" DAC"],["Início previsto",date(v.inicioPrevisto)],
   ["Data limite",date(v.limite)],["Início efetivo",date(v.inicio)],["Conclusão",date(v.conclusao)],
   ["Última aplicação apontada",date(cell.ultimaAplicacao)],
@@ -130,20 +130,21 @@ function Detail({plot,activity,safra,editable,close,refresh}:{plot:TalhaoCiclo;a
 
 
 function CutEditor({plot,safra,close,refresh}:{plot:TalhaoCiclo;safra:string;close:()=>void;refresh:()=>void}) {
- const [value,setValue]=useState("");const [original,setOriginal]=useState("");
+ const [value,setValue]=useState(plot.corte??"");const [original,setOriginal]=useState(plot.corte??"");
  const [error,setError]=useState("");const [busy,setBusy]=useState(false);
  const save=async()=>{setBusy(true);try{
   await api.salvarCorte({safra,fazenda:plot.fazenda,talhao:plot.talhao,corte:value,anterior:original||null});refresh();close();
  }catch(e){setError(String((e as Error).message));}finally{setBusy(false);}};
- return <Modal title="Cortes locais do talhão" close={close}>
+ return <Modal title="Alterar data de corte" close={close}>
   <p>{plot.nome} ({plot.fazenda}) · Talhão {plot.talhao}</p>
-  <p className="cp-muted">Cadastre um novo corte ou selecione uma data existente para corrigir. Os demais cortes permanecem no histórico desta safra.</p>
+  <p className="cp-muted">Altere a data exibida e salve. A correção fica registrada localmente e terá prioridade sobre a data obtida da entrada de cana. Você também pode cadastrar outro corte ou corrigir um registro anterior.</p>
   <form className="cp-form" onSubmit={e=>{e.preventDefault();void save();}}>
    <label>Registro<select value={original} onChange={e=>{setOriginal(e.target.value);setValue(e.target.value);}}>
+    {plot.corte && !plot.cortes.includes(plot.corte) && <option value={plot.corte}>{date(plot.corte)} · Entrada de cana máquina</option>}
     <option value="">Novo corte</option>{plot.cortes.map(c=><option key={c} value={c}>{date(c)}</option>)}
    </select></label>
    <label>Data do corte<input type="date" required value={value} onChange={e=>setValue(e.target.value)}/></label>
-   <button type="submit" disabled={busy}>Salvar corte local</button>
+   <button type="submit" disabled={busy}>Salvar alteração localmente</button>
   </form>{error&&<p className="cp-error">{error}</p>}
  </Modal>;
 }
@@ -205,7 +206,7 @@ export function CicloProdutivo() {
   {data&&<>
    <div className="cp-cards">{cards.map(([k,v])=><div key={k}><small>{k}</small><strong>{v}</strong></div>)}</div>
    <div className="cp-panel"><h3>Acompanhamento de Tratos Culturais</h3>
-    <p className="cp-muted">Referência {date(data.referencia)} · Cortes cadastrados localmente</p>
+    <p className="cp-muted">Referência {date(data.referencia)} · Última entrada de cana por talhão; cortes manuais têm prioridade</p>
     {modelos.length>0&&<p className="cp-muted">As colunas ainda sem configuração mostram a última aplicação identificada na safra. Configure operações e prazos para calcular o status.</p>}
     <div className="cp-table-wrap"><table className="cp-table">
      <thead><tr><th className="cp-sticky cp-farm-code">Código da fazenda</th><th className="cp-sticky cp-farm">Descrição da fazenda</th><th className="cp-sticky cp-plot">Talhão</th>
@@ -216,7 +217,7 @@ export function CicloProdutivo() {
       <td className="cp-sticky cp-farm-code">{p.fazenda}</td>
       <td className="cp-sticky cp-farm" title={p.nome}>{p.nome}</td>
       <td className="cp-sticky cp-plot">{p.talhao}</td><td>{fmt(p.area)}</td>
-      <td>{edit?<button className="cp-date" onClick={()=>setCutPlot(p)} title="Gerenciar cortes locais">{p.corte?date(p.corte):"+ Cadastrar"}</button>:date(p.corte)}</td>
+      <td>{edit?<button className="cp-date" onClick={()=>setCutPlot(p)} title={p.corteOrigem==="entrada-maquina"?"Última entrada de cana máquina; gerenciar cortes manuais":"Gerenciar cortes locais"}>{p.corte?date(p.corte):"+ Cadastrar"}</button>:date(p.corte)}</td>
       <td>{fmt(p.dac,0)}</td>
       {activities.map(a=>{const cell=p.celulas.find(c=>c.atividadeId===a.id);if(!cell)return <td key={a.id}>—</td>;
        const st=cell.avaliacao.status;return <td key={a.id}><button className="cp-cell" title={labels[st]+" · Última aplicação: "+date(cell.ultimaAplicacao)} aria-label={a.descricao+" — "+labels[st]+" — Última aplicação "+date(cell.ultimaAplicacao)} onClick={()=>setDetail({plot:p,activity:a})}><StatusIcon status={st}/></button>

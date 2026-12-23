@@ -84,6 +84,7 @@ export type CelulaCiclo = {
 export type TalhaoCiclo = {
   fazenda:number;nome:string;talhao:number;area:number|null;corte:string|null;dac:number|null;celulas:CelulaCiclo[];
   cortes:string[];
+  corteOrigem?:"manual"|"entrada-maquina"|null;
   ultimasModelos?:Record<string,string>;
 };
 export type RelatorioCiclo = {safra:string;referencia:string;atividades:AtividadeCiclo[];talhoes:TalhaoCiclo[]};
