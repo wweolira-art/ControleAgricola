@@ -30,7 +30,7 @@ export function parseCostTalhaoPeriod(query: Request["query"]) {
   const partes = rawSubprocessos ? rawSubprocessos.split(",") : [];
   if (partes.length > 500 || partes.some(id => !/^\d+\.\d+\.\d+$/.test(id) || id.split(".").some(n => !Number.isSafeInteger(Number(n))))) throw new Error("Subprocesso inválido.");
   const subprocessosSelecionados = [...new Set(partes.map(id => id.split(".").map(Number).join(".")))].sort();
-  return { inicio, fim, faz: integer(query.faz), zona: integer(query.zona), tal: integer(query.tal), subprocessosSelecionados };
+  return { inicio, fim, faz: integer(query.faz), zona: integer(query.zona), tal: integer(query.tal), empenho: integer(query.empenho), subprocessosSelecionados };
 
 }
 
@@ -206,13 +206,16 @@ async function loadCostReport(f: CostFilters) {
           selecaoBinds[`sub${index}`] = subprocesso;
           return `(orig.negocio=:neg${index} AND orig.processo=:proc${index} AND orig.subprocesso=:sub${index})`;
         });
-        const sql = selecionados.length ? subprocessReportSql.replace("/*SELECAO_SUBPROCESSOS*/", `(${condicoes.join(" OR ")})`) : reportSql;
-        const sqlBinds = { ...binds, ...selecaoBinds };
+        const detalhado = selecionados.length > 0 || f.empenho != null;
+        const condicao = condicoes.length ? `(${condicoes.join(" OR ")})` : "1=1";
+        const condicaoEmpenho = f.empenho != null ? " AND r.cod_empenho=:empenhoFiltro" : "";
+        const sql = detalhado ? subprocessReportSql.replace("/*SELECAO_SUBPROCESSOS*/", condicao + condicaoEmpenho) : reportSql;
+        const sqlBinds = { ...binds, ...selecaoBinds, ...(f.empenho != null ? { empenhoFiltro: f.empenho } : {}) };
         const rows = (await c.execute<CostRow>(sql, sqlBinds, { maxRows: 30001 })).rows ?? [];
         if (rows.length > 30000) return { tooMany: true as const };
         // O item de custo de fazenda já identifica a fazenda no lançamento.
         // Esses valores são apresentados separadamente dos rateios por talhão.
-        const gruposDiretos = selecionados.length && f.zona == null && f.tal == null
+        const gruposDiretos = detalhado && f.zona == null && f.tal == null
           ? (await c.execute<{ COD_GRUPO: number | null; DESCRICAO: string | null; VALOR: number | null }>(`
               SELECT e.cod_grupoempenho cod_grupo, g.descricao, SUM(l.valor) valor
               FROM custo.lancamento_custo l
@@ -222,13 +225,14 @@ async function loadCostReport(f: CostFilters) {
               JOIN custo.item_custo ic ON ic.cod_item_custo=l.cod_item_custo AND ic.cod_grupo_item_custo=2
               WHERE l.tipo='R' AND e.cod_tipoempenho IN (1,2)
                 AND l.anomes BETWEEN :inicioGrupo AND :fimGrupo
-                AND (${condicoes.join(" OR ")})
+                AND ${condicao}
+                ${f.empenho != null ? "AND l.cod_empenho=:empenhoFiltro" : ""}
                 AND EXISTS (SELECT 1 FROM agricola.fazenda fazenda
                   WHERE ic.cod_origem=TO_CHAR(fazenda.cod_fazenda)
                     AND (:fazGrupo IS NULL OR fazenda.cod_fazenda=:fazGrupo))
               GROUP BY e.cod_grupoempenho,g.descricao
               ORDER BY e.cod_grupoempenho`,
-              { inicioGrupo: f.inicio, fimGrupo: f.fim, fazGrupo: f.faz, ...selecaoBinds })).rows ?? []
+              { inicioGrupo: f.inicio, fimGrupo: f.fim, fazGrupo: f.faz, ...selecaoBinds, ...(f.empenho != null ? { empenhoFiltro: f.empenho } : {}) })).rows ?? []
           : null;
         const locations: any[] = [];
         const farms = [...new Set(rows.map(r => r.FAZ))];
@@ -269,7 +273,7 @@ async function loadCostReport(f: CostFilters) {
         locais: result.locations.map((r: any) => ({ faz: r.COD_FAZENDA, zona: r.ZONA, tal: r.COD_TALHAO,
           nome: r.DESCRICAO_TALHAO, area: r.AREAPRODUCAO ?? r.AREAPLANTADA })),
         gruposDiretos: result.gruposDiretos?.map(r => ({ codigo: r.COD_GRUPO, descricao: r.DESCRICAO, valor: r.VALOR })) ?? null,
-        inicio: f.inicio, fim: f.fim, subprocessosSelecionados: f.subprocessosSelecionados,
+        inicio: f.inicio, fim: f.fim, subprocessosSelecionados: f.subprocessosSelecionados, empenho: f.empenho, detalhado: f.subprocessosSelecionados.length > 0 || f.empenho != null,
       };
 }
 
@@ -319,6 +323,14 @@ export function registerCostTalhaoRoutes(app: Express) {
         GROUP BY negocio, processo, subprocesso ORDER BY processo, subprocesso`)).rows ?? []);
       res.json(rows.map((r: any) => ({ id: `${r.NEGOCIO}.${r.PROCESSO}.${r.SUBPROCESSO}`,
         nome: r.PROCESSO === 4 ? `Irrigação · ${r.DESCRICAO || `subprocesso ${r.SUBPROCESSO}`}` : (r.DESCRICAO || `Processo ${r.PROCESSO} · subprocesso ${r.SUBPROCESSO}`) })));
+    } catch (e) { res.status(503).json({ error: e instanceof Error ? e.message : String(e) }); }
+  });
+  app.get("/api/custo-talhao/empenhos", async (_req, res) => {
+    try {
+      const rows = await withOracle(async c => (await c.execute(
+        "SELECT cod_empenho,descricao FROM custo.empenho WHERE cod_tipoempenho IN (1,2) ORDER BY descricao,cod_empenho", {}, { maxRows: 20000 }
+      )).rows ?? []);
+      res.json(rows.map((r: any) => ({ codigo: r.COD_EMPENHO, nome: r.DESCRICAO })));
     } catch (e) { res.status(503).json({ error: e instanceof Error ? e.message : String(e) }); }
   });
   // A consulta Oracle pode durar mais que o limite de um proxy. A resposta

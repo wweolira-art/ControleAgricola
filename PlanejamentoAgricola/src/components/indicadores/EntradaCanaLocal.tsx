@@ -7,7 +7,7 @@ const fmt = (value: number | null) => value == null ? "—" : value.toLocaleStri
 const dataBr = (iso: string) => iso.split("-").reverse().join("/");
 
 /** Visão local não atribui uma categoria de equipamento sem o cadastro Oracle. */
-export function EntradaCanaLocal({ rows, caminhoes, inicio, fim }: { rows: ColheitaMaquinaRow[]; caminhoes: ColheitaCaminhaoRow[] | null | "erro"; inicio: string; fim: string }) {
+export function EntradaCanaLocal({ rows, caminhoes, inicio, fim, situacaoTags }: { rows: ColheitaMaquinaRow[]; caminhoes: ColheitaCaminhaoRow[] | null | "erro"; inicio: string; fim: string; situacaoTags: "consultando" | "atualizadas" | "indisponiveis" }) {
   const [maquina, setMaquina] = useState("");
   const resumo = useMemo(() => {
     const maquinas = new Map<string, { maquina: string; equipamento: string; registros: number; peso: number }>();
@@ -49,7 +49,7 @@ export function EntradaCanaLocal({ rows, caminhoes, inicio, fim }: { rows: Colhe
   const indisponivel = <p className="lead">Informação indisponível sem a consulta ao Oracle.</p>;
   return <section className="entrada-cana-board" aria-label="Entrada de cana máquina com dados locais">
     <header className="entrada-cana-head"><h2>ENTRADA DE CANA MÁQUINA</h2><strong>Período {dataBr(inicio)} a {dataBr(fim)}</strong></header>
-    <p className="lead">Dados locais. Os totais incluem as máquinas registradas; a classificação dos equipamentos e indicadores do Oracle estão indisponíveis.</p>
+    <p className="lead">Dados locais. {situacaoTags === "consultando" ? "Consultando vínculos das tags no Oracle…" : situacaoTags === "indisponiveis" ? "Não foi possível atualizar os vínculos das tags no Oracle; são exibidos os códigos disponíveis localmente." : "Os equipamentos são identificados pela tag vigente na data do registro; tags sem vínculo permanecem sem equipamento."} Os indicadores complementares dependem do Oracle.</p>
     <CopyableKpis className="entrada-cana-kpis" title="Indicadores">
       <article><span>Ton. prevista</span><strong>—</strong></article>
       <article><span>Toneladas registradas</span><strong>{fmt(resumo.total)}</strong></article>
@@ -59,7 +59,7 @@ export function EntradaCanaLocal({ rows, caminhoes, inicio, fim }: { rows: Colhe
     </CopyableKpis>
     <div className="entrada-cana-grid">
       <CopyableVisual className="entrada-cana-panel" title="MÁQUINAS REGISTRADAS" controls={<select value={maquina} onChange={e => setMaquina(e.target.value)} aria-label="Filtrar máquina"><option value="">todos</option>{[...new Set(resumo.maquinas.map(row => row.maquina))].map(tag => <option key={tag} value={tag}>{tag}</option>)}</select>}>
-        <div className="table-wrap">{linhas.length ? <table className="data indicadores-producao-table"><thead><tr><th>Máquina</th><th>Equipamento local</th><th>Toneladas registradas</th><th>Registros</th></tr></thead>
+        <div className="table-wrap">{linhas.length ? <table className="data indicadores-producao-table"><thead><tr><th>Tag da máquina</th><th>Equipamento</th><th>Toneladas registradas</th><th>Registros</th></tr></thead>
           <tbody>{linhas.map(row => <tr key={JSON.stringify([row.maquina, row.equipamento])}><td>{row.maquina}</td><td>{row.equipamento}</td><td>{fmt(row.peso)}</td><td>{row.registros}</td></tr>)}</tbody></table>
           : <p className="lead">Nenhum registro local encontrado neste período.</p>}</div>
       </CopyableVisual>

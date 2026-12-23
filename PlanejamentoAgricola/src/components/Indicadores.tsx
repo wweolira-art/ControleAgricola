@@ -13,7 +13,6 @@ import { IndicadoresColheitaProducao } from "./indicadores/IndicadoresColheitaPr
 import { IndicadoresCombustivel } from "./indicadores/IndicadoresCombustivel";
 import { IndicadoresMapaFazendas } from "./indicadores/IndicadoresMapaFazendas";
 import { IndicadoresCompactacaoSolo } from "./indicadores/IndicadoresCompactacaoSolo";
-import { IndicadoresAnaliseGeralFazendas } from "./indicadores/IndicadoresAnaliseGeralFazendas";
 import { IndicadoresRendimentoAgricola } from "./indicadores/IndicadoresRendimentoAgricola";
 import { IndicadoresManutencaoProgramada } from "./indicadores/IndicadoresManutencaoProgramada";
 import { IndicadoresGestaoManutencao } from "./indicadores/IndicadoresGestaoManutencao";
@@ -108,7 +107,6 @@ function reportBody(
   if (isNative && active === "combustivel") return <IndicadoresCombustivel />;
   if (isNative && active === "analise-biometrica") return <IndicadoresAnaliseBiometrica />;
   if (isNative && active === "ciclo-produtivo") return <CicloProdutivo />;
-  if (isNative && active === "analise-geral-fazendas") return <IndicadoresAnaliseGeralFazendas />;
   if (isNative && active === "rendimento-agricola") return <IndicadoresRendimentoAgricola />;
   if (isNative && active === "mapa-fazendas") return <IndicadoresMapaFazendas initialSubPath={initialSubPath} />;
   if (isNative && active === "compactacao-solo") return <IndicadoresCompactacaoSolo onOpenMap={canOpenFarmMap && onNavigate ? (filters) => onNavigate({ tabKey: "mapa-fazendas", section, subPath: ["compactacao-solo", filters.inicio, filters.fim, filters.fazenda || "todas"] }) : undefined} />;

@@ -4,8 +4,9 @@ import { authStorage } from "../api";
 type Local = { faz: number; zona: number | null; tal: number; nome: string | null; area: number | null };
 type Linha = { mes: string; faz: number; zona: number | null; tal: number; atividade: number | null;
   atividadeNome: string | null; categoria: string; item: string | null; itemNome: string | null; origem: string; valor: number | null };
-type Relatorio = { rows: Linha[]; locais: Local[]; inicio: string; fim: string; subprocessosSelecionados?: string[]; gruposDiretos?: Array<{codigo:number|null; descricao:string|null; valor:number|null}> | null };
+type Relatorio = { rows: Linha[]; locais: Local[]; inicio: string; fim: string; subprocessosSelecionados?: string[]; empenho?: number|null; detalhado?: boolean; gruposDiretos?: Array<{codigo:number|null; descricao:string|null; valor:number|null}> | null };
 type Subprocesso = { id: string; nome: string };
+type Empenho = { codigo: number; nome: string | null };
 type Fazenda = { faz: number; nome: string };
 const palette = ["#167758","#287bb5","#e29a32","#7356ad","#0f8795","#ad6544","#64748b","#b24c76","#819342"];
 const categories = ["Insumos","Mão de obra","Máquinas","Serviços de terceiros","Oficina","Transporte","Administrativo e apoio","Arrendamento","Outros indiretos"];
@@ -187,6 +188,7 @@ export function CustoTalhao() {
   const [faz,setFaz]=useState(""),[zona,setZona]=useState(""),[tal,setTal]=useState(""),[atividade,setAtividade]=useState("");
   const [farms,setFarms]=useState<Fazenda[]>([]),[data,setData]=useState<Relatorio|null>(null);
   const [subprocessos,setSubprocessos]=useState<Subprocesso[]>([]),[selecionados,setSelecionados]=useState<string[]>([]);
+  const [empenhos,setEmpenhos]=useState<Empenho[]>([]),[empenho,setEmpenho]=useState("");
   const [loading,setLoading]=useState(false),[error,setError]=useState(""),[category,setCategory]=useState("");
   const [audit,setAudit]=useState(false),[page,setPage]=useState(0),[sort,setSort]=useState<"total"|"ha">("total");
   const [loadedPeriod,setLoadedPeriod]=useState("");
@@ -194,6 +196,7 @@ export function CustoTalhao() {
     const ctrl=new AbortController();
     request<Fazenda[]>("/api/custo-talhao/locais",ctrl.signal).then(setFarms).catch(e=>{if(e.name!=="AbortError")setError(e.message);});
     request<Subprocesso[]>("/api/custo-talhao/subprocessos",ctrl.signal).then(setSubprocessos).catch(e=>{if(e.name!=="AbortError")setError("Não foi possível carregar os subprocessos: "+e.message);});
+    request<Empenho[]>("/api/custo-talhao/empenhos",ctrl.signal).then(setEmpenhos).catch(e=>{if(e.name!=="AbortError")setError("Não foi possível carregar os empenhos: "+e.message);});
     return ()=>ctrl.abort();
   },[]);
   const controller=useRef<AbortController|null>(null);
@@ -201,13 +204,13 @@ export function CustoTalhao() {
     controller.current?.abort();
     setLoading(false);setData(null);setError("");setCategory("");setAtividade("");setPage(0);
     return ()=>controller.current?.abort();
-  },[inicio,fim,faz,zona,tal,selecionados]);
+  },[inicio,fim,faz,zona,tal,selecionados,empenho]);
   async function consultar(){
     if(!inicio || !fim || inicio>fim){setError("Informe um período válido.");return;}
     controller.current?.abort();
     const ctrl=new AbortController();controller.current=ctrl;setLoading(true);setError("");setCategory("");setAtividade("");setPage(0);
     const q=new URLSearchParams({inicio:compactMonth(inicio),fim:compactMonth(fim)});
-    if(faz)q.set("faz",faz);if(zona)q.set("zona",zona);if(tal)q.set("tal",tal);if(selecionados.length)q.set("subprocessosSelecionados",selecionados.join(","));
+    if(faz)q.set("faz",faz);if(zona)q.set("zona",zona);if(tal)q.set("tal",tal);if(selecionados.length)q.set("subprocessosSelecionados",selecionados.join(","));if(empenho)q.set("empenho",empenho);
     try{const result=await loadReport(q,ctrl.signal);
       if(!ctrl.signal.aborted){setData(result);setLoadedPeriod(inicio+" a "+fim);}
     }catch(e){if(!ctrl.signal.aborted){setError(e instanceof Error?e.message:String(e));setData(null);}}
@@ -253,6 +256,7 @@ export function CustoTalhao() {
             <option value="">Todas as fazendas</option>{farms.map(f=><option key={f.faz} value={f.faz}>{f.nome} ({f.faz})</option>)}
           </select></label>
           <div className="ct-subprocess-filter"><span>Subprocessos</span><details><summary>{selecionados.length ? `${selecionados.length} selecionado(s)` : "Todos os subprocessos"}</summary><div className="ct-subprocess-menu"><div className="ct-subprocess-actions"><button type="button" onClick={()=>setSelecionados(subprocessos.map(s=>s.id))}>Selecionar todos</button><button type="button" onClick={()=>setSelecionados([])}>Limpar</button></div><div className="ct-subprocess-options">{subprocessos.map(s=><label key={s.id}><input type="checkbox" checked={selecionados.includes(s.id)} onChange={()=>setSelecionados(atual=>atual.includes(s.id)?atual.filter(id=>id!==s.id):[...atual,s.id])}/><span>{s.nome} ({s.id})</span></label>)}{!subprocessos.length && <span>Nenhum subprocesso disponível.</span>}</div></div></details></div>
+          <label>Empenho<select value={empenho} onChange={e=>setEmpenho(e.target.value)}><option value="">Todos os empenhos</option>{empenhos.map(e=><option key={e.codigo} value={String(e.codigo)}>{e.codigo} — {e.nome ?? "Sem descrição"}</option>)}</select></label>
           <label>Zona<input type="number" min="0" placeholder="Todas" value={zona} onChange={e=>setZona(e.target.value)} /></label>
           <label>Talhão<input type="number" min="0" placeholder="Todos" value={tal} onChange={e=>setTal(e.target.value)} /></label>
           <button className="ct-primary" disabled={loading} onClick={()=>void consultar()}>{loading?"Consultando…":"Consultar"}</button>
@@ -261,18 +265,18 @@ export function CustoTalhao() {
         {loading && <p role="status" className="ct-note">Consultando os custos no Oracle. Consultas de períodos longos podem levar alguns minutos.</p>}
       </section>
       {data && <>
-        {Boolean(data.subprocessosSelecionados?.length) && <p className="ct-note">Subprocessos: {data.subprocessosSelecionados?.map(id=>subprocessos.find(s=>s.id===id)?.nome ?? id).join(", ")}. Os valores contábeis são rateados aos talhões pela área apontada, com todos os grupos de empenho disponíveis na matriz. Lançamentos sem rateio ou sem área apontada não são distribuídos.</p>}
+        {data.detalhado && <p className="ct-note">{data.subprocessosSelecionados?.length ? `Subprocessos: ${data.subprocessosSelecionados.map(id=>subprocessos.find(s=>s.id===id)?.nome ?? id).join(", ")}. ` : ""}{data.empenho != null ? `Empenho: ${data.empenho} — ${empenhos.find(e=>e.codigo===data.empenho)?.nome ?? ""}. ` : ""}Os valores contábeis são rateados aos talhões pela área apontada, com todos os grupos de empenho disponíveis na matriz. Lançamentos sem rateio ou sem área apontada não são distribuídos.</p>}
         <div className="ct-toolbar"><span>Consulta de {loadedPeriod}</span><div>
           <button onClick={exportExcel}>Exportar Excel</button><button onClick={()=>window.print()}>Imprimir / PDF</button>
         </div></div>
         <div className="ct-cards">
-          {[[data.subprocessosSelecionados?.length ? "Custo rateado aos talhões" : "Custo total",brl(total)],
-            [data.subprocessosSelecionados?.length ? "Custo direto da fazenda" : "Custos diretos", data.subprocessosSelecionados?.length ? (data.gruposDiretos == null ? "Indisponível" : brl(data.gruposDiretos.reduce((s,g)=>s+(g.valor ?? 0),0))) : brl(sum(rows.filter(r=>r.origem.startsWith("Direto"))))],
+          {[[data.detalhado ? "Custo rateado aos talhões" : "Custo total",brl(total)],
+            [data.detalhado ? "Custo direto da fazenda" : "Custos diretos", data.detalhado ? (data.gruposDiretos == null ? "Indisponível" : brl(data.gruposDiretos.reduce((s,g)=>s+(g.valor ?? 0),0))) : brl(sum(rows.filter(r=>r.origem.startsWith("Direto"))))],
             ["Rateados e estimados",brl(sum(rows.filter(r=>!r.origem.startsWith("Direto"))))],
             ["Custo por hectare",area?brl(total/area):"Indisponível"]].map(([label,value])=>
             <div className="ct-card" key={label}><span>{label}</span><strong>{value}</strong></div>)}
         </div>
-        {data.subprocessosSelecionados?.length && data.gruposDiretos != null ? <section className="ct-panel">
+        {data.detalhado && data.gruposDiretos != null ? <section className="ct-panel">
           <h3>Lançamentos diretos por grupo de empenho — fazenda</h3>
           <p className="ct-note">Valores registrados diretamente no item de custo da fazenda, antes do rateio por talhão. Este quadro não é filtrado por atividade e pode diferir dos totais estimados abaixo.</p>
           <div className="ct-table-wrap"><table><thead><tr><th>Código</th><th>Grupo de empenho</th><th>Valor</th></tr></thead><tbody>
@@ -281,9 +285,9 @@ export function CustoTalhao() {
             {data.gruposDiretos.length>0 && <tr><td colSpan={2}><strong>Total</strong></td><td><strong>{brl(data.gruposDiretos.reduce((total,g)=>total+(g.valor ?? 0),0))}</strong></td></tr>}
           </tbody></table></div>
         </section> : null}
-        {data.subprocessosSelecionados?.length && data.gruposDiretos == null && (zona || tal) ? <p className="ct-note">Os lançamentos diretos são registrados por fazenda e não identificam o talhão ou a zona; o quadro abaixo mostra apenas valores estimados para o filtro aplicado.</p> : null}
-        {data.subprocessosSelecionados?.length ? <section className="ct-panel">
-          <div className="ct-heading"><div><h3>Custos rateados por grupo de empenho — talhões</h3><p className="ct-note">Valores dos subprocessos selecionados, distribuídos aos talhões pela área apontada. Clique em um grupo para filtrar o detalhamento.</p></div>
+        {data.detalhado && data.gruposDiretos == null && (zona || tal) ? <p className="ct-note">Os lançamentos diretos são registrados por fazenda e não identificam o talhão ou a zona; o quadro abaixo mostra apenas valores estimados para o filtro aplicado.</p> : null}
+        {data.detalhado ? <section className="ct-panel">
+          <div className="ct-heading"><div><h3>Custos rateados por grupo de empenho — talhões</h3><p className="ct-note">Valores filtrados, distribuídos aos talhões pela área apontada. Clique em um grupo para filtrar o detalhamento.</p></div>
             {category && <button type="button" onClick={()=>{setCategory("");setPage(0);}}>Mostrar todos os grupos</button>}
           </div>
           <div className="ct-table-wrap"><table><thead><tr><th>Grupo de empenho</th><th>Valor</th><th>Ação</th></tr></thead><tbody>
@@ -293,7 +297,7 @@ export function CustoTalhao() {
           </tbody></table></div>
         </section> : <section className="ct-panel"><h3>Custos por grupo de empenho</h3><p>Selecione um ou mais subprocessos e clique em Consultar para visualizar os grupos de empenho. A consulta sem seleção apresenta a composição por categoria.</p></section>}
         <div className="ct-grid">
-          <section className="ct-panel"><h3>{data.subprocessosSelecionados?.length ? "Custos por grupo de empenho" : "Composição do custo"}</h3>
+          <section className="ct-panel"><h3>{data.detalhado ? "Custos por grupo de empenho" : "Composição do custo"}</h3>
             {byCategory.length ? <div className="ct-composition">
               <div className="ct-donut" style={{background:donut?"conic-gradient("+donut+")":"#dbe4e9"}}><div>{brl(total)}</div></div>
               <div className="ct-legend">{byCategory.map(c=><button key={c.name} onClick={()=>{setCategory(category===c.name?"":c.name);setPage(0);}} className={category===c.name?"selected":""}>
@@ -339,8 +343,8 @@ export function CustoTalhao() {
       {!data && !loading && <section className="ct-panel"><p>Selecione os filtros e consulte os custos do período.</p></section>}
     </div>
     {data && <div className="ct-print"><h1>Custo por Talhão</h1>
-      <p>{loadedPeriod} · {faz ? farmName(Number(faz)) : "Todas as fazendas"}{zona ? " · Zona "+zona : ""}{tal ? " · Talhão "+tal : ""}{data.subprocessosSelecionados?.length ? " · "+data.subprocessosSelecionados.map(id=>subprocessos.find(s=>s.id===id)?.nome ?? id).join(", ") : ""}</p>
-      {Boolean(data.subprocessosSelecionados?.length) && <p>Valores contábeis rateados pela área apontada. Lançamentos sem rateio ou sem área apontada não são distribuídos.</p>}
+      <p>{loadedPeriod} · {faz ? farmName(Number(faz)) : "Todas as fazendas"}{zona ? " · Zona "+zona : ""}{tal ? " · Talhão "+tal : ""}{data.empenho != null ? " · Empenho "+data.empenho : ""}{data.subprocessosSelecionados?.length ? " · "+data.subprocessosSelecionados.map(id=>subprocessos.find(s=>s.id===id)?.nome ?? id).join(", ") : ""}</p>
+      {data.detalhado && <p>Valores contábeis rateados pela área apontada. Lançamentos sem rateio ou sem área apontada não são distribuídos.</p>}
       {(atividade || category) && <p>{atividade ? "Atividade: "+atividade.split("|")[1] : ""} {category ? " · Categoria: "+category : ""}</p>}
       <p><b>Total {brl(sum(visible))}</b></p>
       <h2>Resumo por categoria</h2>

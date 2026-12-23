@@ -5,7 +5,6 @@ export type IndicadoresReportId =
   | "analise-biometrica"
   | "mapa-fazendas"
   | "compactacao-solo"
-  | "analise-geral-fazendas"
   | "rendimento-agricola"
   | "colheita-producao"
   | "disponibilidade-equipamentos"
@@ -38,7 +37,6 @@ export const INDICADORES_GROUPS: {
       { id: "ciclo-produtivo", label: "Ciclo Produtivo", native: true },
       { id: "mapa-fazendas", label: "Mapa fazendas", native: true },
       { id: "compactacao-solo", label: "Compactação do solo", native: true },
-      { id: "analise-geral-fazendas", label: "Análise geral das fazendas", native: true },
       { id: "rendimento-agricola", label: "Rendimento Agrícola", native: true },
       { id: "colheita-producao", label: "Gestão de colheita-CTT", native: true },
     ],
