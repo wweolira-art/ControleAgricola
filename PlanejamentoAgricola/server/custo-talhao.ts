@@ -200,6 +200,9 @@ async function loadCostReport(f: CostFilters) {
           const [negocio, processo, subprocesso] = id.split(".").map(Number);
           selecaoBinds[`neg${index}`] = negocio;
           selecaoBinds[`proc${index}`] = processo;
+          // O nível zero representa o processo principal e inclui seus filhos,
+          // como na árvore do Oracle. OR evita duplicação se um filho também for marcado.
+          if (subprocesso === 0) return `(orig.negocio=:neg${index} AND orig.processo=:proc${index})`;
           selecaoBinds[`sub${index}`] = subprocesso;
           return `(orig.negocio=:neg${index} AND orig.processo=:proc${index} AND orig.subprocesso=:sub${index})`;
         });
@@ -207,6 +210,26 @@ async function loadCostReport(f: CostFilters) {
         const sqlBinds = { ...binds, ...selecaoBinds };
         const rows = (await c.execute<CostRow>(sql, sqlBinds, { maxRows: 30001 })).rows ?? [];
         if (rows.length > 30000) return { tooMany: true as const };
+        // O item de custo de fazenda já identifica a fazenda no lançamento.
+        // Esses valores são apresentados separadamente dos rateios por talhão.
+        const gruposDiretos = selecionados.length && f.zona == null && f.tal == null
+          ? (await c.execute<{ COD_GRUPO: number | null; DESCRICAO: string | null; VALOR: number | null }>(`
+              SELECT e.cod_grupoempenho cod_grupo, g.descricao, SUM(l.valor) valor
+              FROM custo.lancamento_custo l
+              JOIN custo.objetocusto orig ON orig.cod_objetocusto=l.cod_objetocusto
+              JOIN custo.empenho e ON e.cod_empenho=l.cod_empenho
+              LEFT JOIN custo.grupoempenho g ON g.cod_grupoempenho=e.cod_grupoempenho
+              JOIN custo.item_custo ic ON ic.cod_item_custo=l.cod_item_custo AND ic.cod_grupo_item_custo=2
+              WHERE l.tipo='R' AND e.cod_tipoempenho IN (1,2)
+                AND l.anomes BETWEEN :inicioGrupo AND :fimGrupo
+                AND (${condicoes.join(" OR ")})
+                AND EXISTS (SELECT 1 FROM agricola.fazenda fazenda
+                  WHERE ic.cod_origem=TO_CHAR(fazenda.cod_fazenda)
+                    AND (:fazGrupo IS NULL OR fazenda.cod_fazenda=:fazGrupo))
+              GROUP BY e.cod_grupoempenho,g.descricao
+              ORDER BY e.cod_grupoempenho`,
+              { inicioGrupo: f.inicio, fimGrupo: f.fim, fazGrupo: f.faz, ...selecaoBinds })).rows ?? []
+          : null;
         const locations: any[] = [];
         const farms = [...new Set(rows.map(r => r.FAZ))];
         // Oracle limita listas IN a 1.000 expressões. Consultar apenas as
@@ -236,7 +259,7 @@ async function loadCostReport(f: CostFilters) {
           const zones = byPlot.get(`${r.FAZ}/${r.TAL}`);
           return r.ZONA == null && zones?.size === 1 ? { ...r, ZONA: [...zones][0] } : r;
         }).filter(r => f.zona == null || r.ZONA === f.zona);
-        return { rows: resolved, locations };
+        return { rows: resolved, locations, gruposDiretos };
       });
       if ("tooMany" in result) throw new Error("Consulta muito ampla. Selecione uma fazenda ou reduza o período.");
       return {
@@ -245,6 +268,7 @@ async function loadCostReport(f: CostFilters) {
           origem: r.ORIGEM, valor: r.VALOR })),
         locais: result.locations.map((r: any) => ({ faz: r.COD_FAZENDA, zona: r.ZONA, tal: r.COD_TALHAO,
           nome: r.DESCRICAO_TALHAO, area: r.AREAPRODUCAO ?? r.AREAPLANTADA })),
+        gruposDiretos: result.gruposDiretos?.map(r => ({ codigo: r.COD_GRUPO, descricao: r.DESCRICAO, valor: r.VALOR })) ?? null,
         inicio: f.inicio, fim: f.fim, subprocessosSelecionados: f.subprocessosSelecionados,
       };
 }

@@ -4,7 +4,7 @@ import { authStorage } from "../api";
 type Local = { faz: number; zona: number | null; tal: number; nome: string | null; area: number | null };
 type Linha = { mes: string; faz: number; zona: number | null; tal: number; atividade: number | null;
   atividadeNome: string | null; categoria: string; item: string | null; itemNome: string | null; origem: string; valor: number | null };
-type Relatorio = { rows: Linha[]; locais: Local[]; inicio: string; fim: string; subprocessosSelecionados?: string[] };
+type Relatorio = { rows: Linha[]; locais: Local[]; inicio: string; fim: string; subprocessosSelecionados?: string[]; gruposDiretos?: Array<{codigo:number|null; descricao:string|null; valor:number|null}> | null };
 type Subprocesso = { id: string; nome: string };
 type Fazenda = { faz: number; nome: string };
 const palette = ["#167758","#287bb5","#e29a32","#7356ad","#0f8795","#ad6544","#64748b","#b24c76","#819342"];
@@ -266,13 +266,24 @@ export function CustoTalhao() {
           <button onClick={exportExcel}>Exportar Excel</button><button onClick={()=>window.print()}>Imprimir / PDF</button>
         </div></div>
         <div className="ct-cards">
-          {[["Custo total",brl(total)],["Custos diretos",brl(sum(rows.filter(r=>r.origem.startsWith("Direto"))))],
+          {[[data.subprocessosSelecionados?.length ? "Custo rateado aos talhões" : "Custo total",brl(total)],
+            [data.subprocessosSelecionados?.length ? "Custo direto da fazenda" : "Custos diretos", data.subprocessosSelecionados?.length ? (data.gruposDiretos == null ? "Indisponível" : brl(data.gruposDiretos.reduce((s,g)=>s+(g.valor ?? 0),0))) : brl(sum(rows.filter(r=>r.origem.startsWith("Direto"))))],
             ["Rateados e estimados",brl(sum(rows.filter(r=>!r.origem.startsWith("Direto"))))],
             ["Custo por hectare",area?brl(total/area):"Indisponível"]].map(([label,value])=>
             <div className="ct-card" key={label}><span>{label}</span><strong>{value}</strong></div>)}
         </div>
+        {data.subprocessosSelecionados?.length && data.gruposDiretos != null ? <section className="ct-panel">
+          <h3>Lançamentos diretos por grupo de empenho — fazenda</h3>
+          <p className="ct-note">Valores registrados diretamente no item de custo da fazenda, antes do rateio por talhão. Este quadro não é filtrado por atividade e pode diferir dos totais estimados abaixo.</p>
+          <div className="ct-table-wrap"><table><thead><tr><th>Código</th><th>Grupo de empenho</th><th>Valor</th></tr></thead><tbody>
+            {data.gruposDiretos.map(g=><tr key={g.codigo ?? "sem"}><td>{g.codigo ?? "—"}</td><td>{g.descricao?.trim() || "Não informado"}</td><td><strong>{brl(g.valor ?? 0)}</strong></td></tr>)}
+            {!data.gruposDiretos.length && <tr><td colSpan={3}>Nenhum lançamento direto identificado para os filtros selecionados.</td></tr>}
+            {data.gruposDiretos.length>0 && <tr><td colSpan={2}><strong>Total</strong></td><td><strong>{brl(data.gruposDiretos.reduce((total,g)=>total+(g.valor ?? 0),0))}</strong></td></tr>}
+          </tbody></table></div>
+        </section> : null}
+        {data.subprocessosSelecionados?.length && data.gruposDiretos == null && (zona || tal) ? <p className="ct-note">Os lançamentos diretos são registrados por fazenda e não identificam o talhão ou a zona; o quadro abaixo mostra apenas valores estimados para o filtro aplicado.</p> : null}
         {data.subprocessosSelecionados?.length ? <section className="ct-panel">
-          <div className="ct-heading"><div><h3>Custos por grupo de empenho</h3><p className="ct-note">Valores dos subprocessos selecionados, distribuídos aos talhões pela área apontada. Clique em um grupo para filtrar o detalhamento.</p></div>
+          <div className="ct-heading"><div><h3>Custos rateados por grupo de empenho — talhões</h3><p className="ct-note">Valores dos subprocessos selecionados, distribuídos aos talhões pela área apontada. Clique em um grupo para filtrar o detalhamento.</p></div>
             {category && <button type="button" onClick={()=>{setCategory("");setPage(0);}}>Mostrar todos os grupos</button>}
           </div>
           <div className="ct-table-wrap"><table><thead><tr><th>Grupo de empenho</th><th>Valor</th><th>Ação</th></tr></thead><tbody>
